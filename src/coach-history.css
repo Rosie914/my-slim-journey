@@ -1,0 +1,76 @@
+/* My Slim Journey · Coach history. Additive styling: keeps the existing cream/blush/lavender design. */
+.coach-deficit .msj-history-controls{display:grid;gap:10px;margin:0 0 16px;min-width:0}
+.coach-deficit .msj-history-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:14px;background:#eee6ee}
+.coach-deficit .msj-history-tab{min-width:0;min-height:41px;padding:8px 5px;border:0;border-radius:11px;background:transparent;color:#826d80;font-size:14px;font-weight:650;box-shadow:none;cursor:pointer}
+.coach-deficit .msj-history-tab[aria-pressed=true]{background:#fff;color:#60455f;box-shadow:0 1px 5px #6c476a17}
+.coach-deficit .msj-history-navigator{display:grid;grid-template-columns:39px minmax(0,1fr) 39px;align-items:center;gap:7px}
+.coach-deficit .msj-history-navigator strong{text-align:center;color:#624d63;font-size:13px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.coach-deficit .msj-history-navigator button{width:39px;height:39px;min-width:0;padding:0;border:1px solid #e8dce6;border-radius:13px;background:#fff;color:#745774;font-size:25px;line-height:1;cursor:pointer}
+.coach-deficit .msj-history-navigator button:disabled{opacity:.28;cursor:default}
+.coach-deficit .msj-history-controls-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#948494;font-size:11px}
+.coach-deficit .msj-history-controls-foot button{border:0;background:transparent;box-shadow:none;color:#7d5d80;font-size:12px;font-weight:650;padding:6px;cursor:pointer}
+.coach-deficit .msj-history-custom-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.coach-deficit .msj-history-custom-fields label{min-width:0;display:grid;gap:5px;color:#8b7989;font-size:12px}
+.coach-deficit .msj-history-custom-fields input{width:100%;min-width:0;max-width:100%;height:43px;box-sizing:border-box;border:1px solid #e5d8e4;border-radius:11px;padding:8px 7px;color:#604c62;background:#fff;font-size:13px}
+.coach-deficit .msj-history-apply{grid-column:1/-1;height:42px;border:0;border-radius:12px;background:#a988b3;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.coach-deficit .msj-history-input-error{grid-column:1/-1;margin:0;font-size:12px;color:#a04c72}
+.coach-deficit .msj-history-report{display:grid;gap:14px;min-width:0}
+.coach-deficit .msj-history-summary{border:1px solid #eadfe8;border-radius:17px;background:rgba(255,255,255,.88);padding:15px 13px;display:grid;gap:9px;min-width:0}
+.coach-deficit .msj-history-summary-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.coach-deficit .msj-history-summary-title b{font-size:14px;color:#624962}
+.coach-deficit .msj-history-summary-title small{font-size:11px;color:#998999}
+.coach-deficit .msj-history-summary-value{display:flex;flex-wrap:wrap;align-items:baseline;gap:7px}
+.coach-deficit .msj-history-summary-value strong{font-size:clamp(24px,7vw,31px);color:#644a68;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.coach-deficit .msj-history-summary-value span{font-size:12px;color:#887587}
+.coach-deficit .msj-history-summary .msj-deficit-track{height:12px;overflow:hidden;border-radius:99px;background:#e9e2eb}
+.coach-deficit .msj-history-summary .msj-deficit-track i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#d3b1df,#ad86bd)}
+.coach-deficit .msj-history-summary p{margin:0;color:#816f80;font-size:12px;line-height:1.55}
+.coach-deficit .msj-history-summary .msj-history-target-note{font-size:11px;color:#9a8796}
+.coach-deficit .msj-history-section-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:5px 10px;margin-top:3px}
+.coach-deficit .msj-history-section-head strong{font-size:15px;color:#644e63}
+.coach-deficit .msj-history-section-head small{font-size:11px;color:#948394}
+.coach-deficit .msj-history-axis-caption{display:grid;grid-template-columns:1fr 1fr 1fr;color:#998899;font-size:10px;margin-top:-9px}
+.coach-deficit .msj-history-axis-caption span:nth-child(2){text-align:center}
+.coach-deficit .msj-history-axis-caption span:nth-child(3){text-align:right}
+.coach-deficit .msj-history-days{display:grid;gap:5px;min-width:0}
+.coach-deficit .msj-history-day{border:1px solid #eee3eb;border-radius:13px;background:rgba(255,255,255,.7);min-width:0;overflow:hidden}
+.coach-deficit .msj-history-day[open]{background:#fff;border-color:#d9c4d9}
+.coach-deficit .msj-history-row{display:grid;grid-template-columns:72px minmax(0,1fr) 76px 12px;align-items:center;gap:6px;padding:11px 9px;list-style:none;min-width:0;cursor:pointer;user-select:none}
+.coach-deficit .msj-history-row::-webkit-details-marker{display:none}
+.coach-deficit .msj-history-row time{font-size:11px;color:#705a6f;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
+.coach-deficit .msj-history-row>strong{font-size:11px;color:#735578;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.coach-deficit .msj-history-day.surplus .msj-history-row>strong{color:#a47486}
+.coach-deficit .msj-history-day.pending .msj-history-row>strong{color:#aa9dab}
+.coach-deficit .msj-history-expand{font-size:16px;color:#9b8799;line-height:1;text-align:center;transition:transform .16s}
+.coach-deficit .msj-history-day[open] .msj-history-expand{transform:rotate(180deg)}
+.coach-deficit .msj-history-scale{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:0;height:11px;min-width:0}
+.coach-deficit .msj-history-neg,.coach-deficit .msj-history-pos{display:flex;align-items:center;background:#f1ebf1;height:11px}
+.coach-deficit .msj-history-neg{border-radius:99px 0 0 99px;justify-content:flex-end;border-right:1px solid #c4adc8}
+.coach-deficit .msj-history-pos{border-radius:0 99px 99px 0;justify-content:flex-start}
+.coach-deficit .msj-history-scale i{height:100%;display:block;border-radius:4px;background:#b997c8}
+.coach-deficit .msj-history-neg i{background:#d9adbd}
+.coach-deficit .msj-history-day.met .msj-history-pos i{background:#98b6a0}
+.coach-deficit .msj-history-detail{display:grid;gap:11px;padding:0 12px 13px}
+.coach-deficit .msj-history-status,.coach-deficit .msj-history-quiet{font-size:11px;color:#887589;line-height:1.55;margin:0}
+.coach-deficit .msj-history-detail .msj-deficit-graph-bars{display:grid;gap:8px}
+.coach-deficit .msj-history-buckets{display:grid;gap:8px}
+.coach-deficit .msj-history-bucket{display:grid;grid-template-columns:74px minmax(0,1fr) 72px;align-items:center;gap:6px;min-width:0;padding:11px 9px;border:1px solid #ede0ea;border-radius:13px;background:rgba(255,255,255,.8);color:#624d63;cursor:pointer;text-align:left}
+.coach-deficit .msj-history-bucket.is-selected{border-color:#bf9dca;background:#fff}
+.coach-deficit .msj-history-bucket>span{font-size:11px;line-height:1.4;font-weight:600;overflow-wrap:anywhere}
+.coach-deficit .msj-history-bucket>small{grid-column:1/-1;text-align:right;color:#a090a0;font-size:10px;margin-top:-4px}
+.coach-deficit .msj-history-bucket>b{font-size:11px;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.coach-deficit .msj-history-bucket-track{height:11px;background:#eee8ee;overflow:hidden;border-radius:99px}
+.coach-deficit .msj-history-bucket-track i{height:100%;display:block;border-radius:inherit;background:linear-gradient(90deg,#d0a9d7,#b08bbe)}
+.coach-deficit .msj-history-bucket-track i.is-negative{background:#d9afbf}
+.coach-deficit .msj-history-caution{margin:0;font-size:11px;color:#917f90;line-height:1.6}
+.coach-deficit .msj-history-report .msj-deficit-day-details{margin:0;border-top:1px solid #e8dce8;padding-top:12px;font-size:12px;color:#88778a;line-height:1.65}
+.coach-deficit .msj-history-report .msj-deficit-day-details summary{cursor:pointer;color:#765c76;font-weight:650}
+.coach-deficit .msj-history-controls button:focus-visible,.coach-deficit .msj-history-day summary:focus-visible,.coach-deficit .msj-history-bucket:focus-visible{outline:3px solid #b98ec4;outline-offset:2px}
+@media(max-width:365px){
+ .coach-deficit .msj-history-row{grid-template-columns:62px minmax(0,1fr) 68px 10px;gap:4px;padding:10px 6px}
+ .coach-deficit .msj-history-row time,.coach-deficit .msj-history-row>strong{font-size:10px}
+ .coach-deficit .msj-history-bucket{grid-template-columns:65px minmax(0,1fr) 65px;padding:9px 7px}
+ .coach-deficit .msj-history-bucket>span,.coach-deficit .msj-history-bucket>b{font-size:10px}
+ .coach-deficit .msj-history-custom-fields input{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.coach-deficit .msj-history-expand{transition:none}}

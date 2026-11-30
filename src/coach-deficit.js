@@ -1,6 +1,7 @@
 import { calculateNutrition } from "./nutrition.js";
 import { loadNutritionTrend } from "./journey-next.js";
-import { loadWeekDeficit, renderCoachDeficitDetails } from "./deficit-insights.js";
+import { loadRangeDeficit, renderCoachRangeDetails } from "./deficit-insights.js";
+import "./coach-history.css";
 
 const numbers = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
 const taiwanDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -12,6 +13,36 @@ const safeDate = value => {
 };
 const fmt = value => Number.isFinite(Number(value)) ? numbers.format(Math.round(Number(value))) : "—";
 const escape = value => String(value ?? "").replace(/[&<>"']/g, x => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[x]));
+// Date navigation lives only in Coach; Home continues using the original weekly loader.
+const shiftDay = (day, offset) => new Date(Date.parse(`${day}T00:00:00Z`) + offset * 86400000).toISOString().slice(0,10);
+const startWeek = day => shiftDay(day, -((new Date(`${day}T00:00:00Z`).getUTCDay()+6)%7));
+const monthStart = day => day.slice(0,7)+'-01';
+const monthEnd = day => new Date(Date.UTC(Number(day.slice(0,4)),Number(day.slice(5,7)),0)).toISOString().slice(0,10);
+const moveMonth = (day, change) => { const d=new Date(`${monthStart(day)}T00:00:00Z`);d.setUTCMonth(d.getUTCMonth()+change);return d.toISOString().slice(0,10); };
+const daysApart = (start,end) => Math.round((Date.parse(`${end}T00:00:00Z`)-Date.parse(`${start}T00:00:00Z`))/86400000);
+function bounds(state) {
+  if(state.mode==='month'){const start=monthStart(state.anchor);return {start,end:monthEnd(start)};}
+  if(state.mode==='custom')return {start:state.customStart,end:state.customEnd};
+  const start=startWeek(state.anchor);return {start,end:shiftDay(start,6)};
+}
+function labelRange(start,end,mode) {
+  if(mode==='month')return start.slice(0,4)+' 年 '+Number(start.slice(5,7))+' 月';
+  return start.replaceAll('-','/')+' – '+end.replaceAll('-','/');
+}
+function historyControls(state) {
+  const now=taiwanDate();const {start,end}=bounds(state);
+  const current=state.mode==='month'?monthStart(now)===start:state.mode==='week'?startWeek(now)===start:end===now;
+  const tabs=[['week','週'],['month','月'],['custom','自訂']].map(([mode,title])=>
+    `<button type="button" class="msj-history-tab" data-msj-mode="${mode}" aria-pressed="${mode===state.mode}">${title}</button>`).join('');
+  const nav=state.mode==='custom'?`<div class="msj-history-custom-fields"><label>開始日期<input type="date" id="msjHistoryFrom" value="${state.customStart}" max="${now}" /></label>
+    <label>結束日期<input type="date" id="msjHistoryTo" value="${state.customEnd}" max="${now}" /></label>
+    <button type="button" class="msj-history-apply" data-msj-apply="1">查詢紀錄</button></div>`:
+    `<div class="msj-history-navigator"><button type="button" data-msj-nav="prev" aria-label="上一${state.mode==='month'?'月':'週'}">‹</button>
+    <strong>${escape(labelRange(start,end,state.mode))}</strong>
+    <button type="button" data-msj-nav="next" aria-label="下一${state.mode==='month'?'月':'週'}" ${current?'disabled':''}>›</button></div>`;
+  return `<div class="msj-history-controls"><div class="msj-history-switch" role="group" aria-label="赤字紀錄查看區間">${tabs}</div>
+    ${nav}<div class="msj-history-controls-foot"><span>歷史記錄 · 台灣時間</span><button type="button" data-msj-today="1">${state.mode==='month'?'本月':state.mode==='week'?'本週':'最近 14 天'}</button></div></div>`;
+}
 const planHeader = date => `<div class="coach-deficit-head"><div><span class="coach-deficit-eyebrow">減脂計畫 · ${date === taiwanDate() ? "本週" : escape(date) + " 所在週"}</span><h3>熱量赤字分析</h3></div><span class="coach-deficit-tag">計畫與紀錄</span></div>`;
 
 function renderDeficitPlan(goal) {
@@ -61,9 +92,10 @@ export async function mountCoachDeficit(db, uid, profile, latestWeight, referenc
 
   let goal;
   try {
-    const trend = await loadNutritionTrend(db, uid, date).catch(() => null);
+    const planDate = taiwanDate();
+    const trend = await loadNutritionTrend(db, uid, planDate).catch(() => null);
     if (!section.isConnected) return;
-    goal = calculateNutrition({ ...profile, _weightTrend: trend }, Number(latestWeight?.weight_kg) || null, date);
+    goal = calculateNutrition({ ...profile, _weightTrend: trend }, Number(latestWeight?.weight_kg) || null, planDate);
   } catch (error) {
     console.warn("[Coach] plan calculation failed", error?.name || "UnknownError");
     if (section.isConnected) section.innerHTML = planHeader(date) + '<p class="coach-deficit-note">目標計算目前無法完成。請檢查個人資料與目標階段設定。</p>';
@@ -79,20 +111,69 @@ export async function mountCoachDeficit(db, uid, profile, latestWeight, referenc
   section.innerHTML = planHeader(date) + renderDeficitPlan(goal)
     + '<div class="coach-deficit-records" aria-live="polite"><p class="coach-deficit-loading">正在讀取每日飲食與運動紀錄…</p></div>';
   const records = section.querySelector(".coach-deficit-records");
-  async function refreshRecords() {
-    records.innerHTML = '<p class="coach-deficit-loading">正在讀取 Apple TOTAL、飲食與運動的每日／每週進度…</p>';
-    try {
-      const overview = await loadWeekDeficit(db, uid, goal, date);
-      if (!records.isConnected) return;
-      // The source/method explanation already lives in the expandable detail of the chart.
-      records.innerHTML = renderCoachDeficitDetails(overview);
-    } catch (error) {
-      console.warn("[Coach] meal history loading failed", error?.code || error?.name || "UnknownError");
-      if (!records.isConnected) return;
-      records.innerHTML = '<p class="coach-deficit-note" role="status">計畫目標已顯示，但飲食或運動明細暫時讀取失敗。請確認網路後重試；不會把缺少的紀錄當成 0。</p><button type="button" class="coach-deficit-retry">重新讀取進度</button>';
-      records.querySelector(".coach-deficit-retry")?.addEventListener("click", refreshRecords, { once: true });
+  const todayDate=taiwanDate();
+  const state={mode:'week',anchor:date,customStart:shiftDay(date,-13),customEnd:date,selectedBucket:null};
+  let report=null, request=0;
+  const paint=()=>{
+    if(!records.isConnected)return;
+    records.innerHTML=historyControls(state)+(report
+      ?renderCoachRangeDetails(report,{mode:state.mode,selectedBucket:state.selectedBucket})
+      :'<p class="coach-deficit-loading">查詢歷史熱量資料中…</p>');
+  };
+  async function refreshRecords(){
+    const revision=++request;
+    report=null;paint();
+    try{
+      const {start,end}=bounds(state);
+      const result=await loadRangeDeficit(db,uid,goal,start,end);
+      if(revision!==request||!records.isConnected)return;
+      report=result;paint();
+    }catch(error){
+      console.warn('[Coach] history query failed',error?.code||error?.name||'UnknownError');
+      if(revision!==request||!records.isConnected)return;
+      records.innerHTML=historyControls(state)+`<p class="coach-deficit-note" role="status">${escape(error?.message||'歷史熱量紀錄讀取失敗，請稍後重試。')}</p><button type="button" class="coach-deficit-retry" data-msj-retry="1">重新查詢</button>`;
     }
   }
+  records.addEventListener('click',event=>{
+    const button=event.target.closest('button');
+    if(!button || !records.contains(button))return;
+    if(button.dataset.msjBucket){state.selectedBucket=button.dataset.msjBucket;paint();return;}
+    if(button.dataset.msjMode){
+      const mode=button.dataset.msjMode;
+      if(mode===state.mode)return;
+      state.mode=mode;state.selectedBucket=null;
+      if(mode==='custom'){
+        const end=state.anchor>taiwanDate()?taiwanDate():state.anchor;
+        state.customEnd=end;state.customStart=shiftDay(end,-13);
+      }
+      void refreshRecords();return;
+    }
+    if(button.dataset.msjNav){
+      state.anchor=state.mode==='month'?moveMonth(state.anchor,button.dataset.msjNav==='prev'?-1:1):
+        shiftDay(state.anchor,button.dataset.msjNav==='prev'?-7:7);
+      if(state.anchor>taiwanDate())state.anchor=taiwanDate();
+      state.selectedBucket=null;void refreshRecords();return;
+    }
+    if(button.dataset.msjToday){
+      state.anchor=taiwanDate();state.customEnd=state.anchor;state.customStart=shiftDay(state.anchor,-13);
+      state.selectedBucket=null;void refreshRecords();return;
+    }
+    if(button.dataset.msjRetry){void refreshRecords();return;}
+    if(button.dataset.msjApply){
+      const from=records.querySelector('#msjHistoryFrom')?.value;
+      const to=records.querySelector('#msjHistoryTo')?.value;
+      const now=taiwanDate();
+      const warning=records.querySelector('.msj-history-input-error');warning?.remove();
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(from||'')||!/^\d{4}-\d{2}-\d{2}$/.test(to||'')||
+        from>to||to>now||daysApart(from,to)>365){
+        const note=document.createElement('p');note.className='msj-history-input-error';note.setAttribute('role','alert');
+        note.textContent='請選擇有效的開始與結束日期（最長 366 天，不能超過今天）。';
+        button.closest('.msj-history-controls')?.append(note);return;
+      }
+      state.customStart=from;state.customEnd=to;state.anchor=to;state.selectedBucket=null;
+      void refreshRecords();
+    }
+  });
   await refreshRecords();
 }
 
