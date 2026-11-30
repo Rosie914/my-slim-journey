@@ -319,6 +319,21 @@ export async function loadRangeDeficit(db,uid,goal,start,end) {
 
 const periodLabel = (start,end) => `${start.slice(5).replace('-','/')}－${end.slice(5).replace('-','/')}`;
 const percentBar = (num,den) => den>0?upTo(num/den*100):0;
+// Energy-to-fat-mass equivalent, not a prediction of the scale's reading.
+// 7,700 kcal/kg is a common rough rule of thumb, not a person-specific constant.
+export const KCAL_PER_KG_EQUIVALENT = 7700;
+export function deficitWeightEquivalent(kcalValue) {
+  if (kcalValue === null || kcalValue === undefined || kcalValue === '' ||
+      typeof kcalValue === 'boolean' || !Number.isFinite(Number(kcalValue))) return null;
+  // A positive energy deficit corresponds to a negative mass-equivalent delta.
+  return -Number(kcalValue) / KCAL_PER_KG_EQUIVALENT;
+}
+const weightEquivalentText = value => {
+  const kg = deficitWeightEquivalent(value);
+  if (kg === null) return '—';
+  const rounded = Math.abs(kg).toFixed(2);
+  return `約 ${kg < -0.005 ? '−' : kg > 0.005 ? '＋' : ''}${rounded} kg`;
+};
 function dailyHistoryRow(day,scale,target) {
   const value=day.estimate;
   const known=value!==null;
@@ -336,6 +351,7 @@ function dailyHistoryRow(day,scale,target) {
     </summary>
     <div class="msj-history-detail"><p class="msj-history-status">${escape(description)} · ${day.source==='apple_total'?'Apple Fitness TOTAL':'公式估算'}</p>
       ${energyBars(day,'msj-deficit-graph')}
+      ${known && !day.isToday ? `<p class="msj-history-weight-day">當日熱量等值 <strong>${weightEquivalentText(value)}</strong><small>不是實際體重變化</small></p>` : ''}
       ${day.isToday?'<p class="msj-history-quiet">今日仍在累積，暫不判定整日是否達標。</p>':day.estimate===null?'<p class="msj-history-quiet">尚有資料缺漏，無法估算完整赤字。</p>':''}
     </div>
   </details>`;
@@ -382,8 +398,13 @@ export function renderCoachRangeDetails(x,{mode='week',selectedBucket=null}={}) 
     <div class="msj-history-summary">
       <div class="msj-history-summary-title"><b>${mode==='week'?'本週':mode==='month'?'本月':'所選區間'}估算赤字</b><small>${x.knownDays}/${x.elapsedDays} 個已結束日有資料</small></div>
       <div class="msj-history-summary-value"><strong>${escape(totalLabel)}</strong><span>／ ${show(x.targetPeriod)} kcal · 期間計畫</span></div>
+      <div class="msj-history-weight-equivalent" role="group" aria-label="熱量赤字換算的體重等值">
+        <div class="msj-history-weight-actual"><span>累積熱量等值</span><strong>${x.knownDays ? weightEquivalentText(x.knownSum) : '—'}</strong></div>
+        <div class="msj-history-weight-plan"><span>期間計畫等值</span><strong>${x.targetPeriod > 0 ? weightEquivalentText(x.targetPeriod) : '—'}</strong></div>
+      </div>
       <div class="msj-deficit-track" role="progressbar" aria-label="所選期間累積赤字相對參考進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(fraction)}"><i style="width:${fraction.toFixed(2)}%"></i></div>
       <p>${escape(x.status)}${x.targetElapsed&&x.dailyTarget?' · 截至已結束日的計畫參考 '+show(x.targetElapsed)+' kcal':''} · Apple TOTAL ${apple} 天</p>
+      <p class="msj-history-weight-disclaimer">以約 7,700 kcal ≈ 1 kg 脂肪作粗估換算；非實際體重下降量，亦非體重秤讀數預測。僅包含有資料的已結束日期。</p>
       <p class="msj-history-target-note">${escape(targetNote)}</p>
     </div>
     ${buckets.length?`<div class="msj-history-section-head"><strong>${group==='month'?'每月赤字':'每週赤字'}</strong><small>點選區間查看每日</small></div><div class="msj-history-buckets">${groupRows}</div>`:''}
