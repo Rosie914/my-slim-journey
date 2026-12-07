@@ -1630,13 +1630,18 @@ async function showApp() {
     const mealWeight = latestWeight?.weight_kg;
     const goal = loadNutritionTrend(supabase, analyticsUser).catch(() => null)
       .then(weightTrend => calculateNutrition({ ...nutritionProfile, _weightTrend: weightTrend }, mealWeight));
+    const diaryRoot = app.querySelector("#mealDiary");
+    if (diaryRoot) diaryRoot.dataset.msjSelectedDate = diarySelection || homeDate.format(new Date());
     initMealSuite(supabase, analyticsUser, {
       selectedDate: diarySelection,
-      onDateChange: date => { diarySelection = date; },
+      onDateChange: date => {
+        diarySelection = date;
+        if (diaryRoot) diaryRoot.dataset.msjSelectedDate = date;
+      },
       goal
     });
     mountDiaryQuickActions();
-    mountDiaryNutritionCharts(supabase, analyticsUser);
+    mountDiaryNutritionCharts(supabase, analyticsUser, { goal });
     mountSmartMeal({ db: supabase, uid: analyticsUser, getDate: () => diarySelection || homeDate.format(new Date()), onSaved: () => showApp() });
     if (mealDeepLink) { openMealGroupAfterRender(mealDeepLink); mealDeepLink = null; }
   }

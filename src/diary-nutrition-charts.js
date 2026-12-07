@@ -111,18 +111,151 @@ function nextDay(date) {
 }
 function midnight(date) { return new Date(date + 'T00:00:00+08:00').toISOString(); }
 function chosenDate(diary) {
-  return diary.querySelector('.diary-day[aria-pressed="true"]')?.getAttribute('data-date') || null;
+  // The diary hides its calendar after selecting a day, retaining the old
+  // aria-pressed state in the hidden grid. Read the actual state instead.
+  return diary.dataset.msjSelectedDate ||
+    diary.querySelector('.diary-day[aria-pressed="true"]')?.getAttribute('data-date') || null;
+}
+
+// Reuse the saved diary date to render progress bars for historical records.
+// Historical targets are explicitly marked as today's reference: previous
+// snapshots of targets are not available, so don't imply old targets are known.
+function renderPastDayProgress(diary, rows, selected, goal) {
+  if (selected >= taipeiToday() || !goal?.ready) return;
+  const summary = diary.querySelector('#diarySummary');
+  if (!summary?.querySelector('.diary-macro-list')) return;
+  const items = rows.filter(row => row.source !== 'planned').flatMap(row => row.meal_items || []);
+  const totals = nutritionTotals(items);
+  const list = [...summary.querySelectorAll('.diary-macro-row')];
+  const specs = [
+    { key:'protein_g', target:goal.protein, name:'蛋白質', tone:'sage' },
+    { key:'carbs_g', target:goal.carbs, name:'碳水', tone:'lavender' },
+    { key:'fat_g', target:goal.fat, name:'脂肪', tone:'rose' },
+  ];
+  specs.forEach((spec,index) => {
+    const row = list[index];
+    const actual = totals[spec.key];
+    const target = Number(spec.target);
+    if (!row || actual === null || !(target > 0) || !Number.isFinite(target)) return;
+    const heading = row.querySelector(':scope > div:first-child > span');
+    if (heading) heading.textContent = `${amount(actual)} / ${amount(target)} g`;
+    if (row.querySelector('.diary-macro-meter')) return;
+    const percent = actual / target * 100;
+    const scale = Math.max(125, Math.ceil(percent / 25) * 25);
+    const fill = Math.min(percent, 100) * 100 / scale;
+    const overflow = Math.max(0, percent - 100) * 100 / scale;
+    const meter = document.createElement('div');
+    meter.className = `diary-macro-meter ${spec.tone}`;
+    meter.setAttribute('role', 'img');
+    meter.setAttribute('aria-label', `${spec.name} ${amount(actual)} 公克，目前目標參考 ${amount(target)} 公克`);
+    meter.innerHTML = `<span class="diary-macro-fill" style="width:${fill}%"></span>${overflow ? `<span class="diary-macro-overflow" style="width:${overflow}%"></span>` : ''}<i style="left:${10000/scale}%" aria-hidden="true"></i>`;
+    row.append(meter);
+  });
+  const intake = totals.calories, energyTarget = Number(goal.calorieTarget);
+  if (intake !== null && Number.isFinite(energyTarget) && energyTarget > 0 && !summary.querySelector('.diary-energy')) {
+    const scale = Math.max(intake, energyTarget * 1.25);
+    const meter = document.createElement('div');
+    meter.className = 'diary-energy';
+    meter.setAttribute('role','img');
+    meter.setAttribute('aria-label', `歷史攝取 ${amount(intake)} kcal，目前每日熱量目標參考 ${amount(energyTarget)} kcal`);
+    meter.innerHTML = `<span style="width:${100*Math.min(intake,energyTarget)/scale}%"></span><span class="diary-energy-extra" style="width:${100*Math.max(0,intake-energyTarget)/scale}%"></span><i style="left:${100*energyTarget/scale}%"></i>`;
+    summary.append(meter);
+  }
+  if (!summary.querySelector('.msj-history-target-caption')) {
+    const p=document.createElement('p');
+    p.className='diary-note msj-history-target-caption';
+    p.textContent='歷史日期的進度條以目前設定目標作參考，非當日保存的原始目標；未填營養素不計為 0。';
+    summary.append(p);
+  }
+}
+
+// A compact day switcher, next to the existing calendar label. It uses the
+// diary's own calendar actions (and thus its existing Supabase loading flow).
+function shiftDate(date, offset) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return null;
+  const value = new Date(date + 'T00:00:00Z');
+  if (!Number.isFinite(value.getTime())) return null;
+  value.setUTCDate(value.getUTCDate() + offset);
+  return value.toISOString().slice(0,10);
+}
+
+function mountDiaryDayNavigation(diary) {
+  const label = diary.querySelector('#diarySelected');
+  const toolbar = diary.querySelector('.diary-calendar-footer');
+  const calendar = diary.querySelector('#diaryCalendarGrid');
+  const toggle = diary.querySelector('#diaryCalendarToggle');
+  if (!label || !toolbar || !calendar || !toggle || diary.querySelector('.msj-day-nav')) return;
+  const nav=document.createElement('div');
+  nav.className='msj-day-nav';
+  nav.setAttribute('role','group');
+  nav.setAttribute('aria-label','切換飲食日期');
+  nav.innerHTML='<button type="button" data-day-change="-1" aria-label="前一天" title="前一天">‹</button><button type="button" data-day-change="1" aria-label="後一天" title="後一天">›</button>';
+  nav.insertBefore(label, nav.lastElementChild);
+  toolbar.prepend(nav);
+
+  function jump(offset) {
+    // Keep the date fixed while editing a meal or choosing items to copy.
+    if (diary.querySelector('dialog[open], #diaryCopy:not([hidden])')) return;
+    const current=chosenDate(diary);
+    const target=shiftDate(current,offset);
+    if (!target || !/^\d{4}-\d{2}-\d{2}$/.test(target)) return;
+    // Closed calendars keep the old DOM; open it before selecting another day.
+    if (calendar.hidden) toggle.click();
+    const currentMonth = calendar.querySelector('.diary-day')?.getAttribute('data-date')?.slice(0,7);
+    const newMonth=target.slice(0,7);
+    if (currentMonth && newMonth !== currentMonth) {
+      const control=diary.querySelector(newMonth < currentMonth ? '#diaryPrevious' : '#diaryNext');
+      control?.click();
+    }
+    const button = [...calendar.querySelectorAll('.diary-day')].find(node=>node.dataset.date===target);
+    // The diary owns selection, date state, refreshed meal data and month markers.
+    if (button) button.click();
+  }
+  nav.addEventListener('click',event=>{
+    const button=event.target.closest('[data-day-change]');
+    if (button) jump(Number(button.dataset.dayChange));
+  });
+
+  // Horizontal swipe across the meal overview switches days. Vertical scroll
+  // and native controls remain untouched; this is intentionally passive.
+  const overview=diary.querySelector('.diary-overview');
+  if (!overview) return;
+  let start=null;
+  overview.addEventListener('touchstart',event=>{
+    const interactive=event.target?.closest?.('button,a,input,textarea,select,summary,label,[contenteditable="true"]');
+    start=event.touches.length===1 && !interactive
+      ? {x:event.touches[0].clientX,y:event.touches[0].clientY,time:Date.now()} : null;
+  },{passive:true});
+  overview.addEventListener('touchcancel',()=>{start=null;},{passive:true});
+  overview.addEventListener('touchend',event=>{
+    if (!start || event.changedTouches.length!==1) {start=null;return;}
+    const dx=event.changedTouches[0].clientX-start.x;
+    const dy=event.changedTouches[0].clientY-start.y;
+    const duration=Date.now()-start.time;
+    start=null;
+    if (duration<1100 && Math.abs(dx)>=55 && Math.abs(dx)>1.6*Math.abs(dy)) {
+      jump(dx<0 ? 1 : -1);
+    }
+  },{passive:true});
 }
 
 /**
  * Called once per diary mount. Re-reads only that selected date after the existing
  * diary has rendered; all writes, meal editing and deletion stay in meal-suite.js.
  */
-export function mountDiaryNutritionCharts(db, uid) {
+export function mountDiaryNutritionCharts(db, uid, options = {}) {
   const diary = document.getElementById('mealDiary');
   const host = diary?.querySelector('#diaryMeals');
   if (!host || !db || !uid || host.dataset.msjNutritionMounted === 'true') return;
   host.dataset.msjNutritionMounted = 'true';
+  mountDiaryDayNavigation(diary);
+  let resolvedGoal = null;
+  // The regular diary renders immediately; the nutrition target may load later.
+  // Never block the meal list while waiting for the goal.
+  if (options.goal) Promise.resolve(options.goal).then(goal => {
+    resolvedGoal = goal;
+    schedule();
+  }).catch(() => {});
   let seq = 0;
   let memoDate = null;
   let memoRows = null;
@@ -182,6 +315,7 @@ export function mountDiaryNutritionCharts(db, uid) {
       }
       if (version !== seq || !host.isConnected || chosenDate(diary) !== date) return;
       decorate(rows, date);
+      renderPastDayProgress(diary, rows, date, resolvedGoal);
     } catch (err) {
       if (version !== seq || !host.isConnected) return;
       const heading = host.querySelector('.diary-meal-group > .diary-meal-heading');

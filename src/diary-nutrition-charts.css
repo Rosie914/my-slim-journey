@@ -50,3 +50,14 @@
  .diary .msj-food-extra{padding:9px 10px}
 }
 @media(prefers-reduced-motion:reduce){.diary .msj-food-open-label>span{transition:none}}
+
+/* Calendar day switcher: distinct from existing month controls. */
+.diary .msj-day-nav{display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;color:#70556d}
+.diary .msj-day-nav button{display:grid;place-items:center;width:38px;min-width:38px;height:38px;padding:0;border:1px solid #e8dce5;border-radius:12px;background:#fff9fb;color:#76556f;font-size:24px;line-height:1;cursor:pointer}
+.diary .msj-day-nav button:focus-visible{outline:3px solid #b995c8;outline-offset:2px}
+.diary .msj-day-nav #diarySelected{min-width:0;white-space:nowrap;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.diary .diary-calendar-footer:has(.msj-day-nav){display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+.diary .msj-history-target-caption{margin:10px 0 1px;font-size:11px;line-height:1.55;color:#92798d}
+@media(max-width:365px){.diary .msj-day-nav{gap:4px}.diary .msj-day-nav button{width:34px;min-width:34px;height:36px;font-size:22px}.diary .msj-day-nav #diarySelected{font-size:12px}}
+
+.diary .diary-overview{touch-action:pan-y}
