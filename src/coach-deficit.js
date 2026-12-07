@@ -45,26 +45,53 @@ function historyControls(state) {
 }
 const planHeader = date => `<div class="coach-deficit-head"><div><span class="coach-deficit-eyebrow">減脂計畫 · ${date === taiwanDate() ? "本週" : escape(date) + " 所在週"}</span><h3>熱量赤字分析</h3></div><span class="coach-deficit-tag">計畫與紀錄</span></div>`;
 
+// Distinguish a user's deadline requirement from the more conservative plan
+// adopted by calculateNutrition. Both derive from the same active goal stage.
+// This helper does not mutate targets or bypass meal-calorie safeguards.
+function goalDeadlineComparison(goal) {
+  const current = Number(goal?.currentWeight);
+  const desired = Number(goal?.targetWeight);
+  const days = Number(goal?.daysRemaining);
+  const valid = goal?.goalMode === "lose" && goal?.targetDate &&
+    Number.isFinite(current) && Number.isFinite(desired) &&
+    Number.isFinite(days) && days > 0 && current > desired;
+  const daily = valid ? Math.max(0, Math.round((current - desired) * 7700 / days)) : 0;
+  return { valid: Boolean(valid), daily, weekly: daily * 7,
+    weightGap: valid ? current - desired : 0,
+    execution: Math.max(0, Math.round(Number(goal?.executionDeficit) || 0)) };
+}
+
 function renderDeficitPlan(goal) {
+  const target = goalDeadlineComparison(goal);
   const daily = goal.goalMode === "lose" ? Math.max(0, Math.round(goal.plannedDeficit)) : 0;
   const optional = Math.max(0, Math.round(goal.plannedExtraActivity || 0));
-  const stage = goal.targetWeight != null && goal.targetDate
-    ? `<p class="coach-deficit-note"><strong>目前階段：</strong>${escape(goal.targetWeight)} kg · ${escape(goal.targetDate)}；依期限需每週約 ${Number(goal.requiredWeekly || 0).toFixed(2)} kg，計畫採用每週約 ${Number(goal.weeklyChange || 0).toFixed(2)} kg。</p>`
-    : '<p class="coach-deficit-note">目前沒有進行中的減重階段，請至設定確認目標與期限。</p>';
-  return `<div class="coach-deficit-grid" aria-label="依減脂階段計算的計畫熱量赤字">
-    <div><span>每日計畫總赤字</span><strong>${fmt(daily)} <small>kcal</small></strong></div>
-    <div><span>每週計畫總赤字</span><strong>${fmt(daily * 7)} <small>kcal</small></strong></div>
-  </div>
-  ${stage}
-  <details class="msj-coach-plan-details"><summary>查看 TDEE 與目標計算依據</summary>
-  <div class="coach-deficit-details">
-    <div><span>原計畫 TDEE（依活動程度）</span><b>${fmt(goal.tdee)} kcal</b></div>
-    <div><span>未同步 Apple TOTAL 時的備用 TDEE</span><b>${fmt(Math.round(goal.bmr * 1.2))} kcal</b></div>
-    <div><span>每日攝取目標</span><b>${fmt(goal.calorieTarget)} kcal</b></div>
-    <div><span>原計畫額外活動部分（選擇性）</span><b>${fmt(optional)} kcal</b></div>
-  </div>
-  <p class="coach-deficit-note">上方沿用原本減重階段的<strong>計畫值</strong>。下方優先使用 Apple Fitness 全天 TOTAL 減飲食；尚無 TOTAL 時才用久坐基準 TDEE＋已記錄運動。Apple TOTAL 已含運動，不再重複加計；額外運動不是硬性任務。</p>
-  </details>`;
+  const intakeGap = Math.max(0, Math.round(Number(goal.tdee || 0) - Number(goal.calorieTarget || 0)));
+  const stage = target.valid
+    ? `<section class="msj-goal-deadline-panel" aria-label="依設定的體重與日期追蹤熱量赤字">
+         <div class="msj-goal-deadline-head"><div><span>你的階段目標</span><strong>${escape(goal.targetWeight)} kg · ${escape(goal.targetDate)}</strong></div>
+           <small>剩 ${goal.daysRemaining} 天 · 約差 ${target.weightGap.toFixed(2)} kg</small></div>
+         <p class="msj-goal-deadline-message">本頁每日／每週長條圖<strong>直接採用你設定的期限所需赤字</strong>，不再以 0.38 kg／週的執行安排限制追蹤目標。</p>
+         ${daily > target.execution + 50 ? `<p class="msj-goal-deadline-caution">期限所需赤字較高；目前飲食及選擇性活動安排估算約 ${fmt(target.execution)} kcal／日，和期限所需仍有差距。追蹤目標不降低，但不會自動要求極低熱量飲食或過量運動。</p>` : ''}
+       </section>`
+    : goal.targetWeight != null && goal.targetDate
+      ? `<p class="coach-deficit-note">階段目標 ${escape(goal.targetWeight)} kg · ${escape(goal.targetDate)}；已到期限或體重已達標，可調整下一階段。</p>`
+      : '<p class="coach-deficit-note">請先在設定中建立目標體重及期限，App 才能推算個人赤字追蹤基準。</p>';
+  return `${stage}
+    <div class="coach-deficit-grid" aria-label="依體重與目標期限計算的追蹤赤字">
+      <div><span>每日目標赤字 · 依期限</span><strong>${fmt(daily)} <small>kcal</small></strong></div>
+      <div><span>每週目標赤字 · 依期限</span><strong>${fmt(daily * 7)} <small>kcal</small></strong></div>
+    </div>
+    <details class="msj-coach-plan-details"><summary>查看 TDEE、飲食參考及計算依據</summary>
+      <div class="coach-deficit-details">
+        <div><span>估算日常總消耗 TDEE</span><b>${fmt(goal.tdee)} kcal</b></div>
+        <div><span>未同步 Apple TOTAL 時的備用 TDEE</span><b>${fmt(Math.round(goal.bmr * 1.2))} kcal</b></div>
+        <div><span>每日飲食攝取參考（非達期限保證）</span><b>${fmt(goal.calorieTarget)} kcal</b></div>
+        <div><span>飲食側參考差額</span><b>${fmt(intakeGap)} kcal</b></div>
+        <div><span>選擇性額外活動（未視為已完成）</span><b>${fmt(optional)} kcal</b></div>
+        <div><span>攝取＋活動安排估計可產生</span><b>${fmt(target.execution)} kcal／日</b></div>
+      </div>
+      <p class="coach-deficit-note">赤字目標依「目前體重 − 期限目標體重」× 7,700 ÷ 剩餘天數換算，每週目標為每日乘 7；不套用 0.38 kg／週上限。實際每日赤字優先使用 Apple Fitness 全日 TOTAL 減飲食；TOTAL 已包含活動與運動，勿重複相加。7,700 kcal／kg 是粗估，非保證體重變化。</p>
+    </details>`;
 }
 
 export async function mountCoachDeficit(db, uid, profile, latestWeight, referenceDate) {
@@ -177,4 +204,4 @@ export async function mountCoachDeficit(db, uid, profile, latestWeight, referenc
   await refreshRecords();
 }
 
-export const __test = { safeDate, renderDeficitPlan };
+export const __test = { safeDate, renderDeficitPlan, goalDeadlineComparison };

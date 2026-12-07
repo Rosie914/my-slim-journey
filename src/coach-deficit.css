@@ -75,3 +75,25 @@
  .coach-deficit .msj-deficit-graph-day-top time{font-size:13px;}
  .coach-deficit .msj-deficit-graph-delta{font-size:15px;}
 }
+
+/* Coach goal deadline: the mathematical requirement and sustainable plan are separate. */
+.coach-deficit .msj-goal-deadline-panel{margin-top:13px;padding:14px;border:1px solid #eadde7;border-radius:17px;background:rgba(255,255,255,.84);display:grid;gap:11px;min-width:0;}
+.coach-deficit .msj-goal-deadline-head{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;}
+.coach-deficit .msj-goal-deadline-head>div{display:grid;gap:4px;min-width:0;}
+.coach-deficit .msj-goal-deadline-head span{color:#8d798a;font-size:12px;}
+.coach-deficit .msj-goal-deadline-head strong{color:#614965;font-size:16px;font-variant-numeric:tabular-nums;}
+.coach-deficit .msj-goal-deadline-head small{font-size:11px;color:#948294;}
+.coach-deficit .msj-goal-deadline-numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.coach-deficit .msj-goal-deadline-numbers>div{padding:11px 9px;background:#f8f1f7;border-radius:12px;min-width:0;display:grid;gap:5px;align-content:start;}
+.coach-deficit .msj-goal-deadline-numbers span{font-size:11px;color:#8b7789;line-height:1.45;}
+.coach-deficit .msj-goal-deadline-numbers strong{font-size:clamp(19px,5.8vw,25px);letter-spacing:-.04em;color:#634864;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.coach-deficit .msj-goal-deadline-numbers small{font-size:10px;color:#88788a;letter-spacing:0;font-weight:550;}
+.coach-deficit .msj-goal-deadline-track{background:#ece4ec;height:9px;border-radius:99px;overflow:hidden;}
+.coach-deficit .msj-goal-deadline-track i{display:block;background:linear-gradient(90deg,#d3b2df,#ac88bb);height:100%;border-radius:inherit;}
+.coach-deficit .msj-goal-deadline-message{font-size:12px;color:#725b70;line-height:1.65;margin:0;}
+.coach-deficit .msj-goal-deadline-caution{font-size:11px;color:#938394;line-height:1.7;margin:0;}
+.coach-deficit .msj-goal-deadline-caution strong{font-weight:700;color:#826982;}
+@media(max-width:365px){.coach-deficit .msj-goal-deadline-panel{padding:12px 10px;}.coach-deficit .msj-goal-deadline-numbers{gap:6px;}.coach-deficit .msj-goal-deadline-numbers>div{padding:9px 7px;}.coach-deficit .msj-goal-deadline-numbers strong{font-size:19px;}.coach-deficit .msj-goal-deadline-numbers small{font-size:9px;}}
+
+.coach-deficit .msj-goal-deadline-caption{font-size:11px;color:#938293;margin-top:-5px;line-height:1.5;}
+.coach-deficit .msj-goal-deadline-panel+.coach-deficit-grid{margin-top:12px;}

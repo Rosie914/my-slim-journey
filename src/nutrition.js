@@ -1,4 +1,3 @@
-
 const FACTORS={sedentary:1.2,light:1.375,moderate:1.55,active:1.725,very_active:1.9};
 const LABELS={sedentary:"久坐，幾乎沒有運動",light:"輕量活動，每週約 1–3 天",moderate:"中度活動，每週約 3–5 天",active:"高度活動，每週約 6–7 天",very_active:"非常高活動量"};
 const num=v=>v===null||v===undefined||v===""?null:Number.isFinite(Number(v))?Number(v):null;
@@ -53,6 +52,10 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const daysRemaining = active ? Math.round((date(active.target_date) - date(today)) / DAY_MS) : null;
  const desiredChange = targetWeight === null ? 0 : weight - targetWeight;
  const requiredWeekly = daysRemaining === null ? 0 : Math.max(0, desiredChange * 7 / Math.max(1, daysRemaining));
+ // User's stage weight + deadline is the REAL progress target, without a 0.38/0.5 kg/week cap.
+ // This is an energy-equivalence tracking benchmark, NOT a calorie intake or workout prescription.
+ const requiredDailyDeficit = goalMode === "lose" && active && desiredChange > 0 && daysRemaining > 0
+  ? Math.round(desiredChange * 7700 / daysRemaining) : 0;
  const rateLimit = Math.min(0.5, weight * 0.0075);
  const floor = sex === "female" ? 1200 : 1500;
  const dueToday = goalMode === "lose" && daysRemaining === 0 && desiredChange > 0;
@@ -60,8 +63,9 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const fastLoss = goalMode === "lose" && observedChange !== null && -observedChange > rateLimit;
  const flatOrRising = goalMode === "lose" && observedChange !== null && observedChange >= -0.1;
  const paused = dueToday || fastLoss || reached;
+ // Keep the food recommendation within the existing reasonable intake range.
+ // This cap applies ONLY to execution guidance, NEVER to tracking the user's deadline target.
  const plannedRate = goalMode === "lose" && !paused ? Math.min(requiredWeekly, rateLimit) : 0;
- // When progress is flat, use the preceding window's plan as a ceiling for the deficit.
  const earlierRate = flatOrRising && daysRemaining !== null && targetWeight !== null
   ? Math.max(0, (previousWeight - targetWeight) * 7 / (daysRemaining + 7)) : plannedRate;
  const rate = Math.min(plannedRate, earlierRate);
@@ -70,32 +74,35 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const override = num(profile?.calorie_target_override);
  const manual = override !== null && override >= floor;
  const calorieTarget = manual ? Math.round(override) : automaticTarget;
- // Moderate weight-management default; a manual setting still takes precedence.
  const protein = Math.round(Math.max(0, num(profile?.protein_target_g) ?? weight * 1.4));
  const fat = Math.round(Math.max(0, num(profile?.fat_target_g) ?? weight * 0.8));
  const carbs = Math.round(Math.max(0, num(profile?.carbs_target_g) ?? (calorieTarget - protein * 4 - fat * 9) / 4));
  const macroCalories = protein * 4 + carbs * 4 + fat * 9;
  const energyDifference = calorieTarget - tdee;
- // The activity multiplier already covers habitual movement. Only plan extra activity.
  const plannedExtraActivity = goalMode === "lose" && active && !paused
   ? Math.min(200, Math.max(0, Math.round(deficit + energyDifference))) : 0;
- const plannedDeficit = Math.max(0, plannedExtraActivity - energyDifference);
- const weeklyChange = plannedDeficit * 7 / 7700;
+ // An optional, NOT-guaranteed, illustration of the current diet/activity arrangement.
+ const executionDeficit = Math.max(0, plannedExtraActivity - energyDifference);
+ // Progress bars in Home/Coach use the deadline-derived benchmark, not executionDeficit.
+ const plannedDeficit = requiredDailyDeficit;
+ const weeklyChange = requiredWeekly;
  const warnings = [];
  if (!manual && fastLoss) {
-  warnings.push("近兩段週平均的下降幅度高於此計畫的上限，這次改以維持熱量估算。");
- } else if (!manual && (dueToday)) {
-  warnings.push("階段期限為今天，熱量改以維持估算。");
- } else if (!manual && (reached)) {
-  warnings.push("已達此階段的體重目標，熱量改以維持估算。");
- } else if (!manual && (goalMode === "lose" && !active)) {
-  warnings.push("目前沒有進行中的階段，以維持熱量估算。");
- } else if (!manual && (goalMode === "lose" && requiredWeekly > rateLimit + 0.02)) {
-  warnings.push("依原期限推算的速度較快，熱量目標使用較保守的速度。");
+  warnings.push("近兩段週平均下降較快，飲食建議先維持熱量；但階段目標追蹤不會被自動降低。");
+ } else if (!manual && dueToday) {
+  warnings.push("階段期限是今天，請確認是否要延長期限；不會為了期限而突然減少飲食。");
+ } else if (!manual && reached) {
+  warnings.push("已達此階段體重目標，飲食建議改為維持估算。");
+ } else if (!manual && goalMode === "lose" && !active) {
+  warnings.push("目前沒有進行中的階段，飲食建議以維持熱量估算。");
  }
- if (rate < plannedRate && !manual) warnings.push("週平均持平或回升，本次沿用前一段的熱量差上限。");
- if (override !== null && !manual) warnings.push("自訂熱量低於下限，已採用自動估算。");
- if (!manual && deficit > 0 && tdee - deficit < floor) warnings.push("已套用 App 的最低熱量保護。");
+ if (requiredDailyDeficit > executionDeficit + 50) {
+  warnings.push(`你設定的期限所需赤字約 ${requiredDailyDeficit} kcal／日，已用於進度追蹤；目前飲食與選擇性活動的安排估計約 ${Math.round(executionDeficit)} kcal／日，兩者有差距。App 不會藉此要求極低熱量飲食或過量運動。`);
+ }
+ if (rate < plannedRate && !manual) warnings.push("目前的飲食安排參考近期體重變化，但不影響你設定的期限目標。");
+ if (override !== null && !manual) warnings.push("自訂攝取熱量低於建議下限，已採用較高的自動估算值。");
+ if (!manual && deficit > 0 && tdee - deficit < floor) warnings.push("已套用 App 的最低熱量保護；期限目標仍照原設定顯示。");
+ if (height > 0 && targetWeight !== null && targetWeight / (height / 100) ** 2 < 18.5) warnings.push("這個體重目標低於一般成人 BMI 18.5 的參考範圍，建議與醫療專業人員確認適合的目標。");
 
  return {
   ready: true, age, sex, height, bmr, tdee, calorieTarget, protein, carbs, fat, macroCalories,
@@ -103,9 +110,9 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
   activityLabel: LABELS[profile?.activity_level] || LABELS.sedentary,
   targetDate: active?.target_date ?? null, daysRemaining, currentWeight: weight, targetWeight,
   targetBodyFat: num(profile?.target_body_fat_pct), stageName: active?.stage_name ?? null,
-  weeklyChange, requiredWeekly, observedChange, energyDifference, plannedExtraActivity, plannedDeficit,
-  activityFactor, rateLimit, plannedRate, appliedRate: rate, dailyIntakeDeficit: deficit,
-  calorieFloor: floor, automaticTarget, trendWeight, manual, warnings
+  weeklyChange, requiredWeekly, requiredDailyDeficit, executionDeficit, observedChange, energyDifference,
+  plannedExtraActivity, plannedDeficit, activityFactor, rateLimit, plannedRate, appliedRate: rate,
+  dailyIntakeDeficit: deficit, calorieFloor: floor, automaticTarget, trendWeight, manual, warnings
  };
 }
 
@@ -119,19 +126,18 @@ export function renderNutritionBasis(goal) {
  const targetSource = goal.manual ? "自訂攝取目標" : "公式自動攝取目標";
  const intakeEquation = goal.manual
   ? `自訂 ${goal.calorieTarget} kcal（公式參考值 ${goal.automaticTarget} kcal）`
-  : `${goal.tdee} − ${goal.dailyIntakeDeficit} = ${goal.calorieTarget} kcal`;
- const exerciseEquation = `${goal.plannedExtraActivity} − (${goal.calorieTarget} − ${goal.tdee}) = ${goal.plannedDeficit} kcal`;
+  : `${goal.tdee} − ${goal.dailyIntakeDeficit.toFixed(0)} = ${goal.calorieTarget} kcal`;
  return `<div class="nutrition-basis">
   <p class="nutrition-basis-intro">${targetSource} · 使用${trend} ${goal.currentWeight.toFixed(2)} kg。</p>
   <div class="nutrition-basis-grid">
    <div><span>基礎代謝 BMR</span><b>${goal.bmr} kcal</b><small>10 × ${goal.currentWeight.toFixed(2)} + 6.25 × ${goal.height} − 5 × ${goal.age} ${goal.sex === "male" ? "+ 5" : "− 161"}</small></div>
    <div><span>日常總消耗 TDEE</span><b>${goal.tdee} kcal</b><small>${goal.bmr} × 活動係數 ${goal.activityFactor}</small></div>
-   <div><span>階段期限要求</span><b>${stagePace}</b><small>${goal.targetWeight === null ? "先設定一個階段目標" : `目標 ${goal.targetWeight} kg · ${goal.targetDate} · 剩 ${goal.daysRemaining} 天`}</small></div>
-   <div><span>計畫採用速度</span><b>每週約 ${goal.weeklyChange.toFixed(2)} kg</b><small>${goal.appliedRate.toFixed(2)} kg/週用於飲食與額外運動計畫</small></div>
-   <div><span>每日攝取目標</span><b>${goal.calorieTarget} kcal</b><small>${intakeEquation}</small></div>
-   <div><span>額外運動與計畫赤字</span><b>${goal.plannedExtraActivity} / ${goal.plannedDeficit} kcal</b><small>${exerciseEquation} · 單位皆為每日</small></div>
+   <div><span>階段期限目標</span><b>${stagePace}</b><small>${goal.targetWeight === null ? "先設定階段目標" : `目標 ${goal.targetWeight} kg · ${goal.targetDate} · 剩 ${goal.daysRemaining} 天`}</small></div>
+   <div><span>期限所需赤字（追蹤基準）</span><b>${goal.plannedDeficit} kcal／日</b><small>依體重差與剩餘日數計算，不受 0.38 kg／週上限影響</small></div>
+   <div><span>每日攝取參考</span><b>${goal.calorieTarget} kcal</b><small>${intakeEquation}</small></div>
+   <div><span>飲食＋選擇性活動估算</span><b>${Math.round(goal.executionDeficit)} kcal／日</b><small>與期限目標分開，不代表實際達成；實際用 Apple TOTAL 減飲食</small></div>
   </div>
-  <p class="nutrition-basis-note">${observed}。活動係數已包含日常活動；額外運動另行列入。這是公式與規則計算，並非 AI 判斷。</p>
+  <p class="nutrition-basis-note">${observed}。活動係數已包含日常活動；額外運動不強制，Apple TOTAL 也不可再重複加上運動。期限赤字是數學追蹤基準，不是飲食或運動處方。</p>
  </div>`;
 }
 function bar(label,actual,target,unit){
@@ -152,7 +158,7 @@ export function renderNutritionSummary(profile,currentWeight,totals){
  <div class="nutrition-detail-grid"><div><span>BMR 基礎代謝</span><b>${g.bmr} kcal</b></div><div><span>TDEE 每日總消耗</span><b>${g.tdee} kcal</b></div><div><span>蛋白質目標</span><b>${g.protein} g</b></div><div><span>脂肪目標</span><b>${g.fat} g</b></div></div>
  <p class="muted">${esc(g.activityLabel)}</p>
  <p class="muted">${g.stageName?`階段目標：${esc(g.stageName)} · ${g.targetWeight} kg · ${g.targetDate}（剩餘 ${g.daysRemaining} 天）`:"目前無進行中的階段"}</p>
- <p class="muted">依階段推算每週約 ${g.weeklyChange.toFixed(2)} kg；每日預估熱量差 ${Math.max(0,g.tdee-g.calorieTarget)} kcal。</p>
+ <p class="muted">依階段期限所需每週約 ${g.weeklyChange.toFixed(2)} kg；每日目標赤字 ${g.plannedDeficit} kcal（追蹤基準，不是建議攝取赤字）。</p>
  ${g.warnings.map(w=>`<p class="muted" role="status">${esc(w)}</p>`).join("")}
  ${Math.abs(g.macroCalories-g.calorieTarget)>5?`<p class="muted">三大營養素換算熱量 ${g.macroCalories} kcal，與熱量目標不同；若使用手動設定，請檢查數值。</p>`:""}
  <p class="nutrition-disclaimer">以上為公式估算及規則式建議，非 AI 醫療判斷；需依實際體重趨勢與健康狀況調整。</p>
