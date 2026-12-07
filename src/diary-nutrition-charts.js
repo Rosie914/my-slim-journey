@@ -1,0 +1,223 @@
+// Nutrition visualization for the existing diary, without changing its write or edit paths.
+// Uses the same authenticated Supabase client as the main app (read-only query).
+// A meal-type chart shows P/C/F *energy* shares, not the misleading ratio of grams.
+
+const TYPES = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐', snack: '點心', other: '其他' };
+const MACROS = [
+  { key: 'protein_g', name: '蛋白質', short: 'P', factor: 4, tone: 'protein' },
+  { key: 'carbs_g', name: '碳水', short: 'C', factor: 4, tone: 'carbs' },
+  { key: 'fat_g', name: '脂肪', short: 'F', factor: 9, tone: 'fat' },
+];
+const number = new Intl.NumberFormat('zh-TW', { maximumFractionDigits: 1 });
+const valid = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0;
+const val = value => valid(value) ? Number(value) : null;
+const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const amount = value => value === null ? '—' : number.format(value);
+const kcal = value => value === null ? '— kcal' : `${amount(value)} kcal`;
+const grams = value => value === null ? '—' : `${amount(value)} g`;
+
+export function nutritionTotals(items) {
+  // A missing value is unknown, not 0. All grouped metrics are complete-only.
+  const list = Array.isArray(items) ? items : [];
+  const total = key => list.length && list.every(item => val(item[key]) !== null)
+    ? list.reduce((sum, item) => sum + Number(item[key]), 0) : null;
+  return {
+    calories: total('calories'),
+    protein_g: total('protein_g'),
+    carbs_g: total('carbs_g'),
+    fat_g: total('fat_g'),
+    fiber_g: total('fiber_g'),
+    sugar_g: total('sugar_g'),
+    sodium_mg: total('sodium_mg'),
+  };
+}
+
+export function macroEnergyShares(totals) {
+  if (MACROS.some(macro => val(totals[macro.key]) === null)) return null;
+  const energies = MACROS.map(macro => Number(totals[macro.key]) * macro.factor);
+  const all = energies.reduce((sum, n) => sum + n, 0);
+  if (!(all > 0)) return null;
+  return energies.map(n => n / all * 100);
+}
+
+function macroChips(totals, compact = false) {
+  return `<div class="msj-macro-chips ${compact ? 'is-compact' : ''}" aria-label="三大營養素">
+    ${MACROS.map(macro => `<span class="msj-macro-chip ${macro.tone}"><i aria-hidden="true"></i><span>${compact ? macro.short : macro.name}</span><b>${esc(grams(val(totals[macro.key])))}</b></span>`).join('')}
+  </div>`;
+}
+
+function stackBar(totals, small = false) {
+  const shares = macroEnergyShares(totals);
+  if (!shares) return `<p class="msj-macro-unavailable">${MACROS.some(macro => val(totals[macro.key]) === null) ? '營養資料未填完整，暫不顯示比例。' : '目前無可換算的三大營養素熱量。'}</p>`;
+  const details = MACROS.map((macro, i) => `${macro.name}約 ${number.format(shares[i])}%`).join('、');
+  return `<div class="msj-macro-stacked ${small ? 'is-small' : ''}" role="img" aria-label="三大營養素熱量比例：${esc(details)}">
+    ${MACROS.map((macro, i) => `<span class="${macro.tone}" style="width:${shares[i].toFixed(3)}%" aria-hidden="true"></span>`).join('')}
+  </div>`;
+}
+
+function groupSummary(items, plannedOnly) {
+  const totals = nutritionTotals(items);
+  return `<section class="msj-meal-nutrition" aria-label="本餐三大營養素">
+    <div class="msj-meal-nutrition-label"><strong>${plannedOnly ? '預計餐點營養組成' : '本餐營養組成'}</strong><span>${esc(kcal(totals.calories))}</span></div>
+    ${macroChips(totals)}
+    ${stackBar(totals)}
+    <small class="msj-macro-explainer">三大營養素的熱量比例 · 蛋白質與碳水每克 4 kcal、脂肪每克 9 kcal</small>
+  </section>`;
+}
+
+const sourceLabels = {ai_estimate:'AI 估算',manual:'手動輸入',favorite:'常吃食物',brand_label:'品牌營養標示',food_database:'食物資料庫'};
+function itemDetails(item) {
+  const totals = nutritionTotals([item]);
+  const details = [
+    {label:'份量',value:item.quantity ? String(item.quantity) : item.serving_weight_g != null ? `${amount(val(item.serving_weight_g))} g` : '未填寫'},
+    {label:'纖維',value:grams(val(item.fiber_g))},
+    {label:'糖',value:grams(val(item.sugar_g))},
+    {label:'鈉',value:val(item.sodium_mg) === null ? '—' : `${amount(val(item.sodium_mg))} mg`},
+  ];
+  if (item.nutrition_source && sourceLabels[item.nutrition_source]) {
+    details.push({label:'營養來源',value:sourceLabels[item.nutrition_source]});
+  }
+  return `<div class="msj-food-extra">
+    ${stackBar(totals, true)}
+    <dl>${details.map(detail => `<div><dt>${esc(detail.label)}</dt><dd>${esc(detail.value)}</dd></div>`).join('')}</dl>
+    <small>未填的營養數值以「—」顯示，不代表 0。營養比例依 4／4／9 kcal 換算。</small>
+  </div>`;
+}
+
+function mealItemsMarkup(items) {
+  if (!items.length) return '';
+  return `<div class="msj-meal-food-items" aria-label="食物營養明細">
+    ${items.map((item, index) => {
+      const single = items.length === 1;
+      return `<details class="msj-food-nutrient">
+        <summary>
+          <div class="msj-food-summary-top"><span class="msj-food-summary-name">${single ? '營養素明細' : esc(item.food_name || `食物 ${index+1}`)}</span><b>${esc(kcal(val(item.calories)))}</b></div>
+          ${macroChips(item, true)}
+          <span class="msj-food-open-label">更多營養資訊 <span aria-hidden="true">⌄</span></span>
+        </summary>
+        ${itemDetails(item)}
+      </details>`;
+    }).join('')}
+  </div>`;
+}
+
+function taipeiToday() {
+  return new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+}
+function nextDay(date) {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0,10);
+}
+function midnight(date) { return new Date(date + 'T00:00:00+08:00').toISOString(); }
+function chosenDate(diary) {
+  return diary.querySelector('.diary-day[aria-pressed="true"]')?.getAttribute('data-date') || null;
+}
+
+/**
+ * Called once per diary mount. Re-reads only that selected date after the existing
+ * diary has rendered; all writes, meal editing and deletion stay in meal-suite.js.
+ */
+export function mountDiaryNutritionCharts(db, uid) {
+  const diary = document.getElementById('mealDiary');
+  const host = diary?.querySelector('#diaryMeals');
+  if (!host || !db || !uid || host.dataset.msjNutritionMounted === 'true') return;
+  host.dataset.msjNutritionMounted = 'true';
+  let seq = 0;
+  let memoDate = null;
+  let memoRows = null;
+  let scheduled = false;
+
+  function decorate(rows, date) {
+    if (!host.isConnected || chosenDate(diary) !== date) return;
+    const today = taipeiToday();
+    const byId = new Map(rows.map(meal => [String(meal.id), meal]));
+    const groups = [...host.querySelectorAll('.diary-meal-group')];
+    for (const group of groups) {
+      const mealNodes = [...group.querySelectorAll(':scope > details > .diary-entry')];
+      const linked = mealNodes.map(node => ({
+        node, meal: byId.get(node.querySelector('[data-meal-action][data-id]')?.getAttribute('data-id'))
+      })).filter(entry => entry.meal);
+      if (!linked.length) continue;
+      // Historical/today actuals are kept separate from scheduled future meals.
+      const actuals = linked.filter(({meal}) => date > today ? meal.source === 'planned' : meal.source !== 'planned');
+      const renderRows = actuals.length ? actuals : linked.filter(({meal}) => meal.source === 'planned');
+      const items = renderRows.flatMap(({meal}) => meal.meal_items || []);
+      if (items.length) {
+        const heading = group.querySelector(':scope > .diary-meal-heading');
+        if (heading && !group.querySelector(':scope > .msj-meal-nutrition')) {
+          const wrapper = document.createElement('div');
+          wrapper.innerHTML = groupSummary(items, renderRows.every(({meal}) => meal.source === 'planned'));
+          heading.after(wrapper.firstElementChild);
+        }
+      }
+      for (const {node, meal} of linked) {
+        if (node.nextElementSibling?.classList.contains('msj-meal-food-items')) continue;
+        const markup = mealItemsMarkup(meal.meal_items || []);
+        if (!markup) continue;
+        const holder = document.createElement('div');
+        holder.innerHTML = markup;
+        node.after(holder.firstElementChild);
+      }
+    }
+  }
+
+  async function refresh() {
+    scheduled = false;
+    const date = chosenDate(diary);
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !host.querySelector('.diary-meal-group')) return;
+    const version = ++seq;
+    try {
+      let rows = memoDate === date ? memoRows : null;
+      if (!rows) {
+        const {data,error} = await db.from('meals')
+          .select('id,meal_type,source,eaten_at,meal_items(food_name,quantity,serving_weight_g,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,nutrition_source)')
+          .eq('user_id', uid)
+          .gte('eaten_at', midnight(date)).lt('eaten_at', midnight(nextDay(date)))
+          .order('eaten_at').order('id');
+        if (error) throw error;
+        rows = data || [];
+        memoDate = date;
+        memoRows = rows;
+      }
+      if (version !== seq || !host.isConnected || chosenDate(diary) !== date) return;
+      decorate(rows, date);
+    } catch (err) {
+      if (version !== seq || !host.isConnected) return;
+      const heading = host.querySelector('.diary-meal-group > .diary-meal-heading');
+      if (heading && !host.querySelector('.msj-meal-fetch-note')) {
+        const note = document.createElement('p');
+        note.className = 'msj-meal-fetch-note';
+        note.setAttribute('role', 'status');
+        note.textContent = '營養圖表暫時讀取失敗，原本的餐點檢視與編輯仍可使用。';
+        heading.after(note);
+      }
+      console.warn('Diary nutrition read failed', err?.message || err);
+    }
+  }
+
+  function schedule() {
+    // A full diary rerender can reuse the same date, but meal records may have changed.
+    memoDate = null;
+    memoRows = null;
+    seq++;
+    if (!scheduled) {
+      scheduled = true;
+      queueMicrotask(refresh);
+    }
+  }
+  const observer = new MutationObserver(mutations => {
+    if (mutations.some(mutation => mutation.type === 'childList')) schedule();
+  });
+  observer.observe(host, {childList:true, subtree:false});
+  // The native diary load is async. It may already have populated the DOM.
+  schedule();
+  const disconnectIfGone = new MutationObserver(() => {
+    if (!diary.isConnected) {observer.disconnect();disconnectIfGone.disconnect();}
+  });
+  // Watch the app root for tab replacement, not the diary's nested charts.
+  const app = document.querySelector('#app');
+  if (app) disconnectIfGone.observe(app, {childList:true});
+}
+
+export const __macroChartTest = {nutritionTotals,macroEnergyShares,groupSummary,mealItemsMarkup};

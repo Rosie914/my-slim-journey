@@ -1,0 +1,52 @@
+/* My Slim Journey – diary nutrition mini charts. Original diary layout unchanged. */
+.diary .msj-meal-nutrition{margin:9px 0 13px;padding:12px 13px;border:1px solid #eee2e9;border-radius:15px;background:linear-gradient(120deg,#fffcfc,#fbf7fb);min-width:0}
+.diary .msj-meal-nutrition-label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px;color:#71546d;min-width:0}
+.diary .msj-meal-nutrition-label strong{font-weight:750;font-size:13px}
+.diary .msj-meal-nutrition-label span{font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums;color:#806779}
+.diary .msj-macro-chips{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:5px;margin-bottom:9px;min-width:0}
+.diary .msj-macro-chip{display:inline-flex;align-items:center;gap:4px;color:#756b73;font-size:11px;min-width:0;line-height:1.4;white-space:nowrap}
+.diary .msj-macro-chip i{display:inline-block;width:7px;height:7px;flex:none;border-radius:50%;background:var(--msj-macro-color)}
+.diary .msj-macro-chip.protein{--msj-macro-color:#88aa97}
+.diary .msj-macro-chip.carbs{--msj-macro-color:#a89bc8}
+.diary .msj-macro-chip.fat{--msj-macro-color:#ce91a6}
+.diary .msj-macro-chip b{font-variant-numeric:tabular-nums;color:#605264;font-size:11px;font-weight:750}
+.diary .msj-macro-stacked{display:flex;align-items:stretch;overflow:hidden;width:100%;height:12px;border-radius:999px;background:#eee9ee;gap:0}
+.diary .msj-macro-stacked span{height:100%;min-width:0;display:block}
+.diary .msj-macro-stacked .protein{background:#88aa97}
+.diary .msj-macro-stacked .carbs{background:#a89bc8}
+.diary .msj-macro-stacked .fat{background:#ce91a6}
+.diary .msj-macro-stacked.is-small{height:9px;margin:4px 0 10px}
+.diary .msj-macro-explainer{display:block;font-size:10px;line-height:1.5;color:#a0929c;margin-top:7px}
+.diary .msj-macro-unavailable{margin:7px 0!important;font-size:11px;line-height:1.45;color:#9a7582}
+/* Each existing editable meal remains intact; read-only nutrition rows are below it. */
+.diary .msj-meal-food-items{margin:0 0 10px 0;border-left:2px solid #eadde9;padding-left:10px;min-width:0}
+.diary .msj-food-nutrient{padding:8px 0;border-top:1px dashed #eee4ea;min-width:0}
+.diary .msj-food-nutrient:first-child{border-top:0}
+.diary .msj-food-nutrient>summary{display:block;list-style:none;cursor:pointer;padding:2px 0 4px;min-width:0}
+.diary .msj-food-nutrient>summary::-webkit-details-marker{display:none}
+.diary .msj-food-nutrient>summary:focus-visible{outline:2px solid #b892b8;outline-offset:4px;border-radius:5px}
+.diary .msj-food-summary-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;min-width:0;margin-bottom:5px}
+.diary .msj-food-summary-name{color:#664f61;font-size:12px;font-weight:650;overflow-wrap:anywhere;min-width:0}
+.diary .msj-food-summary-top>b{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;color:#755b70}
+.diary .msj-macro-chips.is-compact{display:flex;gap:4px 10px;margin-bottom:0}
+.diary .msj-macro-chips.is-compact .msj-macro-chip{font-size:10px}
+.diary .msj-macro-chips.is-compact .msj-macro-chip b{font-size:10px}
+.diary .msj-macro-chips.is-compact .msj-macro-chip i{width:6px;height:6px}
+.diary .msj-food-open-label{display:inline-flex;align-items:center;gap:4px;color:#a08aa0;font-size:10px;margin-top:7px}
+.diary .msj-food-nutrient[open] .msj-food-open-label>span{transform:rotate(180deg)}
+.diary .msj-food-extra{margin:6px 0 3px;padding:11px 12px;border-radius:12px;background:#faf6f9;color:#705c6c}
+.diary .msj-food-extra dl{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+.diary .msj-food-extra dl>div{min-width:0}
+.diary .msj-food-extra dt{font-size:10px;color:#9a8895;margin-bottom:2px}
+.diary .msj-food-extra dd{margin:0;font-size:12px;color:#58465a;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.diary .msj-food-extra>small{display:block;font-size:10px;color:#9c8e9a;margin-top:10px;line-height:1.55}
+.diary .msj-meal-fetch-note{font-size:12px;line-height:1.5;color:#947589;margin:8px 0}
+@media(max-width:360px){
+ .diary .msj-meal-nutrition{padding:10px 11px}
+ .diary .msj-macro-chips{column-gap:8px}
+ .diary .msj-macro-chip,.diary .msj-macro-chip b{font-size:10px}
+ .diary .msj-macro-chips.is-compact{gap:3px 7px}
+ .diary .msj-meal-food-items{padding-left:8px}
+ .diary .msj-food-extra{padding:9px 10px}
+}
+@media(prefers-reduced-motion:reduce){.diary .msj-food-open-label>span{transition:none}}

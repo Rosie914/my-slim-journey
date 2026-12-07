@@ -16,6 +16,8 @@ import { renderMealSuite, initMealSuite } from "./meal-suite.js";
 import "./meal-suite.css";
 import "./diary-quick-actions.css";
 import { mountDiaryQuickActions } from "./diary-quick-actions.js";
+import { mountDiaryNutritionCharts } from "./diary-nutrition-charts.js";
+import "./diary-nutrition-charts.css";
 import { mountSmartMeal } from "./smart-meal.js";
 import "./smart-meal.css";
 import "./style.css";
@@ -1634,6 +1636,7 @@ async function showApp() {
       goal
     });
     mountDiaryQuickActions();
+    mountDiaryNutritionCharts(supabase, analyticsUser);
     mountSmartMeal({ db: supabase, uid: analyticsUser, getDate: () => diarySelection || homeDate.format(new Date()), onSaved: () => showApp() });
     if (mealDeepLink) { openMealGroupAfterRender(mealDeepLink); mealDeepLink = null; }
   }
