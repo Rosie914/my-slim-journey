@@ -1233,7 +1233,10 @@ async function showApp() {
       }
       if (button.closest(".home-dashboard") && next === "meals") {
         diarySelection = overviewDate;
-        mealDeepLink = button.dataset.mealType || null;
+        // The nutrition card opens directly at the daily nutrition details;
+        // meal-specific links still expand and jump to the selected meal.
+        mealDeepLink = button.dataset.mealType ||
+          (button.closest('.home-nutrition') ? 'nutrition-summary' : null);
       }
       currentTab = next;
       localStorage.setItem("msj-current-tab", next);
@@ -1643,9 +1646,37 @@ async function showApp() {
     mountDiaryQuickActions();
     mountDiaryNutritionCharts(supabase, analyticsUser, { goal });
     mountSmartMeal({ db: supabase, uid: analyticsUser, getDate: () => diarySelection || homeDate.format(new Date()), onSaved: () => showApp() });
-    if (mealDeepLink) { openMealGroupAfterRender(mealDeepLink); mealDeepLink = null; }
+    if (mealDeepLink) {
+      if (mealDeepLink === 'nutrition-summary') openDiaryNutritionAfterRender();
+      else openMealGroupAfterRender(mealDeepLink);
+      mealDeepLink = null;
+    }
   }
 
+}
+
+// Home nutrition deep link: wait for the selected day's actual intake to
+// render, then skip the diary calendar and quick actions. This also works
+// when the selected Home date is in the past.
+function openDiaryNutritionAfterRender() {
+  const root=document.getElementById('mealDiary');
+  const summary=root?.querySelector('#diarySummary');
+  const heading=root?.querySelector('#diarySummaryTitle');
+  if (!summary || !heading) return;
+  let done=false;
+  const observer=new MutationObserver(jump);
+  const timer=setTimeout(()=>observer.disconnect(),7000);
+  function jump() {
+    if (done || !summary.querySelector('.diary-calorie-summary')) return;
+    done=true;
+    observer.disconnect();
+    clearTimeout(timer);
+    requestAnimationFrame(() => {
+      if (root.isConnected) heading.scrollIntoView({block:'start',behavior:'instant'});
+    });
+  }
+  observer.observe(summary,{childList:true});
+  jump();
 }
 
 async function refresh() {

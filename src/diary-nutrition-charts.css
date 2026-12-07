@@ -61,3 +61,6 @@
 @media(max-width:365px){.diary .msj-day-nav{gap:4px}.diary .msj-day-nav button{width:34px;min-width:34px;height:36px;font-size:22px}.diary .msj-day-nav #diarySelected{font-size:12px}}
 
 .diary .diary-overview{touch-action:pan-y}
+
+/* Home nutrition link should reveal the nutrition summary, not the calendar. */
+.diary #diarySummaryTitle { scroll-margin-top: 84px; }
