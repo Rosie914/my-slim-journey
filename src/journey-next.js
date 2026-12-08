@@ -1,3 +1,4 @@
+import { invokeAiWithDeadline } from "./ai-request.mjs";
 import { mountLongTrend } from './coach-long-trend.mjs';
 // Batch 3: read-only, Taiwan-local wellness insights. No database writes.
 import { calculateNutrition, renderNutritionBasis } from './nutrition.js';
@@ -391,9 +392,10 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
             }))
           }
         };
-        const { data, error } = await db.functions.invoke("personalized-weight-plan", { body: { context } });
-        if (error) throw error;
+        const { data } = await invokeAiWithDeadline(db, "personalized-weight-plan", { context }, { timeoutMs:50000, isCurrent:() => aiButton.isConnected });
         if (!data?.success || !data?.plan) throw new Error(data?.error || "AI 暫時無法產生建議，請稍後再試。");
+        const verified = await db.auth.getUser();
+        if (!aiButton.isConnected || verified.error || verified.data?.user?.id !== uid) return;
         const generatedAt = new Date().toISOString();
         const { error: saveError } = await db.from("coach_weekly_plans").upsert({
           user_id: uid,

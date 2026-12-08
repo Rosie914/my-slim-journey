@@ -13,10 +13,12 @@ export function createConsentGuard({projectUrl,getUid,fetchImpl=globalThis.fetch
   if(approvedUid!==uid){
    if(!pending||pending.uid!==uid){const gen=epoch;const task=Promise.resolve().then(()=>ask()).then(v=>v===true&&gen===epoch&&uid===getUid()).catch(()=>false);pending={uid,task};}
    const decision=pending;const ok=await decision.task;if(pending===decision)pending=null;
-   if(!ok||uid!==getUid()||requestEpoch!==epoch)return new Response(JSON.stringify({success:false,error:'未同意 AI 資料傳輸，未送出資料。可使用手動記錄。'}),{status:403,headers:{'Content-Type':'application/json'}});
+   if(!ok||uid!==getUid()||requestEpoch!==epoch)return new Response(JSON.stringify({success:false,code:'AI_CONSENT_DECLINED',error:'未同意 AI 資料傳輸，未送出資料。可使用手動記錄。'}),{status:403,headers:{'Content-Type':'application/json'}});
    approvedUid=uid;
   }
   if(uid!==getUid()||requestEpoch!==epoch)return new Response(JSON.stringify({success:false,error:'登入狀態已變更，未送出資料。'}),{status:401,headers:{'Content-Type':'application/json'}});
+  const signal=init?.signal ?? (typeof input==='object' ? input?.signal : undefined);
+  if(signal?.aborted)throw new DOMException("Request aborted", "AbortError");
   return fetchImpl(input,init);
  };
  return {fetch:guarded,clear};

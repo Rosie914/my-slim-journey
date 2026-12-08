@@ -1,3 +1,4 @@
+import { invokeAiWithDeadline } from "./ai-request.mjs";
 const $ = s => document.querySelector(s);
 const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day = () => dateFormatter.format(new Date());
@@ -832,9 +833,12 @@ export function initMealSuite(db, uid, config = {}) {
     function drawUsage(){q('[data-ai-usage]').textContent=`本裝置今日嘗試 AI ${aiCount} 次（含未送出或失敗；非 Token 或帳單數據）`;}
     async function invokeAI(name, body){
       if(navigator.onLine===false)throw Error('目前離線，請保留草稿，連線後再辨識。');aiCount++;try{localStorage.setItem(usageKey,JSON.stringify(aiCount));}catch{}drawUsage();
-      const controller=new AbortController();let timer;
-      try{const result=await Promise.race([db.functions.invoke(name,{body,signal:controller.signal}),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Object.assign(Error('辨識逾時，已保留草稿；請手動重試。'),{name:'AbortError'}));},26000);})]);if(!live())throw Error('已離開此餐點，未套用辨識結果。');if(result.error){let message;try{const payload=await result.error.context?.json();message=payload?.error;}catch{}if(typeof message==='string'&&message)result.error.message=message.slice(0,500);throw result.error;}if(result.data?.success===false)throw Error(String(result.data.error||'辨識內容不完整').slice(0,500));return result;}
-      catch(error){recordIssue(name,error);throw error;}finally{clearTimeout(timer);}
+      try {
+        return await invokeAiWithDeadline(db,name,body,{timeoutMs:26000,isCurrent:live});
+      } catch(error) {
+        if (!['consent_declined','view_changed'].includes(error?.code)) recordIssue(name,error);
+        throw error;
+      }
     }
     async function imagePayload(file){
       if(!file||!['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type)||file.size>18*1024*1024)throw Error('請選擇 18 MB 以下照片。HEIC 需裝置支援轉檔。');

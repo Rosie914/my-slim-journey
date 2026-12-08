@@ -5,7 +5,6 @@ import "./activity-compact.css";
 import "./coach-deficit.css";
 import { mountCoachDeficit } from "./coach-deficit.js";
 
-import { renderAnalytics, initAnalytics } from "./analytics.js";
 import { renderWeightInsights, renderReportInsights } from "./insights.js";
 import "./insights.css";
 import "./journey-next.css";
@@ -13,11 +12,8 @@ import { renderCoachGuidance, loadNutritionTrend } from "./journey-next.js";
 import "./analytics.css";
 import { createClient } from "@supabase/supabase-js";
 import { calculateNutrition, renderNutritionBasis } from "./nutrition.js";
-import { renderMealSuite, initMealSuite } from "./meal-suite.js";
 import "./meal-suite.css";
 import "./diary-quick-actions.css";
-import { mountDiaryQuickActions } from "./diary-quick-actions.js";
-import { mountDiaryNutritionCharts } from "./diary-nutrition-charts.js";
 import "./diary-nutrition-charts.css";
 // MSJ V4.3 single entry — meal-suite owns all new meal records.
 import "./smart-meal.css";
@@ -32,11 +28,8 @@ import "./trend-charts.css";
 import "./daily-quick-actions.css";
 import "./design-system-v45.css";
 import "./ai-operations.css";
-import { mountAiOperations } from "./ai-operations.mjs";
 import "./membership.css";
-import { mountMembership } from "./membership.mjs";
 import "./privacy.css";
-import { mountPrivacy } from "./privacy.mjs";
 import "./native-preview.css";
 import { createConsentGuard, mountConsentControl } from "./ai-consent.mjs";
 import { trendLineChart, goalProgress, mountWeightTrends } from "./trend-charts.js";
@@ -47,7 +40,6 @@ const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY,
   { global: { fetch: msjConsent.fetch } }
 );
-supabase.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") msjConsent.clear(); });
 
 const app = document.querySelector("#app");
 let shortcutRefreshPending = false;
@@ -80,6 +72,18 @@ document.addEventListener('keydown',event=>{
 
 let currentUser = null;
 let appRenderGeneration = 0;
+// Keep CSS order unchanged. Vite creates separate JS chunks for features that
+// are not needed for the initial Home view. Concurrent visits share imports.
+function loadPageModules(tab) {
+  if (tab === "meals") return Promise.all([
+    import("./meal-suite.js"), import("./diary-quick-actions.js"), import("./diary-nutrition-charts.js")
+  ]).then(([meal, quick, charts]) => ({ ...meal, ...quick, ...charts }));
+  if (["weight", "activity", "reports", "coach"].includes(tab)) return import("./analytics.js");
+  if (tab === "settings") return Promise.all([
+    import("./ai-operations.mjs"), import("./membership.mjs"), import("./privacy.mjs")
+  ]).then(([ops, membership, privacy]) => ({ ...ops, ...membership, ...privacy }));
+  return Promise.resolve({});
+}
 let settingsReturnTab = "home";
 let passwordRecovery = false;
 const appTabs = ["home", "meals", "activity", "weight", "reports", "coach", "settings"];
@@ -192,27 +196,27 @@ function renderSettingsNutritionPreview(goal) {
   </section>`;
 }
 
-async function loadProfile() {
+async function loadProfile(uid) {
   const { data, error } = await supabase
     .from("profiles")
     .select("*")
-    .eq("id", currentUser.id)
+    .eq("id", uid)
     .maybeSingle();
 
   if (error) throw error;
-  profile = data;
+  return data;
 }
 
-async function loadStages() {
+async function loadStages(uid) {
   const { data, error } = await supabase
     .from("goal_stages")
     .select("*")
-    .eq("user_id", currentUser.id)
+    .eq("user_id", uid)
     .order("sort_order", { ascending: true })
     .order("target_date", { ascending: true });
 
   if (error) throw error;
-  stages = data || [];
+  return data || [];
 }
 
 function appleAttribute(tag, name) {
@@ -347,16 +351,16 @@ async function loadAppleImportedRows(table, columns) {
   }
 }
 
-async function loadLatestWeight() {
+async function loadLatestWeight(uid) {
   const { data, error } = await supabase
     .from("weight_logs")
     .select("weight_kg, logged_at")
-    .eq("user_id", currentUser.id)
+    .eq("user_id", uid)
     .order("logged_at", { ascending: false })
     .limit(1);
 
   if (error) throw error;
-  latestWeight = data?.[0] || null;
+  return data?.[0] || null;
 }
 
 async function getRows(table, dateColumn) {
@@ -1019,19 +1023,25 @@ async function showApp() {
   const generation = ++appRenderGeneration;
   if (!currentUser) return showLogin();
   const renderUserId = currentUser.id;
-
+  const renderTab = currentTab;
+  const renderIsCurrent = () => generation === appRenderGeneration && currentUser?.id === renderUserId && currentTab === renderTab;
+  let pageModules = {};
+  let pageReady = false;
   let content = "";
   let settingsWeightTrend = null;
   let homeDeficitGoal = null;
   let homeDeficitDate = null;
 
   try {
-    await Promise.all([
-      loadProfile(),
-      loadStages(),
-      loadLatestWeight()
+    const [nextProfile, nextStages, nextWeight, modules] = await Promise.all([
+      loadProfile(renderUserId), loadStages(renderUserId), loadLatestWeight(renderUserId), loadPageModules(renderTab)
     ]);
-    if (generation !== appRenderGeneration || currentUser?.id !== renderUserId) return;
+    if (!renderIsCurrent()) return;
+    // Commit as a single snapshot. Older responses never mutate shared state.
+    profile = nextProfile;
+    stages = nextStages;
+    latestWeight = nextWeight;
+    pageModules = modules;
 
     if (currentTab === "settings") {
       settingsWeightTrend = await loadNutritionTrend(supabase, currentUser.id, homeDate.format(new Date())).catch(() => null);
@@ -1056,11 +1066,11 @@ async function showApp() {
     }
 
     if (currentTab === "meals") {
-      content = renderMealSuite();
+      content = pageModules.renderMealSuite();
     }
 
     if (["weight", "activity", "reports", "coach"].includes(currentTab)) {
-      content = renderAnalytics(currentTab);
+      content = pageModules.renderAnalytics(currentTab);
     }
 
     if (currentTab === "settings") {
@@ -1138,23 +1148,24 @@ async function showApp() {
       `;
     }
 
+    pageReady = true;
   } catch (error) {
-    if (generation !== appRenderGeneration || currentUser?.id !== renderUserId) return;
-    content = `
-      <section class="card">
-        讀取失敗：${escapeHTML(error.message)}
-      </section>
-    `;
+    if (!renderIsCurrent()) return;
+    content = `<section class="card" role="status">
+        <h2>暫時無法載入</h2><p class="muted">請確認網路連線後重新整理。${escapeHTML(error?.message || "")}</p>
+        <button type="button" id="msjRetryPage">重新整理頁面</button>
+      </section>`;
   }
 
-  if (generation !== appRenderGeneration || currentUser?.id !== renderUserId) return;
+  if (!renderIsCurrent()) return;
   app.innerHTML = renderAppShell(content);
-  if (currentTab === "settings") mountAiOperations(supabase);
-  if (currentTab === "settings") mountMembership(supabase, currentUser.id);
-  if (currentTab === "settings") mountPrivacy(supabase, currentUser.id);
+  app.querySelector("#msjRetryPage")?.addEventListener("click", () => window.location.reload());
+  if (pageReady && currentTab === "settings") pageModules.mountAiOperations(supabase);
+  if (pageReady && currentTab === "settings") pageModules.mountMembership(supabase, renderUserId);
+  if (pageReady && currentTab === "settings") pageModules.mountPrivacy(supabase, renderUserId);
   if (currentTab === "settings") mountConsentControl(document.querySelector(".app-account"), msjConsent.clear);
-  if (currentTab === "home" && homeDeficitDate) void mountHomeDeficit(supabase, currentUser.id, homeDeficitGoal, homeDeficitDate);
-  if (currentTab === "home") mountDailyQuickActions({
+  if (pageReady && currentTab === "home" && homeDeficitDate) void mountHomeDeficit(supabase, currentUser.id, homeDeficitGoal, homeDeficitDate);
+  if (pageReady && currentTab === "home") mountDailyQuickActions({
     db: supabase, uid: currentUser.id, selectedDate: overviewDate ?? homeDate.format(new Date()),
     onSaved: () => showApp(),
     goMeal: async () => {
@@ -1210,35 +1221,37 @@ async function showApp() {
 
   const analyticsTab = currentTab;
   const analyticsUser = currentUser.id;
-  const nutritionProfile = { ...profile, _stages: stages };
+  const renderProfile = profile;
+  const nutritionProfile = { ...renderProfile, _stages: stages };
   const analyticsTasks = {
     activity: async () => {
-      await initAnalytics(supabase, analyticsUser, analyticsTab);
-      if (currentTab === analyticsTab && currentUser?.id === analyticsUser) {
+      await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab);
+      if (renderIsCurrent()) {
         const focusDate = activityDeepLink;
         activityDeepLink = null;
         if (focusDate && focusDate !== homeDate.format(new Date())) await focusActivityDay(focusDate);
-        if (currentTab === analyticsTab && currentUser?.id === analyticsUser) mountActivityDedupeView(supabase, analyticsUser);
+        if (renderIsCurrent()) mountActivityDedupeView(supabase, analyticsUser);
       }
     },
     weight: async () => {
-      await initAnalytics(supabase, analyticsUser, analyticsTab, profile);
-      await mountWeightTrends(supabase, analyticsUser, profile);
-      if (currentTab === analyticsTab) await renderWeightInsights(supabase, analyticsUser, nutritionProfile);
+      await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab, renderProfile);
+      if (!renderIsCurrent()) return;
+      await mountWeightTrends(supabase, analyticsUser, renderProfile);
+      if (renderIsCurrent()) await renderWeightInsights(supabase, analyticsUser, nutritionProfile);
     },
     reports: () => renderReportInsights(supabase, analyticsUser, nutritionProfile, latestWeight),
     coach: async () => {
       await renderCoachGuidance(supabase, analyticsUser, nutritionProfile, latestWeight);
-      if (currentTab === analyticsTab) {
+      if (renderIsCurrent()) {
         const asOfDate = coachDeepLinkDate;
         coachDeepLinkDate = null;
         await mountCoachDeficit(supabase, analyticsUser, nutritionProfile, latestWeight, asOfDate);
       }
     }
   };
-  if (Object.hasOwn(analyticsTasks, analyticsTab)) {
-    Promise.resolve().then(analyticsTasks[analyticsTab]).catch(error => {
-      if (currentTab === analyticsTab) alert(`載入失敗：${error.message}`);
+  if (pageReady && Object.hasOwn(analyticsTasks, analyticsTab)) {
+    Promise.resolve().then(() => { if (renderIsCurrent()) return analyticsTasks[analyticsTab](); }).catch(error => {
+      if (renderIsCurrent()) alert(`載入失敗：${error.message}`);
     });
   }
 
@@ -1274,7 +1287,7 @@ async function showApp() {
     currentTab = "home";
     localStorage.setItem("msj-current-tab", "home");
     pendingHealthImport = null;
-    currentUser = null;
+    applySessionUser(null);
     showLogin();
   };
 
@@ -1625,13 +1638,13 @@ async function showApp() {
     });
   }
 
-  if (currentTab === "meals") {
+  if (pageReady && currentTab === "meals") {
     const mealWeight = latestWeight?.weight_kg;
     const goal = loadNutritionTrend(supabase, analyticsUser).catch(() => null)
       .then(weightTrend => calculateNutrition({ ...nutritionProfile, _weightTrend: weightTrend }, mealWeight));
     const diaryRoot = app.querySelector("#mealDiary");
     if (diaryRoot) diaryRoot.dataset.msjSelectedDate = diarySelection || homeDate.format(new Date());
-    initMealSuite(supabase, analyticsUser, {
+    pageModules.initMealSuite(supabase, analyticsUser, {
       selectedDate: diarySelection,
       onDateChange: date => {
         diarySelection = date;
@@ -1639,8 +1652,8 @@ async function showApp() {
       },
       goal
     });
-    mountDiaryQuickActions();
-    mountDiaryNutritionCharts(supabase, analyticsUser, { goal });
+    pageModules.mountDiaryQuickActions();
+    pageModules.mountDiaryNutritionCharts(supabase, analyticsUser, { goal });
     if (mealDeepLink) {
       if (mealDeepLink === 'nutrition-summary') openDiaryNutritionAfterRender();
       else openMealGroupAfterRender(mealDeepLink);
@@ -1728,30 +1741,58 @@ function openDiaryNutritionAfterRender() {
   pending.add(deadline);
 }
 
+let authRevision = 0;
+let authSessionId = null;
+function sessionId(session) {
+  // Used only to invalidate UI consent, never for authentication or access control.
+  try { const part = session?.access_token?.split(".")[1]; return part ? JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/"))).session_id || null : null; } catch { return null; }
+}
+function applySessionUser(nextUser, nextSessionId = null) {
+  const oldId = currentUser?.id;
+  const nextId = nextUser?.id;
+  if (oldId !== nextId || (authSessionId && nextSessionId && authSessionId !== nextSessionId)) msjConsent.clear();
+  if (oldId !== nextId) {
+    appRenderGeneration++;
+    profile = null; stages = []; latestWeight = null;
+    pendingHealthImport = null; pendingFoodPhoto = null; pendingFoodAnalysis = null;
+    if (oldId) {
+      diarySelection = null; mealDeepLink = null; activityDeepLink = null; coachDeepLinkDate = null; overviewDate = null;
+      currentTab = "home"; settingsReturnTab = "home"; passwordRecovery = false;
+      localStorage.setItem("msj-current-tab", "home");
+      // Remove previous account's view immediately, before any new data loads.
+      app.replaceChildren();
+    }
+  }
+  currentUser = nextUser;
+  authSessionId = nextSessionId;
+}
 async function refresh() {
-  const { data } = await supabase.auth.getSession();
-  currentUser = data.session?.user || null;
+  const revision = authRevision;
+  const { data, error } = await supabase.auth.getSession();
+  if (revision !== authRevision) return;
+  if (error) { applySessionUser(null); showLogin(); return; }
+  applySessionUser(data.session?.user || null, sessionId(data.session));
   await showApp();
 }
 
 supabase.auth.onAuthStateChange((event, session) => {
   const nextUser = session?.user || null;
+  const nextSessionId = sessionId(session);
+  const sameUser = currentUser?.id && currentUser.id === nextUser?.id;
+  const sameSession = !authSessionId || !nextSessionId || authSessionId === nextSessionId;
+  applySessionUser(nextUser, nextSessionId);
+  if (event === "SIGNED_OUT" || event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") msjConsent.clear();
   if (event === "PASSWORD_RECOVERY") {
     passwordRecovery = true;
     currentTab = "settings";
     localStorage.setItem("msj-current-tab", "settings");
   }
-  if (currentUser?.id && currentUser.id === nextUser?.id && (event === "TOKEN_REFRESHED" || event === "SIGNED_IN")) {
-    currentUser = nextUser;
-    return;
-  }
-  if (!nextUser && currentUser?.id) {
-    diarySelection = null;
-    currentTab = "home";
-    localStorage.setItem("msj-current-tab", "home");
-  }
-  currentUser = nextUser;
-  showApp();
+  // Supabase can emit SIGNED_IN again when focusing the same session. Do not
+  // reset consent or re-render a form in progress for that notification.
+  if (sameUser && sameSession && (event === "TOKEN_REFRESHED" || event === "SIGNED_IN")) return;
+  const revision = ++authRevision;
+  // Leave the auth callback before starting other Supabase operations.
+  setTimeout(() => { if (revision === authRevision) void showApp(); }, 0);
 });
 
-refresh();
+void refresh();
