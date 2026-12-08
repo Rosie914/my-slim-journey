@@ -1,134 +1,43 @@
-.msj-smart-meal{padding:16px;margin:13px 0 20px;border:1px solid #eadde5;border-radius:20px;background:linear-gradient(130deg,#fffdfa,#faf4f8)}
-.msj-smart-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-.msj-smart-top>div{display:grid;gap:3px}.msj-smart-top strong{color:#5c4656;font-size:17px}.msj-smart-top small{color:#877781;font-size:12px}.msj-smart-top>span{font-size:21px;color:#ad80ae}
-.msj-smart-meal form{margin:0}.msj-smart-entry-label{display:block;font-size:13px;font-weight:650;color:#695a62;margin-bottom:6px}
-.msj-smart-meal textarea,.msj-smart-meal input,.msj-smart-meal select{box-sizing:border-box;max-width:100%;font-family:inherit;font-size:16px}
-.msj-smart-meal textarea{width:100%;padding:13px 14px;min-height:84px;resize:vertical;border:1px solid #e8dae0;border-radius:14px;background:white;color:#493d44}
-.msj-smart-meal textarea:focus-visible,.msj-smart-meal input:focus-visible,.msj-smart-meal select:focus-visible{outline:2px solid #a28aad;outline-offset:2px}
-.msj-smart-formtools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px}
-.msj-smart-formtools #msjSmartPhoto{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-.msj-smart-photo{padding:10px 12px;background:#f4eef1;border-radius:12px;color:#675064;font-size:13px;font-weight:700;min-height:42px;display:inline-flex;align-items:center;cursor:pointer}
-.msj-smart-filename{flex:1;min-width:75px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#877781;font-size:11px}
-.msj-smart-formtools button{background:#675166;color:white;border:0;border-radius:12px;padding:10px 14px;font-weight:700;min-height:43px;cursor:pointer}
-.msj-smart-formtools button:disabled,.msj-smart-review-actions button:disabled{opacity:.6}
-.msj-smart-note{color:#827482;font-size:12px;line-height:1.6;margin:9px 0 0}
-.msj-smart-review-head{display:grid;gap:4px;margin-top:16px;padding-top:16px;border-top:1px solid #eadddf;color:#5a4654}
-.msj-smart-review-head strong{font-size:16px}.msj-smart-review-head small{font-size:12px;color:#80717b}
-.msj-smart-review-headline,.msj-smart-nutrition{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
-.msj-smart-meal label{min-width:0}.msj-smart-review-headline label,.msj-smart-item label{display:grid;gap:5px;font-size:12px;color:#796a73}
-.msj-smart-review-headline input,.msj-smart-review-headline select,.msj-smart-item input{width:100%;padding:10px 9px;min-height:42px;border:1px solid #e9dfe3;border-radius:11px;background:#fff;color:#4f434a}
-.msj-smart-item{background:#fff;border:1px solid #e9dfe3;border-radius:16px;padding:13px;margin-top:12px;display:grid;gap:10px}
-.msj-smart-item-title{display:flex;justify-content:space-between;gap:8px;align-items:center}.msj-smart-item-title b{color:#5c4b57;font-size:14px}.msj-smart-item-title small{font-size:11px;color:#957c90}
-.msj-smart-item details{border-top:1px solid #f1e9ed;padding-top:10px}.msj-smart-item summary{color:#725b70;font-size:12px;cursor:pointer;margin-bottom:8px}
-.msj-smart-review-note{font-size:12px;color:#766774;line-height:1.6;margin-top:10px}
-.msj-smart-summary{font-size:14px;font-weight:700;color:#5a465a;margin:12px 0}
-.msj-smart-review-actions{display:flex;gap:9px}.msj-smart-review-actions button{flex:1;min-height:43px;padding:9px 11px;border-radius:12px;border:1px solid #ddd0d9;background:white;color:#675466;font-weight:700;cursor:pointer}
-.msj-smart-review-actions .msj-smart-save{background:#675166;color:#fff;border:0}
-@media(max-width:390px){.msj-smart-meal{padding:13px}.msj-smart-formtools{gap:6px}.msj-smart-formtools button{padding:10px}.msj-smart-filename{max-width:95px}.msj-smart-review-actions{flex-direction:column}}
-@media(prefers-reduced-motion:reduce){.msj-smart-meal *{scroll-behavior:auto}}
-
-/* 桌菜共食：保持進階選項收合，避免擠壓 iPhone 記錄畫面。 */
-.msj-smart-sharing{margin:10px 0 4px;border:1px solid #eadce4;border-radius:13px;background:#fffafc;padding:10px 12px}
-.msj-smart-sharing>summary{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px;min-height:32px;cursor:pointer;color:#6b5269;font-size:13px;font-weight:700;list-style:none}
-.msj-smart-sharing>summary::-webkit-details-marker{display:none}
-.msj-smart-sharing>summary:before{content:'＋';font-size:15px;margin-right:2px}
-.msj-smart-sharing[open]>summary:before{content:'－'}
-.msj-smart-sharing>summary small{font-size:11px;font-weight:400;color:#907e88}
-.msj-smart-sharing-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-.msj-smart-sharing-fields label{display:grid;gap:5px;font-size:12px;color:#77636f}
-.msj-smart-sharing-fields select{width:100%;min-width:0;padding:10px;border:1px solid #e9dfe3;border-radius:11px;background:white;color:#544850;min-height:44px}
-.msj-smart-sharing p{margin:9px 0 1px;font-size:11px;line-height:1.6;color:#80727c}
-@media(max-width:390px){.msj-smart-sharing-fields{grid-template-columns:1fr}.msj-smart-sharing>summary small{flex-basis:100%;padding-left:20px}}
-
-/* AI 視覺辨識 3.0：明確反映份量換算，不讓已修改份量沿用舊熱量。 */
-.msj-smart-portion-status{font-size:12px;line-height:1.55;color:#755f72;background:#f8f3f7;border-radius:10px;padding:8px 10px;margin:0}
-.msj-smart-reestimate{width:100%;border:1px solid #daccdd;background:#fffafc;color:#6d506a;border-radius:11px;padding:10px 12px;min-height:44px;font-size:13px;font-weight:700;cursor:pointer}
-.msj-smart-reestimate:disabled{opacity:.5;cursor:wait}
-.msj-smart-photo-preview{margin:12px 0 0;border-radius:14px;overflow:hidden;background:#f5eef2;max-height:230px;display:flex;justify-content:center}
-.msj-smart-photo-preview[hidden]{display:none}
-.msj-smart-photo-preview img{max-height:230px;max-width:100%;width:auto;object-fit:contain}
-.msj-smart-review-actions{flex-wrap:wrap}
-.msj-smart-review-actions button{min-width:calc(50% - 8px)}
-.msj-smart-review-actions .msj-smart-save{flex-basis:100%;order:3}
-@media(max-width:390px){.msj-smart-review-actions button{min-width:0}.msj-smart-review-actions .msj-smart-save{flex-basis:auto}}
-
-/* 包裝食品：條碼、營養標示、常吃快捷紀錄（iPhone 最少 44px 點擊範圍） */
-.msj-smart-package-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
-.msj-smart-package-actions button{flex:1;min-width:120px;min-height:44px;border:1px solid #dfd1db;border-radius:12px;color:#665066;background:#fff;padding:10px 12px;font-size:13px;font-weight:700;cursor:pointer}
-.msj-smart-package-actions button:focus-visible,.msj-package-panel button:focus-visible,.msj-quick-favorites button:focus-visible{outline:2px solid #a28aad;outline-offset:2px}
-.msj-package-panel{margin:12px 0 0;border:1px solid #dfd4df;border-radius:16px;background:#fff;padding:14px;display:grid;gap:10px}
-.msj-package-panel[hidden]{display:none}
-.msj-package-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;color:#5c4959}
-.msj-package-heading>button{background:#f6f0f4;color:#766273;border:0;border-radius:12px;min-width:40px;min-height:40px;font-size:18px}
-.msj-package-field,.msj-package-result label{display:grid;gap:6px;color:#715e6d;font-size:12px}
-.msj-package-field input,.msj-package-result input{width:100%;min-height:44px;padding:10px;border:1px solid #e5dbe3;border-radius:11px;background:#fff;font-size:16px;color:#55464f;box-sizing:border-box}
-.msj-package-file{position:relative;display:inline-flex;gap:6px;align-items:center;justify-content:center;padding:10px;background:#f5eff4;border:1px dashed #dac7d8;border-radius:12px;color:#665066;font-weight:700;font-size:13px;min-height:44px;cursor:pointer}
-.msj-package-file input{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
-.msj-package-actions{display:flex;gap:8px;flex-wrap:wrap}
-.msj-package-actions button,.msj-package-result button{flex:1;min-height:44px;min-width:105px;padding:10px 12px;border:1px solid #ded0d9;border-radius:11px;background:#6b5469;color:white;font-size:13px;font-weight:700;cursor:pointer}
-.msj-package-actions button+button{background:#f8f3f7;color:#71586c}
-.msj-package-actions button:disabled,.msj-package-result button:disabled{opacity:.55;cursor:not-allowed}
-.msj-package-status{margin:0;color:#766674;font-size:12px;line-height:1.55}
-.msj-package-result{border-top:1px solid #eee5ec;padding-top:12px;display:grid;gap:10px}
-.msj-package-result strong{font-size:14px;color:#5a4757}
-.msj-package-result small{font-size:11px;color:#827180}
-.msj-package-result p{margin:0;font-size:12px;line-height:1.55;color:#796977}
-.msj-package-warning{padding:10px;background:#fff8ed;color:#805d33!important;border-radius:10px}
-.msj-package-nutrient-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.msj-quick-favorites{margin-top:12px;display:grid;gap:7px}
-.msj-quick-favorites[hidden]{display:none}
-.msj-quick-favorites>small{font-size:12px;color:#85717f}
-.msj-quick-favorites>div{display:flex;gap:7px;overflow:auto;padding:2px 0 5px;scroll-snap-type:x proximity}
-.msj-quick-favorites button{white-space:nowrap;scroll-snap-align:start;border:1px solid #e6d7e1;border-radius:99px;background:#fff;color:#6f536b;font-size:12px;min-height:44px;padding:9px 13px;cursor:pointer}
-@media(max-width:390px){.msj-package-panel{padding:12px}.msj-package-nutrient-grid{grid-template-columns:1fr}.msj-smart-package-actions button{min-width:0}.msj-package-actions button{min-width:0}}
-
-/* AI reliability: quiet, privacy-preserving error diagnostics; no prompts/tokens stored. */
-.msj-ai-issues{margin-top:12px;padding:11px 13px;border-radius:14px;border:1px solid #ece2e8;background:#fbf6f8;color:#806d79}
-.msj-ai-issues summary{font-size:12px;font-weight:650;cursor:pointer;min-height:24px}
-.msj-ai-issues [data-ai-issue-list]{margin-top:10px;display:grid;gap:5px}
-.msj-ai-issues p{font-size:11px;line-height:1.5;margin:0;padding:4px 0;border-bottom:1px solid #f0e7eb}
-
-/* 智慧拍照 2.0：只把使用者需要確認的內容放在主要視線上。 */
-.msj-photo2-correction{margin:15px 0 13px;padding:14px;border:1px solid #e8dbe6;border-radius:17px;background:linear-gradient(155deg,#fff,#f9f3f9)}
-.msj-photo2-correction>label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;color:#634c66;font-size:14px}
-.msj-photo2-correction>label small{font-size:11px;color:#917b8c;font-weight:400}
-.msj-photo2-correction textarea{width:100%;margin-top:9px;min-height:64px;padding:11px 12px;border:1px solid #e7dae4;border-radius:11px;background:#fff;resize:vertical;font-size:16px;line-height:1.55;color:#514450}
-.msj-photo2-correction-row{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-top:9px}
-.msj-photo2-correction-row span{color:#8c7c89;font-size:11px;line-height:1.4}
-.msj-photo2-correction-row button{min-height:44px;min-width:100px;padding:10px 13px;border:0;border-radius:11px;background:#735b78;color:#fff;font-weight:700;font-size:13px;cursor:pointer}
-.msj-photo2-correction-row button:disabled{opacity:.6;cursor:wait}
-.msj-photo2-correction [data-smart-correct-status]{min-height:0;color:#806b7b;font-size:12px;line-height:1.55;margin:9px 0 0}
-.msj-photo2-correction [data-smart-correct-status]:empty{display:none}
-.msj-smart-item{gap:9px;padding:14px;border-color:#ede3ea;box-shadow:0 3px 14px rgba(91,65,87,.035)}
-.msj-smart-item-title{align-items:flex-start}
-.msj-smart-item-title b{font-size:14px;line-height:1.5}
-.msj-photo2-confidence{font-size:10px;font-style:normal;font-weight:600;color:#80647e;background:#f4edf4;padding:3px 7px;border-radius:999px;margin-left:4px;white-space:nowrap}
-.msj-photo2-remove{border:0;border-radius:8px;min-height:36px;padding:6px 9px;background:#f9f2f4;color:#95687f;font-size:12px;font-weight:650;cursor:pointer}
-.msj-photo2-source{display:block;margin:-6px 0 0;color:#928190;font-size:11px;line-height:1.4}
-.msj-photo2-portions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
-.msj-photo2-portions span{flex:1;font-size:11px;color:#887985;min-width:95px}
-.msj-photo2-portions button{background:#fcf9fc;border:1px solid #ded0df;border-radius:11px;color:#745a73;padding:8px 11px;min-width:65px;min-height:42px;font-size:12px;font-weight:700;cursor:pointer}
-.msj-photo2-portions button:active{background:#eee2ef}
-.msj-photo2-item-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 2px}
-.msj-photo2-item-actions button{min-height:44px;border:1px solid #e5d6e2;border-radius:12px;background:#fff;color:#745e74;padding:9px 13px;font-size:13px;font-weight:700;cursor:pointer}
-.msj-photo2-item-actions button[hidden]{display:none}
-.msj-smart-review-head strong{font-size:17px}
-.msj-smart-review-actions{margin-top:16px}
-.msj-smart-review-actions .msj-smart-save{font-size:15px;min-height:48px}
-.msj-photo2-correction button:focus-visible,.msj-photo2-item-actions button:focus-visible,.msj-photo2-remove:focus-visible,.msj-photo2-portions button:focus-visible{outline:2px solid #87648e;outline-offset:2px}
-@media(max-width:380px){.msj-photo2-correction{padding:12px}.msj-photo2-correction-row span{font-size:10px}.msj-photo2-correction-row button{min-width:93px}.msj-photo2-portions span{flex-basis:100%}}
-/* 摘要優先：詳細編輯折疊，避免便當五、六種食物造成超長頁面。 */
-.msj-photo2-glance{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:12px;line-height:1.55;color:#897887}
-.msj-photo2-glance>span:first-child{max-width:100%;overflow-wrap:anywhere}
-.msj-photo2-glance strong{font-size:14px;color:#5d495b;font-variant-numeric:tabular-nums}
-.msj-smart-item{gap:10px}
-.msj-smart-item>.msj-photo2-edit{border-top:1px solid #efe6ed;padding-top:7px;margin:0}
-.msj-photo2-edit>summary{margin:0!important;min-height:33px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650;color:#7b6580;list-style:none}
-.msj-photo2-edit>summary::-webkit-details-marker{display:none}
-.msj-photo2-edit>summary::after{content:'⌄';margin-left:auto;font-size:18px;line-height:1}
-.msj-photo2-edit[open]>summary::after{content:'⌃'}
-.msj-photo2-edit[open]>.msj-photo2-source{margin:4px 0 9px}
-.msj-photo2-edit>label{margin:8px 0}
-.msj-photo2-edit>.msj-smart-reestimate{margin-top:12px}
-.msj-photo2-edit>details{margin-top:12px}
-.msj-smart-portion-status[hidden]{display:none}
+/* MSJ unified food entry v1 — scope styles to the new dialog content. */
+.diary .ms-smart { display:grid; gap:14px; color:#514440; padding-bottom:4px; }
+.diary .ms-smart h3 { color:#675569; font-size:15px; margin:0 0 7px; }
+.diary .ms-smart-meals { display:flex; gap:5px; flex-wrap:wrap; }
+.diary .ms-smart-meals button { flex:1 1 auto; min-height:40px; padding:7px 9px; background:#f2ece9; color:#675569; font-size:13px; border-radius:12px; }
+.diary .ms-smart-meals button[aria-pressed=true] { background:#a486a9; color:white; font-weight:700; }
+.diary .ms-smart-time { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0; color:#746471; font-size:13px; }
+.diary .ms-smart-time input { width:auto; margin:0; min-height:38px; }
+.diary .ms-smart-input { border:1px solid #e5d9e4; border-radius:17px; padding:12px; background:#fff; display:grid; gap:9px; }
+.diary .ms-smart-input > label { font-weight:700; color:#675569; margin:0; }
+.diary .ms-smart-input textarea { min-height:76px; resize:vertical; margin:0; box-sizing:border-box; border:1px solid #e9e1e6; }
+.diary .ms-smart-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.diary .ms-smart-actions button { min-height:44px; border-radius:12px; font-size:14px; color:#644d69; background:#f0e7f0; }
+.diary .ms-smart-actions [data-ai], .diary .ms-smart [data-photo-analyze] { background:#8b6d91; color:#fff; }
+.diary .ms-smart-tools,.diary .ms-smart-manage { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.diary .ms-smart-photo { display:inline-flex; align-items:center; min-height:36px; padding:7px 10px; border-radius:10px; margin:0; box-sizing:border-box; background:#f1e9ef; color:#5f4057; font-size:12px; cursor:pointer; }
+.diary .ms-smart input[type=file] { position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; padding:0; margin:0; }
+.diary .ms-smart [data-photo-preview] img { max-width:100%; max-height:190px; object-fit:contain; border-radius:12px; display:block; }
+.diary .ms-smart [data-smart-status] { margin:0; color:#795d7d; }
+.diary .ms-smart [data-smart-status]:empty { display:none; }
+.diary .ms-smart-result { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; background:#fbf7f6; color:#514440; text-align:left; border-radius:11px; padding:10px; margin:0 0 6px; min-height:54px; }
+.diary .ms-smart-result span:first-child { min-width:0; overflow-wrap:anywhere; }
+.diary .ms-smart-result b { display:block; font-size:13px; font-weight:650; }
+.diary .ms-smart-result small { display:block; font-size:11px; color:#746471; margin-top:3px; }
+.diary .ms-smart-result span:last-child { flex-shrink:0; font-size:12px; display:flex; align-items:center; gap:8px; color:#675569; }
+.diary .ms-smart-result i { font-style:normal; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; color:#795782; background:#eee3ef; font-size:19px; }
+.diary .ms-smart [data-smart-results] h3:not(:first-child) { margin-top:13px; }
+.diary .ms-smart [data-smart-basket] { background:#fbf7f5; border:1px solid #eee6e5; border-radius:15px; padding:12px; }
+.diary .ms-smart-item { padding:9px 0; border-bottom:1px solid #eee5e9; }
+.diary .ms-smart-item-head { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.diary .ms-smart-item-head div { min-width:0; overflow-wrap:anywhere; }
+.diary .ms-smart-item-head b { font-size:14px; display:block; }
+.diary .ms-smart-item-head small { color:#746471; font-size:11px; display:block; margin:3px 0; }
+.diary .ms-smart-item details { margin-top:5px; }
+.diary .ms-smart-factor { display:flex; align-items:end; gap:8px; margin-top:7px; }
+.diary .ms-smart-factor label { flex:1; min-width:0; margin:0; }
+.diary .ms-smart-item .ms-item { margin-top:8px; background:#fff; }
+.diary .ms-smart [data-split] { margin-top:12px; }
+.diary .ms-smart-footer { position:sticky; bottom:0; z-index:2; display:flex; justify-content:space-between; align-items:center; gap:10px; background:#fffdfc; padding:11px 0 max(6px,env(safe-area-inset-bottom)); border-top:1px solid #e9dce9; }
+.diary .ms-smart-footer > div { flex:1; min-width:0; }
+.diary .ms-smart-footer small { display:block; font-size:11px; color:#746471; line-height:1.5; }
+.diary .ms-smart-footer strong { display:block; color:#675569; font-size:23px; line-height:1.3; }
+.diary .ms-smart-footer button { flex:0 0 auto; width:auto; min-height:46px; padding:9px 14px; background:#8b6d91; color:white; border-radius:13px; }
