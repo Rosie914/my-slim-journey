@@ -19,7 +19,7 @@ function status(dialog,message){const el=dialog.querySelector('[data-quick-statu
 const pretty=(v,unit='')=>v==null?'待補':`${Math.round(v*10)/10}${unit}`;
 
 // Home shortcuts: preview then explicit confirmation; no implicit inserts.
-export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight}) {
+export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goMeal}) {
   const home=document.querySelector('.home-dashboard');if(!home)return;
   let host=home.querySelector('#msjDailyQuick');if(host)return;
   host=document.createElement('section');host.id='msjDailyQuick';host.className='card msj-daily-quick';
@@ -35,7 +35,7 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight}) {
     if(button.dataset.quick==='weight'){goWeight?.();return;}
     busy=true;button.disabled=true;
     try{
-      if(button.dataset.quick==='meal')await previewMeals();
+      if(button.dataset.quick==='meal'){if(typeof goMeal==='function')await goMeal();else await previewMeals();}
       else if(button.dataset.quick==='workout')await previewWorkout();
     }catch(error){showError(error?.message||'讀取失敗，請重試。');}
     finally{busy=false;button.disabled=false;}

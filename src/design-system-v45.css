@@ -1,0 +1,185 @@
+/* MSJ V4.5 — semantic UI, scoped to the authenticated shell. Last import.
+   No data or formula changes. Purple=primary, sage=activity, rose=nutrition/fat,
+   amber=reference, warm gray=secondary. Preserve actual status and chart values. */
+#app {
+  --journey-paper:#fdfbf9; --journey-white:#fff; --journey-line:#e5dfe4;
+  --journey-ink:#484149; --journey-muted:#6d646c;
+  --journey-primary:#6e5e72; --journey-lilac:#ebe6ed; --journey-lilac-ink:#5f5064;
+  --journey-sage:#e8ece7; --journey-sage-ink:#4c6051;
+  --journey-rose:#eee5e7; --journey-rose-ink:#725a64;
+  --journey-amber:#eee9e2; --journey-amber-ink:#6c5e4e;
+  --journey-neutral:#efedea; --journey-neutral-ink:#625b57;
+  --journey-danger:#f2e6e5; --journey-danger-ink:#805455;
+}
+/* Do not touch login, form controls outside identified panels, or hidden attributes. */
+#app .app-header h1 {color:var(--journey-ink);font-size:24px;letter-spacing:-.02em;line-height:1.3}
+#app .app-header :is(.app-avatar,.app-back){background:var(--journey-lilac);color:var(--journey-lilac-ink);min-width:44px;min-height:44px}
+#app .app-tabs {border-top-color:var(--journey-line);background:#fdfbf9}
+#app .app-tabs button {background:transparent;color:var(--journey-muted);min-height:48px;border-radius:15px;min-width:0;padding-inline:3px}
+#app .app-tabs button.active {color:var(--journey-lilac-ink);background:var(--journey-lilac)}
+#app .app-trend-tabs {background:var(--journey-neutral);border-radius:14px}
+#app .app-trend-tabs button {color:var(--journey-neutral-ink);min-height:44px}
+#app .app-trend-tabs button[aria-pressed="true"] {background:var(--journey-primary);color:#fff}
+#app :is(.home-dashboard,.diary) .card,
+#app :is(.an-activity-calendar-card,.an-day-card,.an-activity-week-card,.msj-trends-panel,.app-account,.settings-goal-preview,.settings-panel){border-color:var(--journey-line);border-radius:20px;box-shadow:0 3px 14px #493b4706}
+#app :is(.home-dashboard,.diary,.an-day-card,.an-activity-week-card,.msj-trends-panel,.settings-panel,.settings-goal-preview,.an-coach) :is(h2,h3){color:var(--journey-ink);line-height:1.35;overflow-wrap:anywhere}
+#app :is(.home-dashboard,.an-day-card,.an-activity-week-card,.msj-trends-panel,.an-coach,.app-account,.settings-panel) :is(.muted,.home-note,.an-eyebrow){color:var(--journey-muted);line-height:1.5}
+/* HOME: real markup includes an inline style element after imports; use #app specificity. */
+#app .overview-picker{border-color:var(--journey-line);border-radius:18px}
+#app .overview-picker-row>button{min-width:44px;min-height:44px;background:var(--journey-neutral);color:var(--journey-neutral-ink);border-radius:12px}
+#app .overview-picker>small{color:var(--journey-muted)}
+#app .home-dashboard .card{padding:16px;margin-bottom:12px}
+#app .home-dashboard h2{font-size:18px;font-weight:750;letter-spacing:0}
+#app .home-dashboard .home-row{min-width:0}
+#app .home-dashboard .msj-card-hint{color:var(--journey-lilac-ink);font-size:12px;line-height:1.4;flex-shrink:1}
+#app .home-dashboard .home-number{font-size:clamp(26px,8vw,38px);line-height:1.18;overflow-wrap:anywhere}
+#app .home-dashboard .home-nutrition .home-number{color:var(--journey-rose-ink)}
+#app .home-dashboard .home-weight .home-number{color:var(--journey-primary)}
+#app .home-dashboard .home-energy-side{min-width:0;overflow-wrap:anywhere}
+#app .home-dashboard .home-energy-side b{font-variant-numeric:tabular-nums;color:var(--journey-ink)}
+#app .home-dashboard .home-macro .home-row{gap:6px;flex-wrap:wrap}
+#app .home-dashboard .home-meter{background:#ede8ea}
+#app .home-dashboard .home-meter.sage span{background:#829487}
+#app .home-dashboard .home-meter.lavender span{background:#95859f}
+#app .home-dashboard .home-macros .home-meter.rose span{background:#b18f9a}
+#app .home-dashboard .msj-home-fat-stats>div{background:var(--journey-rose);border:1px solid #e8dee3}
+#app .home-dashboard .msj-home-fat-stats :is(span,strong){color:var(--journey-rose-ink)}
+#app .home-dashboard .home-coach{background:var(--journey-lilac);border-color:#e3dbe6}
+#app .home-dashboard .msj-home-deficit-number{color:var(--journey-lilac-ink)}
+#app .home-dashboard .msj-home-deficit :is(span,.msj-home-deficit-meta){color:var(--journey-muted)}
+#app .home-dashboard .msj-quick-grid button[data-quick="meal"]{background:var(--journey-rose);color:var(--journey-rose-ink);border-color:#e7dee3}
+#app .home-dashboard .msj-quick-grid button[data-quick="workout"]{background:var(--journey-sage);color:var(--journey-sage-ink);border-color:#dde7df}
+#app .home-dashboard .msj-quick-grid button[data-quick="weight"]{background:var(--journey-lilac);color:var(--journey-lilac-ink);border-color:#e5dce8}
+#app .home-dashboard .msj-quick-grid button small{color:inherit;font-size:11px}
+#app .home-dashboard .msj-quick-grid button b{white-space:normal}
+#app .home-dashboard :is(.msj-quick-hint,.msj-quick-title small){color:var(--journey-muted)}
+/* Home activity: retain all three separate metrics, even on narrow devices. */
+#app .msj-activity-compact .msj-activity-heading{gap:9px;align-items:center}
+#app .msj-activity-compact .msj-activity-heading h2{white-space:normal}
+#app .msj-activity-compact .msj-activity-actions{flex-wrap:wrap;gap:6px;max-width:100%}
+#app .msj-activity-compact .msj-activity-actions button{min-height:44px;font-size:12px;white-space:normal}
+#app #homeHealthShortcut{background:var(--journey-sage);color:var(--journey-sage-ink);border:1px solid #d9e2db}
+#app #homeHealthRefresh{background:var(--journey-neutral);color:var(--journey-neutral-ink);border:1px solid var(--journey-line)}
+#app .msj-activity-three-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#app .msj-activity-three-stats .msj-activity-stat{min-width:0;padding:12px 8px;border-radius:14px;border:1px solid transparent;overflow-wrap:anywhere}
+#app .msj-activity-stat-total{background:var(--journey-lilac);color:var(--journey-lilac-ink);border-color:#e2d9e5}
+#app .msj-activity-stat-steps{background:var(--journey-sage);color:var(--journey-sage-ink);border-color:#dae4dc}
+#app .msj-activity-stat-workout{background:var(--journey-amber);color:var(--journey-amber-ink);border-color:#e9ded2}
+#app .msj-activity-three-stats .msj-activity-stat :is(small,strong,span){display:block;color:inherit;white-space:normal;line-height:1.35}
+#app .msj-activity-three-stats .msj-activity-stat strong{font-size:clamp(17px,4.6vw,25px);font-variant-numeric:tabular-nums;letter-spacing:-.045em;margin:4px 0}
+#app .msj-activity-three-stats .msj-activity-stat :is(small,span){font-size:11px;letter-spacing:0}
+#app .msj-activity-compact :is(.msj-activity-help,.msj-activity-workout-note,.msj-activity-goal-note){color:var(--journey-muted);font-size:12px;line-height:1.55}
+/* Prevent the full-card invisible link from intercepting the energy details. */
+#app .home-dashboard .msj-tap-card .msj-home-energy-details{position:relative;z-index:2}
+#app .home-dashboard .msj-home-energy-details>summary{min-height:44px;padding-block:11px;color:var(--journey-lilac-ink);cursor:pointer}
+#app .home-dashboard .msj-home-balance{border-color:var(--journey-line);border-radius:16px}
+/* Diary / activity / weight calendars: selected dates, not all dates, carry color. */
+#app :is(.diary,.an-activity-calendar-card) :is(.diary-icon,.an-calendar-toolbar>button){min-height:44px}
+#app .an-calendar-toolbar>button{background:var(--journey-neutral);color:var(--journey-neutral-ink)}
+#app :is(.diary-calendar-grid,.an-calendar-grid) button[aria-pressed="false"]{color:var(--journey-ink);background:#fff}
+#app :is(.diary-calendar-grid,.an-calendar-grid) button[aria-pressed="true"]{background:var(--journey-primary);color:#fff}
+#app :is(.diary-calendar-grid,.an-calendar-grid) button[aria-current="date"]{outline:1px solid var(--journey-primary);outline-offset:-2px}
+#app :is(#anActivityToday,#anWeightToday,#diaryToday){background:var(--journey-neutral);color:var(--journey-neutral-ink);min-height:44px}
+#app .diary-overview #diaryAdd{background:var(--journey-primary);color:#fff;min-height:44px}
+/* Activity / weight: distinct source colors; no relabeling of totals or workouts. */
+#app .an-day-card .an-head-actions{gap:6px;flex-wrap:wrap;min-width:0}
+#app .an-day-card .an-section-head{gap:8px;flex-wrap:wrap}
+#app .an-day-card .an-section-head>div:first-child{min-width:0}
+#app .an-day-card .an-refresh-button{background:var(--journey-sage);color:var(--journey-sage-ink);border:1px solid #d9e2db;min-height:44px}
+#app .an-day-card .an-activity-editor>summary{background:var(--journey-primary);color:#fff;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center}
+#app .an-day-card .an-activity-editor[open]{width:100%}
+#app .an-day-card .an-head-actions:has(.an-activity-editor[open]){width:100%}
+#app .an-day-card .an-step-hero{background:var(--journey-sage);color:var(--journey-sage-ink);padding:14px;border:1px solid #dae4dc;border-radius:16px;flex-wrap:wrap}
+#app .an-day-card .an-step-hero :is(span,strong,small){color:var(--journey-sage-ink)}
+#app .an-day-card .an-step-hero .an-health-badge{background:#fff;color:var(--journey-sage-ink)}
+#app .an-day-card .msj-activity-day-total{background:var(--journey-lilac);color:var(--journey-lilac-ink);border-color:#e3dbe6;flex-wrap:wrap;padding:12px;border-radius:16px;margin:10px 0}
+#app .an-day-card .msj-activity-day-total>span>small{color:var(--journey-lilac-ink)}
+#app .an-day-card .msj-activity-day-total>strong{color:var(--journey-lilac-ink);white-space:normal}
+#app .an-day-card .an-activity-metrics>div{background:var(--journey-neutral);border:1px solid #ece7e3;min-width:0;padding:10px;gap:5px;border-radius:14px}
+#app .an-day-card .an-activity-metrics>div:nth-child(3){background:var(--journey-lilac);border-color:#e5dce8}
+#app .an-day-card .an-activity-metrics>div:nth-child(4){background:var(--journey-amber);border-color:#e9ded2}
+#app .an-day-card .an-activity-metrics :is(small,b){color:var(--journey-ink);line-height:1.35;overflow-wrap:anywhere}
+#app .an-day-card .an-activity-metrics>div>span{background:#fff;color:var(--journey-muted)}
+#app .an-day-card .an-record-row{border-color:var(--journey-line);gap:8px;min-width:0;border-radius:15px}
+#app .an-day-card .an-record-copy{min-width:0;overflow-wrap:anywhere}
+#app .an-day-card .an-workout-record .an-record-icon{background:var(--journey-sage);color:var(--journey-sage-ink)}
+#app .an-day-card .an-weight-record .an-record-icon{background:var(--journey-lilac);color:var(--journey-lilac-ink)}
+#app .an-day-card .an-record-row .an-activity-actions{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+#app .an-day-card :is(.an-edit-activity,.an-edit-weight){background:var(--journey-lilac);color:var(--journey-lilac-ink);min-height:44px;padding:8px 10px}
+#app .an-day-card :is(.an-delete-activity,.an-delete-weight){background:var(--journey-danger);color:var(--journey-danger-ink);min-height:44px;padding:8px 10px}
+#app .an-day-card .an-form button[type="submit"]{background:var(--journey-primary);color:#fff;min-height:44px}
+#app .an-day-card .an-form .an-secondary{background:var(--journey-neutral);color:var(--journey-neutral-ink);min-height:44px}
+#app .an-activity-week-card .an-activity-week-row{color:var(--journey-ink);background:#fff;border-color:var(--journey-line);min-height:44px}
+#app .an-activity-week-card .an-activity-week-row.is-selected{background:var(--journey-sage);color:var(--journey-sage-ink)}
+#app .an-weight-day-card .an-weight-value strong{color:var(--journey-primary);font-variant-numeric:tabular-nums}
+/* Trend: chart geometry, inline SVG colors, values, selected points remain intact. */
+#app .msj-trend-period button{background:var(--journey-neutral);color:var(--journey-neutral-ink);min-height:44px;flex:1;min-width:0}
+#app .msj-trend-period button.active{background:var(--journey-primary);color:#fff}
+#app .msj-trends-panel .msj-trend-section{border:1px solid var(--journey-line);border-radius:16px;padding:12px;margin:12px 0;background:#fff}
+#app .msj-trends-panel .msj-trend-section h3{color:var(--journey-lilac-ink);font-size:16px}
+#app .msj-trends-panel .msj-trend-section+.msj-trend-section h3{color:var(--journey-rose-ink)}
+#app :is(.msj-trend-foot,.msj-trend-heading span,.msj-goal-progress-label){color:var(--journey-muted);line-height:1.5}
+#app .msj-chart-axis{fill:var(--journey-muted)}
+/* Coach: BMR and TDEE distinguish visually, preserve actual numbers/notes. */
+#app .an-coach .coach-deficit{background:var(--journey-paper);border-color:var(--journey-line);border-radius:20px;padding:14px}
+#app .an-coach .coach-deficit-head{flex-wrap:wrap;gap:8px}
+#app .an-coach .coach-deficit-tag{background:var(--journey-lilac);color:var(--journey-lilac-ink)}
+#app .an-coach .coach-deficit-eyebrow{color:var(--journey-muted)}
+#app .an-coach .coach-deficit-grid>div{border:1px solid var(--journey-line);background:#fff;min-width:0;border-radius:14px}
+#app .an-coach .coach-deficit-grid :is(span,strong){color:var(--journey-ink);overflow-wrap:anywhere;white-space:normal}
+#app .an-coach .msj-goal-deadline-panel{background:var(--journey-lilac);border-color:#e3dbe6}
+#app .an-coach .msj-coach-energy-duo>div:first-child{background:var(--journey-lilac);color:var(--journey-lilac-ink);border-radius:14px}
+#app .an-coach .msj-coach-energy-duo>div:nth-child(2){background:var(--journey-sage);color:var(--journey-sage-ink);border-radius:14px}
+#app .an-coach .msj-coach-energy-duo>div :is(span,strong,small){color:inherit;white-space:normal;overflow-wrap:anywhere;line-height:1.4}
+#app .an-coach .msj-coach-energy-duo strong{font-size:clamp(18px,5vw,26px)}
+#app .an-coach .msj-coach-intake-line{background:var(--journey-amber);color:var(--journey-amber-ink);border-radius:13px;padding:12px;margin-top:8px}
+#app .an-coach .msj-coach-intake-line :is(span,strong,em,p,small){color:inherit;white-space:normal;overflow-wrap:anywhere}
+#app .an-coach :is(.coach-deficit-note,.msj-coach-macro-note,.msj-history-caution,.msj-history-weight-disclaimer){color:var(--journey-muted);line-height:1.6}
+#app .an-coach .msj-history-switch button{background:var(--journey-neutral);color:var(--journey-neutral-ink);min-height:44px}
+#app .an-coach .msj-history-switch button[aria-pressed="true"]{background:var(--journey-primary);color:#fff}
+#app .an-coach .msj-history-navigator button{background:var(--journey-lilac);color:var(--journey-lilac-ink);min-height:44px}
+#app .an-coach .msj-history-controls-foot button{background:var(--journey-neutral);color:var(--journey-neutral-ink);min-height:44px}
+#app .an-coach :is(.msj-history-apply,.coach-deficit-retry,#generateAiPlan){background:var(--journey-primary);color:#fff;min-height:44px}
+#app .an-coach .msj-long-trend{background:#fff;border-color:var(--journey-line)!important;border-radius:16px!important;padding:14px!important}
+#app .an-coach .msj-long-trend table{font-variant-numeric:tabular-nums}
+#app .an-coach .msj-long-trend th{color:var(--journey-lilac-ink);font-weight:650}
+#app .an-coach .msj-long-trend tbody tr{border-top:1px solid var(--journey-line)}
+#app .an-coach :is(.coach-ai,.coach-feedback){background:var(--journey-paper);border-color:var(--journey-line)}
+/* Settings: existing forms and account operations only. Never change Apple/Google identity buttons. */
+#app :is(.settings-panel,.app-account) :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea){border-color:var(--journey-line);border-radius:12px;max-width:100%;min-width:0}
+#app .settings-panel-body form button[type="submit"],#app .app-account form button[type="submit"]{background:var(--journey-primary);color:#fff;min-height:44px}
+#app .settings-panel .stage-row button:not(.delete-stage){background:var(--journey-lilac);color:var(--journey-lilac-ink);min-height:44px}
+#app .settings-panel .delete-stage,#app .app-account .account-logout{background:var(--journey-danger);color:var(--journey-danger-ink);min-height:44px}
+#app #exportData{background:var(--journey-lilac);color:var(--journey-lilac-ink)}
+#app #settingsHealthShortcut{background:var(--journey-sage);color:var(--journey-sage-ink)}
+#app :is(.settings-panel,.app-account) :is(.muted,p,small){overflow-wrap:anywhere}
+/* Accessible keyboard state; not applied to chart SVG geometry. */
+#app :is(.app-tabs,.overview-picker,.home-dashboard,.an-day-card,.an-activity-calendar-card,.an-activity-week-card,.msj-trends-panel,.an-coach,.settings-panel,.app-account) :is(button,summary,input,select,textarea):focus-visible{outline:3px solid #6e5e72;outline-offset:2px}
+#app .home-dashboard .msj-stretch-link:focus-visible{outline-offset:-3px}
+@media(max-width:375px){
+ #app .home-dashboard .card{padding:12px}
+ #app .home-dashboard .home-row{gap:6px}
+ #app .home-dashboard .msj-card-hint{font-size:11px}
+ #app .msj-activity-three-stats{gap:5px}
+ #app .msj-activity-three-stats .msj-activity-stat{padding:9px 5px}
+ #app .an-day-card .an-record-row{grid-template-columns:34px minmax(0,1fr)}
+ #app .an-day-card .an-record-row .an-activity-actions{grid-column:2}
+ #app .an-day-card .an-activity-metrics>div{grid-template-columns:minmax(0,1fr);padding:9px}
+ #app .an-day-card .an-activity-metrics>div>span{grid-row:auto}
+ #app .an-coach .coach-deficit{padding:10px}
+ #app .an-coach .msj-coach-energy-duo{gap:5px}
+ #app .an-coach .msj-coach-energy-duo>div{padding:9px 6px}
+}
+@media(prefers-reduced-motion:reduce){#app :is(.msj-quick-grid button,.msj-tap-card){transition:none;animation:none}#app .msj-quick-grid button:active{transform:none}}
+
+/* V4.6 Morandi surface treatment; semantic roles remain distinguishable. */
+body:has(#app .app-header){background:#f5f2ef;color:#484149}
+#app .app-header{color:#484149}
+#app :is(.home-dashboard,.diary) .card,#app :is(.an-activity-calendar-card,.an-day-card,.an-activity-week-card,.msj-trends-panel,.app-account){background:#fdfbf9}
+#app .home-dashboard .home-coach{background:var(--journey-lilac)}
+#app .app-tabs{background:#fdfbf9}
+#app :is(.msj-trend-graph,.msj-trend-section) .msj-chart-axis{fill:#6d646c}
+#app .msj-trend-graph [stroke="#a795c6"]{stroke:#95859f}
+#app .msj-trend-graph [fill="#a795c6"]{fill:#95859f}
+#app .msj-trend-graph [stroke="#d5a2b8"]{stroke:#b18f9a}
+#app .msj-trend-graph [fill="#d5a2b8"]{fill:#b18f9a}

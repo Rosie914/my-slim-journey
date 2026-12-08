@@ -1,3 +1,4 @@
+import { mountLongTrend } from './coach-long-trend.mjs';
 // Batch 3: read-only, Taiwan-local wellness insights. No database writes.
 import { calculateNutrition, renderNutritionBasis } from './nutrition.js';
 const tw = (d=new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
@@ -330,6 +331,9 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
       <div id="aiPlanHistory">${savedPlanHistory}</div>
     </section>`;
 
+  const longTrendHost = document.createElement("div");
+  const aiSection = anchor.querySelector(".coach-ai");
+  if (aiSection) { aiSection.before(longTrendHost); void mountLongTrend(longTrendHost, db, uid, end); }
   const aiButton = anchor.querySelector("#generateAiPlan");
   const aiOutput = anchor.querySelector("#aiPlanOutput");
   if (aiButton && aiOutput) {

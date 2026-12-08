@@ -19,7 +19,7 @@ import "./diary-quick-actions.css";
 import { mountDiaryQuickActions } from "./diary-quick-actions.js";
 import { mountDiaryNutritionCharts } from "./diary-nutrition-charts.js";
 import "./diary-nutrition-charts.css";
-import { mountSmartMeal } from "./smart-meal.js";
+// MSJ V4.3 single entry — meal-suite owns all new meal records.
 import "./smart-meal.css";
 import "./style.css";
 import "./ui-phase2.css";
@@ -30,12 +30,24 @@ import "./home-overview-clean.css";
 import { mountHomeDeficit } from "./deficit-insights.js";
 import "./trend-charts.css";
 import "./daily-quick-actions.css";
+import "./design-system-v45.css";
+import "./ai-operations.css";
+import { mountAiOperations } from "./ai-operations.mjs";
+import "./membership.css";
+import { mountMembership } from "./membership.mjs";
+import "./privacy.css";
+import { mountPrivacy } from "./privacy.mjs";
+import "./native-preview.css";
+import { createConsentGuard, mountConsentControl } from "./ai-consent.mjs";
 import { trendLineChart, goalProgress, mountWeightTrends } from "./trend-charts.js";
 
+const msjConsent = createConsentGuard({ projectUrl: import.meta.env.VITE_SUPABASE_URL, getUid: () => currentUser?.id });
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_ANON_KEY
+  import.meta.env.VITE_SUPABASE_ANON_KEY,
+  { global: { fetch: msjConsent.fetch } }
 );
+supabase.auth.onAuthStateChange((event) => { if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "USER_UPDATED") msjConsent.clear(); });
 
 const app = document.querySelector("#app");
 let shortcutRefreshPending = false;
@@ -201,47 +213,6 @@ async function loadStages() {
 
   if (error) throw error;
   stages = data || [];
-}
-
-async function loadAllUserRows(table, userId) {
-  const rows = [];
-  const pageSize = 500;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase.from(table).select("*")
-      .eq("user_id", userId).order("id", { ascending: true })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    rows.push(...(data || []));
-    if ((data || []).length < pageSize) return rows;
-  }
-}
-
-async function buildUserBackup(userId) {
-  const [{ data: savedProfile, error: profileError }, stagesData, mealsData,
-    mealItems, weights, activities, favorites] = await Promise.all([
-    supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-    loadAllUserRows("goal_stages", userId),
-    loadAllUserRows("meals", userId),
-    loadAllUserRows("meal_items", userId),
-    loadAllUserRows("weight_logs", userId),
-    loadAllUserRows("activity_logs", userId),
-    loadAllUserRows("user_favorite_foods", userId)
-  ]);
-  if (profileError) throw profileError;
-  return {
-    app: "My Slim Journey",
-    exported_at: new Date().toISOString(),
-    account_email: currentUser.email || null,
-    data: {
-      profile: savedProfile,
-      goal_stages: stagesData,
-      meals: mealsData,
-      meal_items: mealItems,
-      weight_logs: weights,
-      activity_logs: activities,
-      favorite_foods: favorites
-    }
-  };
 }
 
 function appleAttribute(tag, name) {
@@ -955,7 +926,7 @@ function renderAppShell(content) {
       <details class="account-security"${passwordRecovery ? " open" : ""}><summary>帳號安全</summary>
         <form id="passwordForm"><label>設定新密碼<input name="password" type="password" autocomplete="new-password" minlength="6" placeholder="至少 6 個字元" required></label><button type="submit">更新密碼</button></form>
       </details>
-      <details class="account-data"><summary>資料備份</summary><p>下載你的個人設定、目標階段、飲食、體重、運動與常吃食物紀錄。照片檔案不包含在備份中。</p><button id="exportData" type="button">下載我的資料</button><p id="exportStatus" role="status" aria-live="polite"></p></details>
+
       <details class="account-data health-sync" id="healthSyncPanel"><summary>Apple 健康自動同步</summary>
         <p>網站不能直接讀取 iPhone「健康」資料。完成捷徑設定後，可同步每日步數與 Apple Fitness 全天總消耗（TOTAL）；若捷徑另有提供 Move 活動熱量及運動項目，也可以分別同步。資料會寫入你的運動紀錄。</p>
         <p class="health-sync-notice"><strong>同步說明：</strong>支援步數與 Apple TOTAL；是否已有當日數值，請以首頁「每日活動」卡及下方最近同步狀態為準。Move 活動熱量與個別運動項目需捷徑另行上傳；沿用「Apple Fitness」即可，不必重建。</p>
@@ -1178,10 +1149,24 @@ async function showApp() {
 
   if (generation !== appRenderGeneration || currentUser?.id !== renderUserId) return;
   app.innerHTML = renderAppShell(content);
+  if (currentTab === "settings") mountAiOperations(supabase);
+  if (currentTab === "settings") mountMembership(supabase, currentUser.id);
+  if (currentTab === "settings") mountPrivacy(supabase, currentUser.id);
+  if (currentTab === "settings") mountConsentControl(document.querySelector(".app-account"), msjConsent.clear);
   if (currentTab === "home" && homeDeficitDate) void mountHomeDeficit(supabase, currentUser.id, homeDeficitGoal, homeDeficitDate);
   if (currentTab === "home") mountDailyQuickActions({
     db: supabase, uid: currentUser.id, selectedDate: overviewDate ?? homeDate.format(new Date()),
     onSaved: () => showApp(),
+    goMeal: async () => {
+      const owner = currentUser?.id;
+      diarySelection = overviewDate || homeDate.format(new Date());
+      mealDeepLink = null;
+      currentTab = "meals";
+      localStorage.setItem("msj-current-tab", "meals");
+      window.scrollTo(0, 0);
+      await showApp();
+      if (currentTab === "meals" && currentUser?.id === owner) app.querySelector("#diaryAdd")?.click();
+    },
     goWeight: async () => {
       currentTab = "weight";
       localStorage.setItem("msj-current-tab", "weight");
@@ -1307,30 +1292,6 @@ async function showApp() {
     passwordRecovery = false;
     passwordForm.reset();
     showMessage("密碼已更新。");
-  };
-
-  const exportButton = document.querySelector("#exportData");
-  if (exportButton) exportButton.onclick = async () => {
-    const status = document.querySelector("#exportStatus");
-    exportButton.disabled = true;
-    status.textContent = "正在整理個人資料…";
-    try {
-      const backup = await buildUserBackup(currentUser.id);
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `my-slim-journey-backup-${today()}.json`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      status.textContent = "備份已下載到你的裝置。";
-    } catch (error) {
-      status.textContent = `備份失敗：${error.message || "請稍後重試。"}`;
-    } finally {
-      exportButton.disabled = false;
-    }
   };
 
   const healthSyncList = document.querySelector("#healthSyncTokenList");
@@ -1680,7 +1641,6 @@ async function showApp() {
     });
     mountDiaryQuickActions();
     mountDiaryNutritionCharts(supabase, analyticsUser, { goal });
-    mountSmartMeal({ db: supabase, uid: analyticsUser, getDate: () => diarySelection || homeDate.format(new Date()), onSaved: () => showApp() });
     if (mealDeepLink) {
       if (mealDeepLink === 'nutrition-summary') openDiaryNutritionAfterRender();
       else openMealGroupAfterRender(mealDeepLink);

@@ -41,3 +41,97 @@
 .diary .ms-smart-footer small { display:block; font-size:11px; color:#746471; line-height:1.5; }
 .diary .ms-smart-footer strong { display:block; color:#675569; font-size:23px; line-height:1.3; }
 .diary .ms-smart-footer button { flex:0 0 auto; width:auto; min-height:46px; padding:9px 14px; background:#8b6d91; color:white; border-radius:13px; }
+
+/* MSJ V4.2 — live inline smart-meal UI. Scoped: other diary / app controls are unchanged. */
+.diary .diary-overview:has(#msjSmartMeal) #diaryAdd {background:#ebe6ed;color:#5f5064;border:1px solid #e3dce5;min-height:44px;border-radius:12px;font-size:13px;}
+.diary #msjSmartMeal {
+  --msj-ink:#484149; --msj-muted:#6d646c; --msj-primary:#6e5e72;
+  --msj-lavender:#ebe6ed; --msj-lavender-ink:#5f5064;
+  --msj-sage:#e8ece7; --msj-sage-ink:#4c6051;
+  --msj-cream:#eee9e2; --msj-cream-ink:#6c5e4e;
+  --msj-border:#e5dfe4; --msj-paper:#fdfbf9;
+  display:grid; gap:14px; margin:14px 0 18px; padding:14px;
+  border:1px solid var(--msj-border); border-radius:20px;
+  background:#fbf9f8; color:var(--msj-ink); min-width:0;
+  font-size:14px; line-height:1.5;
+}
+.diary #msjSmartMeal *, .diary #msjSmartMeal *::before,.diary #msjSmartMeal *::after {box-sizing:border-box;}
+.diary #msjSmartMeal [hidden] {display:none!important;}
+.diary #msjSmartMeal form {display:grid;gap:12px;margin:0;min-width:0;}
+.diary #msjSmartMeal button {width:auto; min-width:0; margin:0; padding:10px 12px; min-height:44px; border:1px solid transparent; border-radius:12px; background:var(--msj-lavender);color:var(--msj-lavender-ink); font:inherit;font-size:13px;font-weight:650;line-height:1.4;white-space:normal;overflow-wrap:anywhere;touch-action:manipulation;}
+.diary #msjSmartMeal button:disabled {opacity:.55;cursor:not-allowed;}
+.diary #msjSmartMeal :is(button,input,select,textarea,summary):focus-visible {outline:2px solid #6e5e72;outline-offset:3px;}
+.diary #msjSmartMeal label {display:block;min-width:0;margin:0;font-size:13px;line-height:1.4;color:var(--msj-ink);font-weight:650;}
+.diary #msjSmartMeal :is(input:not([type=file]),textarea,select) {width:100%;min-width:0;max-width:100%;margin:5px 0 0;padding:11px;border:1px solid var(--msj-border);border-radius:12px;background:white;color:var(--msj-ink);font:inherit;font-size:16px;}
+.diary #msjSmartMeal textarea {min-height:88px;resize:vertical;}
+.diary #msjSmartMeal #msjSmartText {margin:0;min-height:88px;}
+.diary #msjSmartMeal :is(input,textarea)::placeholder {color:#887d85;opacity:1;}
+.diary #msjSmartMeal p {margin:0;overflow-wrap:anywhere;}
+.diary #msjSmartMeal small {font-size:12px;color:var(--msj-muted);line-height:1.5;}
+.diary #msjSmartMeal .msj-smart-top {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+.diary #msjSmartMeal .msj-smart-top strong {display:block;font-size:17px;line-height:1.35;}
+.diary #msjSmartMeal .msj-smart-top small {display:block;margin-top:4px;}
+.diary #msjSmartMeal .msj-smart-top > span {display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;background:var(--msj-lavender);border-radius:12px;color:var(--msj-lavender-ink);font-size:22px;}
+.diary #msjSmartMeal .msj-smart-entry-label {font-size:14px;}
+.diary #msjSmartMeal .msj-smart-sharing {background:#f5f0e9;border:1px solid #e6dfd6;border-radius:12px;padding:10px 12px;}
+.diary #msjSmartMeal .msj-smart-sharing summary {color:var(--msj-cream-ink);font-weight:650;min-height:24px;cursor:pointer;}
+.diary #msjSmartMeal .msj-smart-sharing summary small {display:block;padding-left:17px;font-weight:400;color:#705f4c;margin-top:2px;}
+.diary #msjSmartMeal .msj-smart-sharing-fields {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:8px;margin-top:10px;}
+.diary #msjSmartMeal .msj-smart-sharing-fields select {font-size:16px;padding:8px;}
+.diary #msjSmartMeal .msj-smart-sharing p {margin-top:8px;font-size:12px;color:#705f4c;}
+.diary #msjSmartMeal .msj-smart-formtools {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;position:relative;}
+.diary #msjSmartMeal .msj-smart-photo {display:flex;align-items:center;justify-content:center;min-height:46px;padding:10px 8px;border:1px solid #e1d8e4;border-radius:12px;color:var(--msj-lavender-ink);background:#f3eff4;text-align:center;cursor:pointer;font-size:13px;}
+/* Keep the actual native file picker accessible; remove only its browser-generated English chrome. */
+.diary #msjSmartMeal #msjSmartPhoto,.diary #msjSmartMeal #msjPackagePhoto {position:absolute;width:1px;height:1px;padding:0;margin:0;border:0;clip:rect(0,0,0,0);clip-path:inset(50%);overflow:hidden;white-space:nowrap;}
+.diary #msjSmartMeal .msj-smart-formtools:focus-within .msj-smart-photo,.diary #msjSmartMeal .msj-package-file:focus-within {outline:2px solid var(--msj-primary);outline-offset:2px;}
+.diary #msjSmartMeal #msjSmartAnalyze {grid-column:2;grid-row:1;min-height:46px;color:white;background:var(--msj-primary);border-color:var(--msj-primary);font-size:14px;}
+.diary #msjSmartMeal .msj-smart-filename {grid-column:1/-1;grid-row:2;color:var(--msj-muted);font-size:12px;overflow-wrap:anywhere;}
+.diary #msjSmartMeal .msj-smart-filename:empty {display:none;}
+.diary #msjSmartMeal .msj-smart-package-actions,.diary #msjSmartMeal .msj-package-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.diary #msjSmartMeal [data-msj-package=barcode] {background:var(--msj-sage);color:var(--msj-sage-ink);border-color:#dee7df;}
+.diary #msjSmartMeal [data-msj-package=label] {background:var(--msj-cream);color:var(--msj-cream-ink);border-color:#e8dfd3;}
+.diary #msjSmartMeal .msj-quick-favorites {display:grid;gap:8px;padding-top:4px;}
+.diary #msjSmartMeal .msj-quick-favorites > small {font-size:13px;font-weight:650;color:var(--msj-ink);}
+.diary #msjSmartMeal .msj-quick-favorites > div {display:grid;gap:6px;}
+.diary #msjSmartMeal [data-msj-quickfood] {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:50px;width:100%;padding:10px 11px;background:#fff;border-color:var(--msj-border);color:var(--msj-ink);text-align:left;font-weight:550;}
+.diary #msjSmartMeal [data-msj-quickfood]::after {content:'+';display:grid;place-items:center;flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:var(--msj-lavender);color:var(--msj-lavender-ink);font-size:19px;font-weight:500;line-height:1;}
+.diary #msjSmartMeal :is(.msj-smart-note,.msj-smart-review-note,.msj-package-status) {font-size:12px;color:var(--msj-muted);line-height:1.55;}
+.diary #msjSmartMeal :is(.msj-smart-photo-preview,.msj-package-panel,.msj-smart-item,.msj-photo2-correction) {min-width:0;border:1px solid var(--msj-border);border-radius:14px;padding:12px;background:#fff;}
+.diary #msjSmartMeal .msj-smart-photo-preview img {display:block;max-width:100%;max-height:200px;object-fit:contain;border-radius:10px;}
+.diary #msjSmartMeal .msj-package-panel {display:grid;gap:10px;}
+.diary #msjSmartMeal .msj-package-heading,.diary #msjSmartMeal .msj-smart-item-title,.diary #msjSmartMeal .msj-photo2-correction-row {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.diary #msjSmartMeal .msj-package-heading button {flex:none;min-width:44px;background:#efecea;color:#695e59;}
+.diary #msjSmartMeal .msj-package-file {position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;background:var(--msj-lavender);border-radius:12px;padding:10px;color:var(--msj-lavender-ink);cursor:pointer;}
+.diary #msjSmartMeal :is([data-msj-lookup],[data-msj-readlabel],[data-msj-use-product],[data-msj-use-label]) {background:var(--msj-primary);color:white;}
+.diary #msjSmartMeal [data-msj-switch] {background:#efedea;color:#625b57;}
+.diary #msjSmartMeal .msj-package-result {display:grid;gap:8px;margin-top:6px;}
+.diary #msjSmartMeal .msj-package-warning {padding:9px;background:var(--msj-cream);color:var(--msj-cream-ink);border-radius:10px;font-size:12px;}
+.diary #msjSmartMeal :is(.msj-package-nutrient-grid,.msj-smart-nutrition,.msj-smart-review-headline) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.diary #msjSmartMeal .msj-smart-review-head {display:grid;gap:3px;margin-bottom:10px;}
+.diary #msjSmartMeal .msj-smart-review-head strong {font-size:16px;}
+.diary #msjSmartMeal .msj-photo2-correction {display:grid;gap:8px;background:#f5f0f5;}
+.diary #msjSmartMeal .msj-photo2-correction label small {display:block;margin-top:3px;}
+.diary #msjSmartMeal .msj-photo2-correction-row span {font-size:12px;color:var(--msj-muted);flex:1;}
+.diary #msjSmartMeal .msj-photo2-correction-row button {flex:none;background:#e6dce9;color:#5b4862;}
+.diary #msjSmartMeal .msj-smart-items {display:grid;gap:8px;}
+.diary #msjSmartMeal .msj-smart-item {display:grid;gap:8px;}
+.diary #msjSmartMeal .msj-smart-item-title b {min-width:0;overflow-wrap:anywhere;}
+.diary #msjSmartMeal .msj-photo2-confidence {display:block;font-style:normal;font-size:11px;color:var(--msj-muted);font-weight:400;}
+.diary #msjSmartMeal [data-smart-remove] {flex:none;background:#f2e6e5;color:#805455;border-color:#eee1e0;}
+.diary #msjSmartMeal .msj-photo2-glance {display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;background:#f9f6f5;padding:8px;border-radius:10px;font-size:12px;color:var(--msj-muted);}
+.diary #msjSmartMeal .msj-photo2-glance strong {color:var(--msj-lavender-ink);font-size:15px;}
+.diary #msjSmartMeal .msj-photo2-portions {display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.diary #msjSmartMeal .msj-photo2-portions span {color:var(--msj-muted);font-size:12px;margin-right:auto;}
+.diary #msjSmartMeal .msj-photo2-portions button {min-width:64px;}
+.diary #msjSmartMeal .msj-photo2-edit {border-top:1px solid var(--msj-border);padding-top:8px;}
+.diary #msjSmartMeal .msj-photo2-edit summary {color:var(--msj-lavender-ink);font-size:13px;min-height:28px;cursor:pointer;}
+.diary #msjSmartMeal .msj-photo2-edit label,.diary #msjSmartMeal .msj-photo2-edit details {margin-top:8px;}
+.diary #msjSmartMeal .msj-photo2-edit [data-smart-reestimate] {margin:8px 0;background:#ebe6ed;color:var(--msj-lavender-ink);width:100%;}
+.diary #msjSmartMeal .msj-photo2-item-actions,.diary #msjSmartMeal .msj-smart-review-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+.diary #msjSmartMeal [data-smart-add] {background:var(--msj-sage);color:var(--msj-sage-ink);}
+.diary #msjSmartMeal :is([data-smart-undo],[data-smart-reedit],[data-smart-retry]) {background:#efedea;color:#625b57;}
+.diary #msjSmartMeal .msj-smart-summary {padding:12px;border-radius:12px;background:var(--msj-lavender);color:var(--msj-lavender-ink);font-size:15px;font-weight:700;}
+.diary #msjSmartMeal .msj-smart-save {grid-column:1/-1;min-height:48px;background:var(--msj-primary);color:#fff;font-size:15px;}
+.diary #msjSmartMeal :is([data-smart-correct-status],[data-save-status],.msj-package-status):empty {display:none;}
+.diary #msjSmartMeal .msj-ai-issues {padding:8px 10px;background:#f6f1ed;border-radius:10px;font-size:12px;}
+@media(max-width:360px){.diary #msjSmartMeal{padding:10px;gap:10px}.diary #msjSmartMeal .msj-smart-sharing-fields{grid-template-columns:1fr}.diary #msjSmartMeal button{padding-inline:7px;font-size:12px}}
