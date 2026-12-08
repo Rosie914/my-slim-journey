@@ -1,4 +1,15 @@
 // Lightweight, accessible SVG line charts. Missing dates remain gaps.
+// All weight and body-fat dates follow the same Taiwan calendar used by
+// meal records, Apple Fitness syncing, the home dashboard and Coach.
+const trendDateTW = new Intl.DateTimeFormat('en-CA', {
+  timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'
+});
+const twDay = (date = new Date()) => trendDateTW.format(date);
+const shiftTwDay = (date, days) => {
+  const d = new Date(date + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0,10);
+};
 export function trendLineChart(points, {unit = '', target = null, color = '#b58bc4', label = '變化趨勢', height = 160} = {}) {
   const clean = points.map(p => ({ date: String(p.date), value: p.value == null || !Number.isFinite(Number(p.value)) ? null : Number(p.value) }));
   const known = clean.filter(p => p.value !== null);
@@ -50,7 +61,7 @@ export async function mountWeightTrends(db,uid,profile){
   if(legacyCard)legacyCard.hidden=true;
   let period=30,rows=[],error=null;
   try {
-    const since=new Date();since.setHours(0,0,0,0);since.setDate(since.getDate()-89);
+    const since=new Date(shiftTwDay(twDay(),-89)+'T00:00:00+08:00');
     const {data,error:e}=await db.from('weight_logs').select('weight_kg,body_fat_pct,logged_at').eq('user_id',uid).gte('logged_at',since.toISOString()).order('logged_at',{ascending:true}).limit(1000);
     if(e)throw e;rows=data||[];
   }catch(e){error=e;}
@@ -58,8 +69,9 @@ export async function mountWeightTrends(db,uid,profile){
   function draw(){
     const content=panel.querySelector('#msjWeightTrendContent');
     if(error){content.textContent='趨勢資料載入失敗：'+error.message;return;}
-    const dates=Array.from({length:period},(_,i)=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-period+1+i);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;});
-    const byDay=new Map();for(const r of rows){const d=new Date(r.logged_at);const day=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const p=byDay.get(day)||{};if(Number(r.weight_kg)>0)p.weight=Number(r.weight_kg);if(r.body_fat_pct!=null&&Number(r.body_fat_pct)>0)p.fat=Number(r.body_fat_pct);byDay.set(day,p);}
+    const today=twDay();
+    const dates=Array.from({length:period},(_,i)=>shiftTwDay(today,i-period+1));
+    const byDay=new Map();for(const r of rows){const day=twDay(new Date(r.logged_at));const p=byDay.get(day)||{};if(Number(r.weight_kg)>0)p.weight=Number(r.weight_kg);if(r.body_fat_pct!=null&&Number(r.body_fat_pct)>0)p.fat=Number(r.body_fat_pct);byDay.set(day,p);}
     const weights=dates.map(date=>({date,value:byDay.get(date)?.weight??null}));
     const fats=dates.map(date=>({date,value:byDay.get(date)?.fat??null}));
     const targetFat=profile?.target_body_fat_pct==null?null:Number(profile.target_body_fat_pct);

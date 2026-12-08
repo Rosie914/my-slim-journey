@@ -1,4 +1,5 @@
 import {summarizeDailyMap} from "./activity-dedupe.js";
+import { installHomeSwipe } from "./home-swipe.js";
 import {mountDailyQuickActions,openMealGroupAfterRender,mountActivityDedupeView} from "./daily-quick-actions.js";
 import "./activity-compact.css";
 import "./coach-deficit.css";
@@ -84,6 +85,59 @@ let pendingFoodPhoto = null;
 let pendingFoodMimeType = "image/jpeg";
 let pendingFoodAnalysis = null;
 let pendingHealthImport = null;
+
+// One date-switch path for arrow buttons and the whole-screen swipe gesture.
+// A re-render can replace almost the entire page; preserve the vertical reading
+// position without restoring it over a user's subsequent manual scroll.
+function changeHomeDay(offset, { preserveScroll = true } = {}) {
+  if (currentTab !== "home" || !Number.isInteger(offset) || !offset) return;
+  const overview = app.querySelector("#overview-page");
+  if (!overview) return;
+  const selected = overviewDate ?? overview.dataset.date;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(selected || "")) return;
+  const next = shiftHomeDate(selected, offset);
+  overviewDate = next === homeDate.format(new Date()) ? null : next;
+  const oldY = window.scrollY;
+  // Immediately update the picker to acknowledge the gesture while live data loads.
+  const displayDate = overview.querySelector(".overview-date time");
+  if (displayDate) { displayDate.dateTime = next; displayDate.textContent = next.replaceAll("-", "/"); }
+  const input = overview.querySelector(".overview-date input");
+  if (input) input.value = next;
+  overview.dataset.date = next;
+
+  if (!preserveScroll || oldY <= 1) {
+    void showApp().catch(error => console.error("首頁換日失敗", error));
+    return;
+  }
+  let userMoved = false;
+  const cancel = () => { userMoved = true; };
+  document.addEventListener("touchstart", cancel, {capture:true, passive:true});
+  document.addEventListener("wheel", cancel, {capture:true, passive:true});
+  void (async () => {
+    try {
+      await showApp();
+      if (userMoved || currentTab !== "home" || !app.querySelector("#overview-page") ||
+        (overviewDate ?? homeDate.format(new Date())) !== next) return;
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (!userMoved && currentTab === "home" &&
+        (overviewDate ?? homeDate.format(new Date())) === next)
+        window.scrollTo({left:window.scrollX, top:oldY, behavior:"instant"});
+    } catch (error) {
+      console.error("首頁換日失敗", error);
+    } finally {
+      document.removeEventListener("touchstart", cancel, true);
+      document.removeEventListener("wheel", cancel, true);
+    }
+  })();
+}
+
+// Bind once: an attached listener on #overview-page misses cards outside the
+// picker and prevents swipes that begin on full-card navigation overlays.
+installHomeSwipe({
+  root: app,
+  isHome: () => currentTab === "home" && Boolean(app.querySelector("#overview-page")),
+  changeDay: offset => changeHomeDay(offset, {preserveScroll:true})
+});
 
 const today = () => {
   const d = new Date();
@@ -784,7 +838,7 @@ function renderHomeWeight(stage, current, start, weights, date) {
   return `<section class="card home-weight msj-tap-card">
     <div class="home-row"><h2>體重進度</h2><span class="msj-card-hint">查看趨勢 ›</span></div>
     <div class="home-row home-energy"><div>
-      <span class="home-note">${latestWeight ? "最新體重" : "起始體重"}</span>
+      <span class="home-note">${date === homeDate.format(new Date()) ? "最新體重" : "截至所選日體重"}</span>
       <div class="home-number">${current === null ? "—" : current.toFixed(1)} <small>kg</small></div>
     </div>${target !== null ? `<div class="home-energy-side"><span class="home-note">階段目標</span><b>${target} kg</b></div>` : ""}</div>
     ${showProgress ? homeMeter("體重目標進度", progress, "lavender", `${current.toFixed(1)} kg，目標 ${target} kg`) : ""}
@@ -903,8 +957,8 @@ function renderAppShell(content) {
       </details>
       <details class="account-data"><summary>資料備份</summary><p>下載你的個人設定、目標階段、飲食、體重、運動與常吃食物紀錄。照片檔案不包含在備份中。</p><button id="exportData" type="button">下載我的資料</button><p id="exportStatus" role="status" aria-live="polite"></p></details>
       <details class="account-data health-sync" id="healthSyncPanel"><summary>Apple 健康自動同步</summary>
-        <p>網站不能直接讀取 iPhone「健康」資料。完成捷徑設定後，可同步每日步數、活動熱量與運動項目；資料會寫入你的運動紀錄。</p>
-        <p class="health-sync-notice"><strong>目前進度：</strong>每日步數已同步。Apple 健康活動熱量與捷徑運動項目尚未完整同步；沿用「Apple Fitness」即可，不必刪除、改名或建立副本。</p>
+        <p>網站不能直接讀取 iPhone「健康」資料。完成捷徑設定後，可同步每日步數與 Apple Fitness 全天總消耗（TOTAL）；若捷徑另有提供 Move 活動熱量及運動項目，也可以分別同步。資料會寫入你的運動紀錄。</p>
+        <p class="health-sync-notice"><strong>同步說明：</strong>支援步數與 Apple TOTAL；是否已有當日數值，請以首頁「每日活動」卡及下方最近同步狀態為準。Move 活動熱量與個別運動項目需捷徑另行上傳；沿用「Apple Fitness」即可，不必重建。</p>
         <ol><li>先按下方按鈕建立同步金鑰並複製保存。金鑰只顯示一次；不要貼到聊天或分享給別人。</li><li>依照下方步驟修改現有的 <code>Apple Fitness</code>：保留步數查詢，移除 7 天加總，改為逐日清單並加入上傳。</li><li>手動執行後，只有看到 <code>ok: true</code> 且本頁出現「最近成功同步」，才算完成；之後再設定每日自動化。</li></ol>
         <section class="health-sync-automation" aria-label="自動同步與一鍵同步設定">
           <h3>一鍵同步與定時自動化</h3>
@@ -1139,33 +1193,14 @@ async function showApp() {
   });
   const overview = app.querySelector("#overview-page");
   if (overview) {
-    const move = offset => {
-      overviewDate = shiftHomeDate(overviewDate ?? overview.dataset.date, offset);
-      if (overviewDate === homeDate.format(new Date())) overviewDate = null;
-      void showApp();
-    };
     overview.querySelectorAll("[data-offset]").forEach(button => {
-      button.onclick = () => move(Number(button.dataset.offset));
+      button.onclick = () => changeHomeDay(Number(button.dataset.offset), {preserveScroll:true});
     });
-    overview.querySelector('.overview-date input').addEventListener('change', event => {
+    overview.querySelector(".overview-date input")?.addEventListener("change", event => {
       if (!event.target.value) return;
       overviewDate = event.target.value === homeDate.format(new Date()) ? null : event.target.value;
       void showApp();
     });
-    let start = null;
-    overview.addEventListener("touchstart", event => {
-      start = event.touches.length === 1 && !event.target.closest("button,input,summary,a,.msj-trend-graph")
-        ? event.touches[0] : null;
-    }, { passive: true });
-    overview.addEventListener("touchcancel", () => { start = null; });
-    overview.addEventListener("touchend", event => {
-      if (!start) return;
-      const end = event.changedTouches[0];
-      const dx = end.clientX - start.clientX;
-      const dy = end.clientY - start.clientY;
-      start = null;
-      if (Math.abs(dx) >= 55 && Math.abs(dx) > 1.6 * Math.abs(dy)) move(dx < 0 ? 1 : -1);
-    }, { passive: true });
   }
 
   // iOS PWA cannot access HealthKit directly. Open the user's existing Shortcut.
@@ -1659,24 +1694,78 @@ async function showApp() {
 // render, then skip the diary calendar and quick actions. This also works
 // when the selected Home date is in the past.
 function openDiaryNutritionAfterRender() {
-  const root=document.getElementById('mealDiary');
-  const summary=root?.querySelector('#diarySummary');
-  const heading=root?.querySelector('#diarySummaryTitle');
-  if (!summary || !heading) return;
-  let done=false;
-  const observer=new MutationObserver(jump);
-  const timer=setTimeout(()=>observer.disconnect(),7000);
-  function jump() {
-    if (done || !summary.querySelector('.diary-calorie-summary')) return;
-    done=true;
+  const root = document.getElementById('mealDiary');
+  const summary = root?.querySelector('#diarySummary');
+  if (!root || !summary) return;
+
+  // Visually match the natural padding below the iPhone status/header area.
+  const topOffset = 82;
+  let finished = false;
+  let userInteracted = false;
+  let alignmentStarted = false;
+  const pending = new Set();
+
+  const clearPending = () => {
+    for (const id of pending) clearTimeout(id);
+    pending.clear();
+  };
+  const clear = () => {
+    if (finished) return;
+    finished = true;
     observer.disconnect();
-    clearTimeout(timer);
-    requestAnimationFrame(() => {
-      if (root.isConnected) heading.scrollIntoView({block:'start',behavior:'instant'});
-    });
+    clearPending();
+    document.removeEventListener('touchstart', cancelOnInteraction, true);
+    document.removeEventListener('pointerdown', cancelOnInteraction, true);
+    document.removeEventListener('wheel', cancelOnInteraction, true);
+    document.removeEventListener('keydown', cancelOnInteraction, true);
+  };
+  function cancelOnInteraction() { userInteracted = true; clear(); }
+  // Once the target is visible, never pull the page back while the person is
+  // trying to scroll or tap a meal.
+  document.addEventListener('touchstart', cancelOnInteraction, {capture:true, passive:true});
+  document.addEventListener('pointerdown', cancelOnInteraction, {capture:true, passive:true});
+  document.addEventListener('wheel', cancelOnInteraction, {capture:true, passive:true});
+  document.addEventListener('keydown', cancelOnInteraction, true);
+
+  function align() {
+    if (finished || userInteracted || !root.isConnected) { clear(); return; }
+    const card = summary.querySelector('.diary-calorie-summary');
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    const distance = rect.top - topOffset;
+    // Calculate against the actual calorie card: scrolling to the heading
+    // leaves an unwanted title and blank space above the content.
+    if (Math.abs(distance) > 3) {
+      const desired = Math.max(0, window.scrollY + distance);
+      window.scrollTo({left:window.scrollX, top:desired, behavior:'instant'});
+    }
   }
-  observer.observe(summary,{childList:true});
-  jump();
+  function scheduleAlignment() {
+    if (finished || userInteracted) return;
+    requestAnimationFrame(() => requestAnimationFrame(align));
+    // Safari can restore the old scroll position after the first frame;
+    // deferred nutrition targets can also change the document height.
+    for (const delay of [120, 350, 700]) {
+      const timer = setTimeout(() => {
+        pending.delete(timer);
+        align();
+        if (delay === 700) clear();
+      }, delay);
+      pending.add(timer);
+    }
+  }
+  function observeSummary() {
+    if (finished || alignmentStarted || !root.isConnected) return;
+    if (!summary.querySelector('.diary-calorie-summary')) return;
+    alignmentStarted = true;
+    // Let the daily meal list and mini charts paint before the first scroll.
+    scheduleAlignment();
+  }
+  const observer = new MutationObserver(observeSummary);
+  observer.observe(summary, {childList:true});
+  observeSummary();
+  const deadline = setTimeout(() => { clear(); }, 6500);
+  pending.add(deadline);
 }
 
 async function refresh() {
