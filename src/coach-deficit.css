@@ -97,3 +97,21 @@
 
 .coach-deficit .msj-goal-deadline-caption{font-size:11px;color:#938293;margin-top:-5px;line-height:1.5;}
 .coach-deficit .msj-goal-deadline-panel+.coach-deficit-grid{margin-top:12px;}
+
+/* Clear metabolic context: BMR != TDEE != dietary reference. */
+.coach-deficit .msj-coach-energy-summary{margin-top:12px;padding:12px;border:1px solid #eadfe9;border-radius:17px;background:rgba(255,255,255,.72);display:grid;gap:11px;min-width:0;}
+.coach-deficit .msj-coach-energy-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;}
+.coach-deficit .msj-coach-energy-duo>div{background:#f9f3f8;border-radius:13px;padding:11px 10px;min-width:0;display:grid;gap:4px;}
+.coach-deficit .msj-coach-energy-duo>div>span{font-size:11px;color:#8b7889;line-height:1.4;}
+.coach-deficit .msj-coach-energy-duo strong{font-size:clamp(20px,5.6vw,26px);font-variant-numeric:tabular-nums;color:#674e67;white-space:nowrap;letter-spacing:-.04em;}
+.coach-deficit .msj-coach-energy-duo strong small,.coach-deficit .msj-coach-intake-line strong small{font-size:11px;font-weight:500;letter-spacing:0;}
+.coach-deficit .msj-coach-energy-duo>div>small{color:#9a8797;font-size:10px;line-height:1.45;}
+.coach-deficit .msj-coach-intake-line{padding:0 2px;min-width:0;}
+.coach-deficit .msj-coach-intake-line>div{display:flex;align-items:baseline;justify-content:space-between;gap:6px 10px;flex-wrap:wrap;}
+.coach-deficit .msj-coach-intake-line span{font-size:13px;font-weight:650;color:#665466;}
+.coach-deficit .msj-coach-intake-line em{font-style:normal;font-size:10px;color:#836c84;background:#f4eaf2;border-radius:999px;padding:4px 7px;margin-left:4px;white-space:nowrap;}
+.coach-deficit .msj-coach-intake-line strong{font-size:22px;font-weight:750;color:#70526f;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.coach-deficit .msj-coach-intake-line p,.coach-deficit .msj-coach-macro-note{margin:4px 0 0;color:#938092;font-size:11px;line-height:1.6;overflow-wrap:anywhere;}
+.coach-deficit .msj-coach-macro-note{margin:0;padding-top:9px;border-top:1px solid #ede5ed;}
+.coach-deficit .msj-coach-energy-summary abbr{border:0;text-decoration:none;}
+@media(max-width:360px){.coach-deficit .msj-coach-energy-summary{padding:10px;}.coach-deficit .msj-coach-energy-duo{gap:7px;}.coach-deficit .msj-coach-energy-duo>div{padding:9px 8px;}.coach-deficit .msj-coach-energy-duo strong{font-size:20px;}}

@@ -63,14 +63,23 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const fastLoss = goalMode === "lose" && observedChange !== null && -observedChange > rateLimit;
  const flatOrRising = goalMode === "lose" && observedChange !== null && observedChange >= -0.1;
  const paused = dueToday || fastLoss || reached;
- // Keep the food recommendation within the existing reasonable intake range.
- // This cap applies ONLY to execution guidance, NEVER to tracking the user's deadline target.
+ // The user's configured deadline determines the progress goal. It must NOT
+ // silently change the food reference to TDEE if the conservative activity plan
+ // pauses (the old behavior made a 1,417 kcal TDEE appear as the intake goal).
+ // While an active weight-loss stage remains, use estimated BMR as the *reference*
+ // for the food target, subject to the existing intake minimum. This is an
+ // estimate to review, not a medical prescription nor a way to force the deadline.
+ // Maintenance / gain have different needs and still use TDEE-based references.
  const plannedRate = goalMode === "lose" && !paused ? Math.min(requiredWeekly, rateLimit) : 0;
  const earlierRate = flatOrRising && daysRemaining !== null && targetWeight !== null
   ? Math.max(0, (previousWeight - targetWeight) * 7 / (daysRemaining + 7)) : plannedRate;
  const rate = Math.min(plannedRate, earlierRate);
  const deficit = Math.min(500, rate * 7700 / 7);
- const automaticTarget = Math.max(floor, Math.round(goalMode === "gain" ? tdee + 150 : tdee - deficit));
+ const intakeBasis = goalMode === "lose" && active && desiredChange > 0 ? "bmr"
+  : goalMode === "gain" ? "gain" : "tdee";
+ const automaticTarget = Math.max(floor, Math.round(
+  intakeBasis === "bmr" ? bmr : intakeBasis === "gain" ? tdee + 150 : tdee
+ ));
  const override = num(profile?.calorie_target_override);
  const manual = override !== null && override >= floor;
  const calorieTarget = manual ? Math.round(override) : automaticTarget;
@@ -101,7 +110,7 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  }
  if (rate < plannedRate && !manual) warnings.push("目前的飲食安排參考近期體重變化，但不影響你設定的期限目標。");
  if (override !== null && !manual) warnings.push("自訂攝取熱量低於建議下限，已採用較高的自動估算值。");
- if (!manual && deficit > 0 && tdee - deficit < floor) warnings.push("已套用 App 的最低熱量保護；期限目標仍照原設定顯示。");
+ if (!manual && intakeBasis === "bmr" && bmr < floor) warnings.push(`估算 BMR 為 ${bmr} kcal；目前每日飲食參考採用 ${floor} kcal，不會直接把較低的 BMR 當成必須攝取的數字。`);
  if (height > 0 && targetWeight !== null && targetWeight / (height / 100) ** 2 < 18.5) warnings.push("這個體重目標低於一般成人 BMI 18.5 的參考範圍，建議與醫療專業人員確認適合的目標。");
 
  return {
@@ -112,7 +121,8 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
   targetBodyFat: num(profile?.target_body_fat_pct), stageName: active?.stage_name ?? null,
   weeklyChange, requiredWeekly, requiredDailyDeficit, executionDeficit, observedChange, energyDifference,
   plannedExtraActivity, plannedDeficit, activityFactor, rateLimit, plannedRate, appliedRate: rate,
-  dailyIntakeDeficit: deficit, calorieFloor: floor, automaticTarget, trendWeight, manual, warnings
+  dailyIntakeDeficit: Math.max(0, tdee - calorieTarget), calorieFloor: floor,
+  intakeBasis, automaticTarget, trendWeight, manual, warnings
  };
 }
 
@@ -123,10 +133,15 @@ export function renderNutritionBasis(goal) {
   ? "目前沒有期限階段速度" : `依階段期限需每週約 ${goal.requiredWeekly.toFixed(2)} kg`;
  const observed = goal.observedChange === null ? "尚無兩段完整體重週平均可比較"
   : `近兩段 7 天平均變化 ${goal.observedChange > 0 ? "+" : ""}${goal.observedChange.toFixed(2)} kg`;
- const targetSource = goal.manual ? "自訂攝取目標" : "公式自動攝取目標";
+ const targetSource = goal.manual ? "自訂攝取目標"
+  : goal.intakeBasis === "bmr" ? "依基礎代謝 BMR 的自動飲食參考" : "依總消耗 TDEE 的自動飲食參考";
  const intakeEquation = goal.manual
-  ? `自訂 ${goal.calorieTarget} kcal（公式參考值 ${goal.automaticTarget} kcal）`
-  : `${goal.tdee} − ${goal.dailyIntakeDeficit.toFixed(0)} = ${goal.calorieTarget} kcal`;
+  ? `自訂 ${goal.calorieTarget} kcal（目前公式參考值 ${goal.automaticTarget} kcal，手動設定優先）`
+  : goal.intakeBasis === "bmr"
+    ? `依 BMR ${goal.bmr} kcal 估算${goal.bmr < goal.calorieFloor ? `，採用 ${goal.calorieFloor} kcal 的攝取參考下限` : ""}；TDEE ${goal.tdee} kcal 僅是總消耗估算，不是飲食目標`
+    : goal.intakeBasis === "gain"
+      ? `依 TDEE ${goal.tdee} kcal 加約 150 kcal 作為增肌參考`
+      : `無進行中的減脂階段時，依 TDEE ${goal.tdee} kcal 作為維持參考`;
  return `<div class="nutrition-basis">
   <p class="nutrition-basis-intro">${targetSource} · 使用${trend} ${goal.currentWeight.toFixed(2)} kg。</p>
   <div class="nutrition-basis-grid">
@@ -152,7 +167,7 @@ export function renderNutritionSummary(profile,currentWeight,totals){
  const remaining=g.calorieTarget-(num(a.calories)??0);
  return `<section class="card nutrition-card">
  <p class="eyebrow">DAILY NUTRITION PLAN</p>
- <div class="nutrition-heading"><div><h2>${g.calorieTarget.toLocaleString("zh-TW")} kcal</h2><p class="muted">每日建議熱量 · ${esc(g.goalLabel)}${g.stageName?" · "+esc(g.stageName):""}</p></div><span class="nutrition-goal-tag">${esc(g.goalLabel)}</span></div>
+ <div class="nutrition-heading"><div><h2>${g.calorieTarget.toLocaleString("zh-TW")} kcal</h2><p class="muted">每日攝取參考 · ${esc(g.manual ? "手動設定" : g.intakeBasis === "bmr" ? "BMR 基準" : "TDEE 基準")}${g.stageName?" · "+esc(g.stageName):""}</p></div><span class="nutrition-goal-tag">${esc(g.goalLabel)}</span></div>
  <div class="nutrition-energy"><div><span>已攝取</span><b>${Math.round(num(a.calories)??0)} kcal</b></div><div><span>${remaining>=0?"剩餘":"超出"}</span><b>${Math.abs(Math.round(remaining))} kcal</b></div></div>
  ${bar("熱量",a.calories,g.calorieTarget,"kcal")}${bar("蛋白質",a.protein,g.protein,"g")}${bar("碳水",a.carbs,g.carbs,"g")}${bar("脂肪",a.fat,g.fat,"g")}
  <div class="nutrition-detail-grid"><div><span>BMR 基礎代謝</span><b>${g.bmr} kcal</b></div><div><span>TDEE 每日總消耗</span><b>${g.tdee} kcal</b></div><div><span>蛋白質目標</span><b>${g.protein} g</b></div><div><span>脂肪目標</span><b>${g.fat} g</b></div></div>

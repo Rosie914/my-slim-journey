@@ -66,12 +66,17 @@ function renderDeficitPlan(goal) {
   const daily = goal.goalMode === "lose" ? Math.max(0, Math.round(goal.plannedDeficit)) : 0;
   const optional = Math.max(0, Math.round(goal.plannedExtraActivity || 0));
   const intakeGap = Math.max(0, Math.round(Number(goal.tdee || 0) - Number(goal.calorieTarget || 0)));
+  const intakeBasisLabel = goal.manual ? '手動設定' : goal.intakeBasis === 'bmr' ? 'BMR 基準' : goal.intakeBasis === 'gain' ? 'TDEE＋增肌參考' : 'TDEE 維持參考';
+  const intakeBasisExplanation = goal.manual ? '目前使用手動熱量；想改回 BMR 自動參考，可在設定清空「自訂熱量」並儲存。'
+    : goal.intakeBasis === 'bmr' ? `依 BMR ${fmt(goal.bmr)} kcal 計算${goal.bmr < goal.calorieFloor ? `；採用 ${fmt(goal.calorieFloor)} kcal 攝取參考下限` : ''}。`
+    : goal.intakeBasis === 'gain' ? '增肌模式依 TDEE 加上活動量參考估算。'
+    : '維持模式或沒有進行中的減脂階段時，以 TDEE 作為飲食參考。';
   const stage = target.valid
     ? `<section class="msj-goal-deadline-panel" aria-label="依設定的體重與日期追蹤熱量赤字">
          <div class="msj-goal-deadline-head"><div><span>你的階段目標</span><strong>${escape(goal.targetWeight)} kg · ${escape(goal.targetDate)}</strong></div>
            <small>剩 ${goal.daysRemaining} 天 · 約差 ${target.weightGap.toFixed(2)} kg</small></div>
-         <p class="msj-goal-deadline-message">本頁每日／每週長條圖<strong>直接採用你設定的期限所需赤字</strong>，不再以 0.38 kg／週的執行安排限制追蹤目標。</p>
-         ${daily > target.execution + 50 ? `<p class="msj-goal-deadline-caution">期限所需赤字較高；目前飲食及選擇性活動安排估算約 ${fmt(target.execution)} kcal／日，和期限所需仍有差距。追蹤目標不降低，但不會自動要求極低熱量飲食或過量運動。</p>` : ''}
+         <p class="msj-goal-deadline-message">每日／每週赤字依你設定的期限追蹤，不套用固定週速上限。</p>
+         ${daily > target.execution + 50 ? `<p class="msj-goal-deadline-caution">目前飲食與選擇性活動安排估算約 ${fmt(target.execution)} kcal／日，與期限追蹤值不同。實際成果請看下方紀錄。</p>` : ''}
        </section>`
     : goal.targetWeight != null && goal.targetDate
       ? `<p class="coach-deficit-note">階段目標 ${escape(goal.targetWeight)} kg · ${escape(goal.targetDate)}；已到期限或體重已達標，可調整下一階段。</p>`
@@ -81,16 +86,26 @@ function renderDeficitPlan(goal) {
       <div><span>每日目標赤字 · 依期限</span><strong>${fmt(daily)} <small>kcal</small></strong></div>
       <div><span>每週目標赤字 · 依期限</span><strong>${fmt(daily * 7)} <small>kcal</small></strong></div>
     </div>
-    <details class="msj-coach-plan-details"><summary>查看 TDEE、飲食參考及計算依據</summary>
-      <div class="coach-deficit-details">
-        <div><span>估算日常總消耗 TDEE</span><b>${fmt(goal.tdee)} kcal</b></div>
-        <div><span>未同步 Apple TOTAL 時的備用 TDEE</span><b>${fmt(Math.round(goal.bmr * 1.2))} kcal</b></div>
-        <div><span>每日飲食攝取參考（非達期限保證）</span><b>${fmt(goal.calorieTarget)} kcal</b></div>
-        <div><span>飲食側參考差額</span><b>${fmt(intakeGap)} kcal</b></div>
-        <div><span>選擇性額外活動（未視為已完成）</span><b>${fmt(optional)} kcal</b></div>
-        <div><span>攝取＋活動安排估計可產生</span><b>${fmt(target.execution)} kcal／日</b></div>
+    <section class="msj-coach-energy-summary" aria-label="基礎代謝、日常總消耗與飲食參考">
+      <div class="msj-coach-energy-duo">
+        <div><span>基礎代謝 <abbr title="Basal Metabolic Rate">BMR</abbr></span><strong>${fmt(goal.bmr)} <small>kcal</small></strong><small>靜息狀態的估算需求</small></div>
+        <div><span>日常總消耗 <abbr title="Total Daily Energy Expenditure">TDEE</abbr></span><strong>${fmt(goal.tdee)} <small>kcal</small></strong><small>含日常活動的消耗估算</small></div>
       </div>
-      <p class="coach-deficit-note">赤字目標依「目前體重 − 期限目標體重」× 7,700 ÷ 剩餘天數換算，每週目標為每日乘 7；不套用 0.38 kg／週上限。實際每日赤字優先使用 Apple Fitness 全日 TOTAL 減飲食；TOTAL 已包含活動與運動，勿重複相加。7,700 kcal／kg 是粗估，非保證體重變化。</p>
+      <div class="msj-coach-intake-line"><div><span>每日飲食參考 <em>${escape(intakeBasisLabel)}</em></span><strong>${fmt(goal.calorieTarget)} <small>kcal</small></strong></div>
+        <p>${escape(intakeBasisExplanation)}</p></div>
+      <p class="msj-coach-macro-note">營養參考：蛋白質 ${fmt(goal.protein)} g · 碳水 ${fmt(goal.carbs)} g · 脂肪 ${fmt(goal.fat)} g</p>
+    </section>
+    <details class="msj-coach-plan-details"><summary>查看代謝與赤字計算依據</summary>
+      <div class="coach-deficit-details">
+        <div><span>BMR 公式（依目前體重、身高、年齡與生理性別）</span><b>${fmt(goal.bmr)} kcal</b></div>
+        <div><span>活動係數</span><b>× ${goal.activityFactor}</b></div>
+        <div><span>未同步 Apple TOTAL 時的久坐基準 TDEE</span><b>${fmt(Math.round(goal.bmr * 1.2))} kcal</b></div>
+        <div><span>飲食參考與 TDEE 的估算差</span><b>${fmt(intakeGap)} kcal</b></div>
+        <div><span>選擇性額外活動（未視為已完成）</span><b>${fmt(optional)} kcal</b></div>
+        <div><span>飲食＋活動安排估計可產生</span><b>${fmt(target.execution)} kcal／日</b></div>
+      </div>
+      <p class="coach-deficit-note">BMR 是靜息代謝的公式估計，並非 Apple Fitness 靜態能量；TDEE 是整天的消耗估計。兩者都不是實際攝取量。飲食目標是參考值，不能單靠 BMR 保證期限達標。實際赤字以 Apple Fitness 全日 TOTAL 減已記錄飲食為優先；Apple TOTAL 已包含活動與運動，不會重複相加。</p>
+      <p class="coach-deficit-note">期限赤字依「目前體重 − 目標體重」× 7,700 ÷ 剩餘天數估算；每週為每日乘 7，不套用固定週減重上限。此為數學追蹤基準，非必須每天做到的飲食或運動指示。</p>
     </details>`;
 }
 
