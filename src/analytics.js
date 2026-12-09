@@ -1,3 +1,4 @@
+import {hasRecordDraft,allowRecordReplace} from "./record-draft-guard.mjs";
 import {readWorkoutFavorites,saveWorkoutFavorite,removeWorkoutFavorite,favoriteWorkoutChoices} from "./workout-favorites.mjs";
 import {durationWheelMarkup,mountDurationWheel} from "./duration-wheel.mjs";
 import "./duration-wheel.css";
@@ -74,14 +75,14 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   }
   async function selectDate(value,collapse=true,focusDate=false){
    if(saving)return;
-   if(form.dataset.editId&&value!==selected){if(!confirm('離開這一天將取消尚未儲存的修改，確定切換？'))return;$('anWeightCancel').click();}
+   if(value!==selected&&hasRecordDraft(form,'weight')){if(!allowRecordReplace(form,'weight',confirm,'這一天有尚未儲存的紀錄，確定捨棄並切換日期？'))return;$('anWeightCancel').click();}
    selected=value;form.elements.logged_at.value=selected;status.textContent='';
    const nextMonth=value.slice(0,7);
    if(nextMonth!==month){month=nextMonth;list=[];calendarOpen=true;await loadMonth(focusDate?value:null);return}
    calendarOpen=collapse?false:calendarOpen;drawCalendar();
    if(focusDate)calendar.querySelector(`[data-date="${selected}"]`)?.focus();else if(!calendarOpen)monthButton.focus();
   }
-  function changeMonth(offset){if(saving)return;if(form.dataset.editId){if(!confirm('切換月份將取消尚未儲存的修改，確定切換？'))return;$('anWeightCancel').click();}month=shiftMonth(month,offset);list=[];if(selected.slice(0,7)!==month)selected=`${month}-01`;form.elements.logged_at.value=selected;calendarOpen=true;void loadMonth(selected)}
+  function changeMonth(offset){if(saving)return;if(hasRecordDraft(form,'weight')){if(!allowRecordReplace(form,'weight',confirm,'有尚未儲存的紀錄，確定捨棄並切換月份？'))return;$('anWeightCancel').click();}month=shiftMonth(month,offset);list=[];if(selected.slice(0,7)!==month)selected=`${month}-01`;form.elements.logged_at.value=selected;calendarOpen=true;void loadMonth(selected)}
   monthButton.onclick=()=>{calendarOpen=!calendarOpen;drawCalendar()};
   $('anWeightPrevious').onclick=()=>changeMonth(-1);$('anWeightNext').onclick=()=>changeMonth(1);
   $('anWeightToday').onclick=()=>void selectDate(today,false);
@@ -102,7 +103,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   };
   history.onclick=async event=>{
    const edit=event.target.closest('.an-edit-weight'),remove=event.target.closest('.an-delete-weight');
-   if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.weight_kg.value=item.weight_kg;form.elements.body_fat_pct.value=item.body_fat_pct??"";form.elements.logged_at.value=selected;form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anWeightCancel').hidden=false;status.textContent=`正在編輯 ${fmt(item.weight_kg)} kg`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
+   if(edit){if(saving)return;const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;if(!allowRecordReplace(form,'weight',confirm,'有尚未儲存的紀錄，確定捨棄並編輯這筆？'))return;form.dataset.editId=item.id;form.elements.weight_kg.value=item.weight_kg;form.elements.body_fat_pct.value=item.body_fat_pct??"";form.elements.logged_at.value=selected;form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anWeightCancel').hidden=false;status.textContent=`正在編輯 ${fmt(item.weight_kg)} kg`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
    if(remove){if(!confirm('確定刪除這筆體重紀錄？'))return;remove.disabled=true;try{const {error}=await db.from('weight_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid);if(error)throw error;status.textContent='體重紀錄已刪除。';await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{remove.disabled=false}}
   };
   await loadMonth();
@@ -143,8 +144,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    const remove=e.target.closest('[data-remove-favorite]');if(remove){const row=favorites[Number(remove.dataset.removeFavorite)];if(!row)return;try{favorites=removeWorkoutFavorite(localStorage,uid,row.name);if(!favorites.length)managing=false;drawQuick();favoriteStatus.textContent='已取消收藏，原運動紀錄不受影響。';}catch(error){favoriteStatus.textContent=error.message||'無法取消收藏。';}return;}
    const button=e.target.closest('[data-quick-workout]');if(!button)return;
    const choice=choices[Number(button.dataset.quickWorkout)];if(!choice)return;
-   if(form.dataset.editId&&!confirm('取消未儲存的修改，改為新增運動？'))return;
-   if(!form.dataset.editId&&editor.open&&form.elements.activity_type.value.trim()&&!confirm('取代目前未儲存的運動輸入？'))return;
+   if(!allowRecordReplace(form,'activity',confirm,'有尚未儲存的運動，確定捨棄並使用此運動選項？'))return;
    form.reset();delete form.dataset.editId;$('anActivityCancel').hidden=true;
    form.elements.logged_at.value=selected;form.elements.activity_type.value=choice.name;
    durationWheel.set(choice.minutes);form.querySelector('[type="submit"]').textContent='儲存活動';
@@ -253,7 +253,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   }
   async function selectDate(value,collapse=false,focusDate=false){
    if(saving)return;
-   if(form.dataset.editId&&value!==selected){if(!confirm('離開這一天將取消尚未儲存的修改，確定切換？'))return;$('anActivityCancel').click();}
+   if(value!==selected&&hasRecordDraft(form,'activity')){if(!allowRecordReplace(form,'activity',confirm,'這一天有尚未儲存的紀錄，確定捨棄並切換日期？'))return;$('anActivityCancel').click();}
    selected=value;
    form.elements.logged_at.value=selected;
    status.textContent='';
@@ -266,7 +266,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    else if(!calendarOpen)monthButton.focus();
   }
   function changeMonth(offset){
-   if(saving)return;if(form.dataset.editId){if(!confirm('切換月份將取消尚未儲存的修改，確定切換？'))return;$('anActivityCancel').click();}
+   if(saving)return;if(hasRecordDraft(form,'activity')){if(!allowRecordReplace(form,'activity',confirm,'有尚未儲存的紀錄，確定捨棄並切換月份？'))return;$('anActivityCancel').click();}
    month=shiftMonth(month,offset);list=[];
    if(selected.slice(0,7)!==month)selected=`${month}-01`;
    form.elements.logged_at.value=selected;
@@ -320,7 +320,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   history.onclick=async event=>{
    if(saving)return;
    const edit=event.target.closest('.an-edit-activity'),remove=event.target.closest('.an-delete-activity');
-   if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.activity_type.value=item.activity_type;form.elements.logged_at.value=selected;durationWheel.set(item.duration_minutes??30);form.elements.calories_burned.value=item.calories_burned??'';form.elements.steps.value=item.steps??'';form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anActivityCancel').hidden=false;status.textContent=`正在編輯 ${item.activity_type}`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
+   if(edit){if(saving)return;const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;if(!allowRecordReplace(form,'activity',confirm,'有尚未儲存的紀錄，確定捨棄並編輯這筆？'))return;form.dataset.editId=item.id;form.elements.activity_type.value=item.activity_type;form.elements.logged_at.value=selected;durationWheel.set(item.duration_minutes??30);form.elements.calories_burned.value=item.calories_burned??'';form.elements.steps.value=item.steps??'';form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anActivityCancel').hidden=false;status.textContent=`正在編輯 ${item.activity_type}`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
    if(remove){if(!confirm('確定刪除這筆運動紀錄？'))return;saving=true;remove.disabled=true;try{const {data,error}=await db.from('activity_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid).select('id').maybeSingle();if(error||String(data?.id)!==remove.dataset.id)throw Error('伺服器尚未確認刪除，請重新整理紀錄。');loadStatus.textContent='運動紀錄已刪除。';await loadMonth();void refreshQuick()}catch(error){loadStatus.textContent=`刪除失敗：${error.message}`}finally{saving=false;remove.disabled=false}}
   };
   await loadMonth();
