@@ -1,3 +1,4 @@
+import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
 import {homeQuickMealType,canOpenHomeMeal,canOpenHomeActivity} from "./home-quick-route.mjs";
 import {summarizeDailyMap} from "./activity-dedupe.js";
 import { healthReadStatus, renderHealthReadStatus } from "./daily-insight-v80.mjs";
@@ -467,21 +468,37 @@ function showLogin() {
   providerButtons.forEach(button => {
     button.onclick = async () => {
       const finish=beginLoginAction(button); if(!finish)return;
-      const message = document.querySelector("#message");
+      const message = loginPage.querySelector("#message");
       providerButtons.forEach(item => { item.disabled = true; });
       message.textContent = "正在開啟登入頁面…";
+      let restore;
       try {
-        const { error } = await supabase.auth.signInWithOAuth({
+        const redirectTo = `${window.location.origin}${window.location.pathname}`;
+        const { data, error } = await supabase.auth.signInWithOAuth({
           provider: button.dataset.provider,
-          options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
+          options: { redirectTo, skipBrowserRedirect: true }
         });
         if (error) throw error;
-      } catch (error) {
-        message.textContent = `無法使用此登入方式：${error.message || "請稍後重試。"}`;
+        if (!loginPage.isConnected) { finish(); return; }
+        const url=webOAuthDestination(data?.url, import.meta.env.VITE_SUPABASE_URL, button.dataset.provider, redirectTo);
+        // Safari may restore the old login page from its back/forward cache.
+        restore=event=>{if(!event.persisted)return;window.removeEventListener("pageshow",restore);finish();if(loginPage.isConnected)message.textContent="已返回登入頁面，可再次登入。";};
+        window.addEventListener("pageshow",restore);
+        window.location.assign(url);
+      } catch {
+        if(restore)window.removeEventListener("pageshow",restore);
+        if(loginPage.isConnected)message.textContent="社群登入未完成，請檢查網路或改用 Email。";
         finish();
       }
     };
   });
+  if (!isNativeIOS()) {
+    const failed=webOAuthError(window.location.href);
+    if(failed){
+      loginPage.querySelector("#message").textContent=failed.message;
+      try{history.replaceState(history.state,"",failed.cleanUrl);}catch{}
+    }
+  }
 
   document.querySelector("#loginForm").onsubmit = async event => {
     event.preventDefault();
