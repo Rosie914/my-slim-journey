@@ -1,7 +1,7 @@
 // Cache only public static shell. Never cache account/API responses.
 const PREFIX='my-slim-journey-shell-';
-const CACHE=PREFIX+'v150-rc1', PREVIOUS=PREFIX+'v110-rc1';
-const SHELL=['/','/manifest.webmanifest','/diet-icon-180.png','/diet-icon-192.png','/diet-icon-512.png','/diet-mascot.svg','/apple-touch-icon.png','/icon-192.png','/icon-512.png','/boot-croissant.png'];
+const CACHE=PREFIX+'v1501-icon', PREVIOUS=PREFIX+'v150-rc1';
+const SHELL=['/','/manifest.webmanifest','/my-diet-v1501.webmanifest','/my-diet-home-v1501-180.png','/my-diet-home-v1501-192.png','/my-diet-home-v1501-512.png','/diet-icon-180.png','/diet-icon-192.png','/diet-icon-512.png','/diet-mascot.svg','/apple-touch-icon.png','/icon-192.png','/icon-512.png','/boot-croissant.png'];
 const isAsset=p=>/^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{6,}\.(?:js|css|png|webp|svg|woff2?)$/.test(p);
 function correctType(path,response){
  const mime=(response.headers.get('Content-Type')||'').toLowerCase().split(';')[0].trim();

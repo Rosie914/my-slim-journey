@@ -1,5 +1,5 @@
 {
-  "name": "My Diet · My Slim Journey",
+  "name": "My Diet",
   "short_name": "My Diet",
   "description": "飲食、活動與體態紀錄",
   "lang": "zh-Hant",
@@ -10,16 +10,17 @@
   "theme_color": "#F5F2EF",
   "icons": [
     {
-      "src": "/diet-icon-192.png",
+      "src": "/my-diet-home-v1501-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/diet-icon-512.png",
+      "src": "/my-diet-home-v1501-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
-  ]
+  ],
+  "id": "/"
 }
