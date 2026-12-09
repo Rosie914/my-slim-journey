@@ -1,7 +1,14 @@
 import { qualityFeature, responseQuality, errorQuality, recordQuality } from "./ai-quality.mjs";
+// One in-flight AI operation per account/client in this tab; never store request bodies.
+const activeRequests=new WeakMap();
 // A single deadline covers the provider request AND the SDK error body.
 // No automatic resend: a canceled or timed-out request may already have billed tokens.
 export async function invokeAiWithDeadline(db, name, body, { timeoutMs = 26000, isCurrent = () => true, uid = null } = {}) {
+  const key=uid??"anonymous";
+  let pending=activeRequests.get(db);
+  if(!pending){pending=new Set();activeRequests.set(db,pending);}
+  if(pending.has(key))throw Object.assign(new Error("已有 AI 辨識或建議正在處理，請等目前操作完成後再試。原有輸入不受影響。"),{code:"local_busy"});
+  pending.add(key);
   const controller = new AbortController();
   let timer;
   const start = Date.now(), feature = qualityFeature(name, body);
@@ -34,5 +41,5 @@ export async function invokeAiWithDeadline(db, name, body, { timeoutMs = 26000, 
     if (quality === "invalid_response") throw fail("AI 回傳內容格式不完整，原有輸入已保留，請重試或手動記錄。", "invalid_response");
     observe(quality);
     return result;
-  } catch(error) { observe(errorQuality(error)); throw error; } finally { clearTimeout(timer); }
+  } catch(error) { observe(errorQuality(error)); throw error; } finally { clearTimeout(timer); pending.delete(key); }
 }

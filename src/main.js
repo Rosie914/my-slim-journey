@@ -35,7 +35,13 @@ import "./privacy.css";
 import "./native-preview.css";
 import { createConsentGuard, mountConsentControl } from "./ai-consent.mjs";
 import { isNativeIOS } from "./runtime-platform.mjs";
+import { setupInstallGuide, mountInstallGuide } from "./install-guide.mjs";
+import "./install-guide.css";
+import { renderSetupGuide, mountReleaseInfo } from "./release-guide.mjs";
+import "./release-guide.css";
 import { trendLineChart, goalProgress, mountWeightTrends } from "./trend-charts.js";
+
+if (!isNativeIOS()) setupInstallGuide();
 
 async function consentQuery(build) {
   const controller = new AbortController();
@@ -420,11 +426,22 @@ function showLogin() {
         <button type="button" id="forgotPassword" class="text-button">忘記密碼？</button>
       </form>
       <p id="message" class="login-message" role="status" aria-live="polite"></p>
+      ${isNativeIOS()?"":'<a class="msj-product-link" href="/product.html">了解 My Diet 與使用方式</a>'}
       <p class="login-terms">登入用於管理個人紀錄；AI 資料傳輸另行確認。正式服務條款與隱私政策尚待公告。</p>
     </div>
   `;
 
+  mountInstallGuide(app.querySelector(".login-page"), {native:isNativeIOS()});
   const providerButtons = [...document.querySelectorAll("[data-provider]")];
+  const loginPage = app.querySelector(".login-page");
+  let authBusy = false;
+  function beginLoginAction(button) {
+    if (authBusy || !loginPage.isConnected || button.disabled) return null;
+    authBusy = true;
+    const enabled = [...loginPage.querySelectorAll("#loginForm button, [data-provider]")].filter(el=>!el.disabled);
+    enabled.forEach(el=>el.disabled=true);
+    return () => { authBusy=false; if(loginPage.isConnected) enabled.forEach(el=>el.disabled=false); };
+  }
   if (isNativeIOS()) {
     // Native preview has no registered OAuth / password-recovery deep link yet.
     providerButtons.forEach(button => { button.disabled = true; });
@@ -433,7 +450,7 @@ function showLogin() {
   }
   providerButtons.forEach(button => {
     button.onclick = async () => {
-      if (providerButtons.some(item => item.disabled)) return;
+      const finish=beginLoginAction(button); if(!finish)return;
       const message = document.querySelector("#message");
       providerButtons.forEach(item => { item.disabled = true; });
       message.textContent = "正在開啟登入頁面…";
@@ -445,7 +462,7 @@ function showLogin() {
         if (error) throw error;
       } catch (error) {
         message.textContent = `無法使用此登入方式：${error.message || "請稍後重試。"}`;
-        providerButtons.forEach(item => { item.disabled = false; });
+        finish();
       }
     };
   });
@@ -454,7 +471,7 @@ function showLogin() {
     event.preventDefault();
     const form = new FormData(event.target);
     const submit = document.querySelector("#emailLogin");
-    submit.disabled = true;
+    const finish=beginLoginAction(submit); if(!finish)return;
     submit.textContent = "登入中…";
 
     try {
@@ -467,9 +484,8 @@ function showLogin() {
     } catch (error) {
       const message = document.querySelector("#message");
       if (message && submit.isConnected) message.textContent = error.message || "登入失敗，請檢查網路後重試。";
-      submit.disabled = false;
       submit.textContent = "登入";
-    }
+    } finally { finish(); }
   };
 
   document.querySelector("#signup").onclick = async () => {
@@ -478,7 +494,7 @@ function showLogin() {
     const form = new FormData(loginForm);
     const button = document.querySelector("#signup");
     const message = document.querySelector("#message");
-    button.disabled = true;
+    const finish=beginLoginAction(button); if(!finish)return;
     message.textContent = "正在建立帳號…";
     try {
       const { error } = await supabase.auth.signUp({
@@ -490,7 +506,7 @@ function showLogin() {
     } catch (error) {
       message.textContent = error.message || "建立帳號失敗，請稍後重試。";
     } finally {
-      button.disabled = false;
+      finish();
     }
   };
 
@@ -501,18 +517,18 @@ function showLogin() {
     if (!email) return message.textContent = "請先輸入 Email，再點選忘記密碼。";
     if (!emailInput.reportValidity()) return;
     const button = document.querySelector("#forgotPassword");
-    button.disabled = true;
+    const finish=beginLoginAction(button); if(!finish)return;
     message.textContent = "正在寄送重設信…";
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: `${window.location.origin}${window.location.pathname}`
       });
       if (error) throw error;
-      message.textContent = "密碼重設信已寄出，請查看信箱。";
+      message.textContent = "若該 Email 可重設密碼，將收到重設信，請查看信箱及垃圾郵件。";
     } catch (error) {
       message.textContent = `無法寄送：${error.message || "請稍後重試。"}`;
     } finally {
-      button.disabled = false;
+      finish();
     }
   };
 }
@@ -871,6 +887,7 @@ function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, f
     }
   }
   return `${homeStyles}<main class="home-dashboard">
+    ${renderSetupGuide({profile,stages,latestWeight,today:homeDate.format(new Date())},{native:isNativeIOS()})}
     ${renderHomeNutrition(goal, meals ? totals : null, date)}
     ${renderHomeEnergyPlan(goal, recordedActivity, date)}
     <section class="card home-coach msj-tap-card"><div class="home-row"><h2>${date === homeDate.format(new Date()) ? "本週赤字概況" : "所選週赤字概況"}</h2><span class="msj-card-hint">Coach 詳細分析 ›</span></div>
@@ -1055,6 +1072,7 @@ async function showApp() {
 
     if (currentTab === "settings") {
       content = `
+        <details class="msj-setup-settings"><summary>使用引導與設定進度</summary>${renderSetupGuide({profile,stages,latestWeight,today:homeDate.format(new Date())},{native:isNativeIOS(),always:true})}</details>
         <details class="card settings-panel"${profile ? "" : " open"}>
           <summary><span>個人資料</span><small>基本資料與活動量</small></summary>
           <div class="settings-panel-body">
@@ -1176,6 +1194,8 @@ async function showApp() {
         heading.textContent = label;
         account.append(heading, ...panels);
       }
+      mountInstallGuide(account, {native:isNativeIOS()});
+      mountReleaseInfo(account, {native:isNativeIOS()});
       const logout = account.querySelector("#logout");
       if (logout) account.append(logout);
     }
@@ -1274,9 +1294,12 @@ async function showApp() {
   }
 
   document.querySelectorAll("[data-tab]").forEach(button => {
-    button.onclick = () => {
+    button.onclick = async () => {
       const next = button.dataset.tab;
-      if (currentTab === next) return;
+      const target=button.dataset.setupTarget;
+      const owner=currentUser?.id;
+      const openTarget=()=>{if(!target||currentUser?.id!==owner||currentTab!==next)return;const node=app.querySelector(`#${target}`);const details=node?.closest('details');if(details)details.open=true;node?.scrollIntoView({block:'start'});};
+      if (currentTab === next) {openTarget();return;}
       if (next === "settings") settingsReturnTab = currentTab;
       if (button.closest(".home-dashboard") && next === "coach") coachDeepLinkDate = overviewDate || homeDate.format(new Date());
       if (button.closest(".home-dashboard") && next === "activity") {
@@ -1292,7 +1315,8 @@ async function showApp() {
       currentTab = next;
       localStorage.setItem("msj-current-tab", next);
       window.scrollTo(0, 0);
-      showApp();
+      await showApp();
+      openTarget();
     };
   });
 

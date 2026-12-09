@@ -1,0 +1,5 @@
+.msj-install-guide{margin:12px 0 0;border:1px solid #e6dfe7;border-radius:14px;background:#f9f6f5;color:#5f5064;text-align:left;font-size:13px;max-width:100%;min-width:0}
+.msj-install-guide summary{padding:12px 14px;font-weight:650;cursor:pointer;overflow-wrap:anywhere}
+.msj-install-body{padding:0 14px 12px;display:grid;gap:8px}
+.msj-install-body p{font-size:12px;line-height:1.65;margin:0;white-space:normal;overflow-wrap:anywhere;color:#6e6470}
+.msj-install-body button{font-size:13px;min-height:44px}
