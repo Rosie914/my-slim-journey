@@ -1,15 +1,15 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V21.1–V28.1 selected changed shared source",
+  "scope": "V21.1–V30.0 selected changed shared source",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
-    "src/analytics.js": "6617d7e790ff130337fca474dbcdc40ae5a5e4d4",
+    "src/analytics.js": "e7823aa5a6d0e11cc4955f75f6f95d4ce956346f",
     "src/record-draft-guard.mjs": "a28c09228cb7ac369ca64fd3772ebfd0b091af9b",
     "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
     "src/main.js": "2da2f04aa81246f2414bdbc2ce8d2b74fdb3afcb",
     "src/web-oauth.mjs": "eb0956becd71f994213027a8779c65682e2fe8f7",
-    "src/meal-suite.js": "382009438a213c29d4350fe7fa0c1b44f253a67e",
+    "src/meal-suite.js": "3260dd7370e278beb2a141d0830270246aee8d25",
     "src/meal-quick-picks.mjs": "1c68fe7e98f771af22a23ec7e2f7b931affed77f",
     "src/quick-entry.css": "23b330ba760921bde3384eab5015a333865d700b",
     "src/ai-request.mjs": "6d0c8c5a2ce8fe180274939dba2bb3beddb5e3bb",
@@ -20,7 +20,12 @@
     "src/membership-read.mjs": "558acd1f751da58919eb01ffa76db2eea55eb16f",
     "src/plan-catalog.mjs": "3de2ed6d28c3d49369d3cbd1fc9cdaa1207112c8",
     "src/membership.css": "79feabdbdd214c05e07787960f530b95cf262d95",
-    "src/meal-sync-state.mjs": "1c86875974798db6f7b7557532352a371c2f8bc5"
+    "src/meal-sync-state.mjs": "1c86875974798db6f7b7557532352a371c2f8bc5",
+    "src/home-swipe.js": "7c2c769c9f02108979e35c10ce6d8412bf00b511",
+    "src/coach-plan-guard.mjs": "a74d4e833e7fbbfb2250b3194c95470717031a33",
+    "src/journey-next.js": "9010ddc94837594dd3ba7a16a2d39b180f0b5661",
+    "src/coach-long-trend.mjs": "0a86ae03815ec8b33c78b9798a2a2899d669682a",
+    "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045"
   },
-  "candidateVersion": "28.1"
+  "candidateVersion": "30.0"
 }

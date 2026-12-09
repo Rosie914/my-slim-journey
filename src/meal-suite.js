@@ -369,12 +369,13 @@ function favoriteFields(item={}) {
 
 async function mealRows(query) {
   const rows = [];
-  for (let offset = 0; ; offset += 500) {
+  for (let offset = 0; offset < 10000; offset += 500) {
     const { data, error } = await accountReadDeadline(()=>query.range(offset, offset + 499),12000);
     if (error) throw error;
     rows.push(...(data || []));
     if ((data || []).length < 500) return rows;
   }
+  throw Error('紀錄過多，請縮短查詢日期範圍');
 }
 
 export function initMealSuite(db, uid, config = {}) {
@@ -1118,7 +1119,7 @@ export function initMealSuite(db, uid, config = {}) {
       }
       if(button.hasAttribute('data-combo-delete')){if(confirm('刪除此餐點組合？'))try{writeCombos(combos.filter((_,i)=>i!==Number(button.dataset.comboDelete)));}catch(e){status('無法儲存變更');}return;}
 
-      if(button.hasAttribute('data-manual')){input.removeAttribute('inputmode');append({food_name:input.value.trim(),nutrition_source:'manual'},true);updateBasket();return;}
+      if(button.hasAttribute('data-manual')){if(list.children.length>=100)return status('每餐最多 100 項食物，請先整理清單。');input.removeAttribute('inputmode');append({food_name:input.value.trim(),nutrition_source:'manual'},true);input.value='';input.oninput();updateBasket();const w=list.lastElementChild;const name=w.querySelector('[data-n="food_name"]');const next=name?.value.trim()?w.querySelector('[data-n="quantity"]'):name;next?.focus({preventScroll:true});w.scrollIntoView({block:'nearest',behavior:'auto'});return status('已新增手動食物，請確認份量與營養基準。');}
       if(button.hasAttribute('data-manage')){closeScanner();persist();openFavorites(mealType);return;}
       if(button.dataset.result){const [kind,index]=button.dataset.result.split(':');const entry=(kind==='personal'?visiblePersonal:remote)[Number(index)],item=entry?.item;if(item){const brand=entry.brand;if(brand&&!normalize(item.food_name).replace(/\s+/g,'').startsWith(normalize(brand).replace(/\s+/g,'')))add([{...item,food_name:`${brand} ${item.food_name}`.slice(0,120)}]);else add([item]);}return;}
       if(button.hasAttribute('data-remove-smart')){const w=button.closest('.ms-smart-item'),row=w.querySelector('.ms-item'),index=[...list.children].indexOf(w);removedDraftItems.push({item:snapshot(row,entries[Number(row.dataset.originalIndex)]),portion:controls(w),index});invalidateUndo();w.remove();q('[data-undo-remove]').hidden=false;updateBasket();return status('已移除食物，可立即還原。');}
@@ -1126,7 +1127,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(button.dataset.pack){const w=button.closest('.ms-smart-item');try{const count=positive(w.querySelector('[data-package-size]').value);w.querySelector('[data-mode]').value='count';w.querySelector('[data-eat-count]').value=String(button.dataset.pack==='half'?count/2:count);updateItem(w);updateBasket();}catch(e){status('請先輸入整包有幾份。');}return;}
       if(button.dataset.quick){const w=button.closest('.ms-smart-item'), value=button.dataset.quick;const set=(k,v)=>w.querySelector(`[data-${k}]`).value=v;if(value==='original')set('mode','original');else if(value==='double'){set('mode','multiple');set('factor',2);}else{set('mode','share');set('share-total',({half:2,third:3,quarter:4})[value]);set('share-own',1);}updateItem(w);updateBasket();return;}
       if(button.hasAttribute('data-batch')){try{const total=positive(q('[data-total]').value),own=positive(q('[data-eaten]').value);if(own>total)throw Error('食用份數不可超過總份數');if(!list.children.length)return status('請先加入食物。');if(!confirm('確認所有食物的原始營養都代表整盤或整鍋？這會取代各項原有的份量設定。'))return;for(const w of list.children){w.querySelector('[data-mode]').value='share';w.querySelector('[data-share-total]').value=total;w.querySelector('[data-share-own]').value=own;updateItem(w);}updateBasket();status('已套用等分比例；可個別調整各道菜。');}catch(e){status(e.message);}return;}
-      if(button.hasAttribute('data-label')){append({food_name:input.value.trim(),quantity:'1 份',nutrition_source:'brand_label'},true,{mode:'count','base-count':'1','eat-count':'1',unit:'份'});updateBasket();status('請填包裝每份的營養標示，再選你吃了幾份；不要填整包熱量又乘份數。');return;}
+      if(button.hasAttribute('data-label')){if(list.children.length>=100)return status('每餐最多 100 項食物，請先整理清單。');append({food_name:input.value.trim(),quantity:'1 份',nutrition_source:'brand_label'},true,{mode:'count','base-count':'1','eat-count':'1',unit:'份'});input.value='';input.oninput();updateBasket();const w=list.lastElementChild;const name=w.querySelector('[data-n="food_name"]');(name?.value.trim()?w.querySelector('[data-n="calories"]'):name)?.focus({preventScroll:true});w.scrollIntoView({block:'nearest',behavior:'auto'});status('請填包裝每份的營養標示，再選你吃了幾份；不要填整包熱量又乘份數。');return;}
       if(button.hasAttribute('data-yesterday')){if(list.children.length&&!confirm('本餐已有食物。加入昨天同餐會附加到目前清單，請確認沒有重複。確定繼續？'))return;const chosenType=mealType,portion=quickCopyPortion(q('[data-copy-portion]').value);void runLocked(async()=>{const previous=shiftDay(date,-1);const {data,error}=await db.from('meals').select('meal_items(*)').eq('user_id',uid).eq('meal_type',chosenType).neq('source','planned').gte('eaten_at',midnight(previous)).lt('eaten_at',midnight(date)).order('eaten_at').order('id').limit(101);if(!live()||chosenType!==mealType)return;if(error)throw error;if((data||[]).length>100)return status('昨天同餐紀錄過多，請從歷史紀錄選擇。');const raw=(data||[]).flatMap(meal=>meal.meal_items||[]);if(!raw.length)return status('昨天這個餐別沒有紀錄。');const items=quickMealItems(raw);if(!items||list.children.length+items.length>100)return status('餐點項目過多或資料不完整，請先整理本餐。');const auth=await db.auth.getUser();if(!live()||chosenType!==mealType)return;if(auth.error||auth.data?.user?.id!==uid)return status('登入已變更，未加入餐點。');add(items,portion);status('已加入昨天同餐，請確認本次實際份量及食用狀態。');});return;}
       if(button.hasAttribute('data-ai')){const text=input.value.trim();if(!text)return status('請先輸入飲食內容。');void runLocked(async()=>{if(personalLoading){status('正在讀取個人食物記憶…');await personalReady;if(!live())return;}clearMemoryReview();const result=localParse(text);if(result.kind==='meal_mismatch')return status(`描述是${result.meal}，請先切換至相符餐別。`);if(result.kind==='matched'&&!personalError){finishLocal(result.items);return;}if(result.kind==='ambiguous'||result.kind==='matched'||result.groups.some(g=>g.candidates.length)){memoryReview={text,mealType,groups:result.groups,picks:result.groups.map(g=>g.candidates.length===1&&!g.incompatible&&!g.requireConfirmation&&!personalError?0:null)};drawMemoryReview();return status(personalError?'部分個人紀錄未載入，請核對現有候選。尚未呼叫 AI。':'請確認品牌與實際份量，尚未呼叫 AI。');}await recognizeText(text);});return;}
       if(button.hasAttribute('data-photo-drop-pending')){

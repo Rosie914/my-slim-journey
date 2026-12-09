@@ -1,4 +1,6 @@
 import { invokeAiWithDeadline } from "./ai-request.mjs";
+import {accountReadDeadline} from "./candidate-ux.mjs";
+import {validateCoachPlan,assertCoachContext,coachSaveConfirmed} from "./coach-plan-guard.mjs";
 import { mountLongTrend } from './coach-long-trend.mjs';
 import { summarizeDailyMap } from './activity-dedupe.js';
 import { completeMealField, summarizeCoachCoverage, renderCoachCoverage } from './daily-insight-v80.mjs';
@@ -9,7 +11,7 @@ const add=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')+n*86400000).toISOString
 const range=(day,n=1)=>[new Date(day+'T00:00:00+08:00').toISOString(),new Date(add(day,n)+'T00:00:00+08:00').toISOString()];
 const num=x=>Number.isFinite(Number(x))?Number(x):0;
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
-async function fetchAll(q){const out=[];for(let p=0;p<12;p++){const {data,error}=await q.range(p*500,p*500+499);if(error)throw error;out.push(...(data||[]));if((data||[]).length<500)return out;}throw Error('紀錄量超過本頁讀取上限');}
+async function fetchAll(q){const out=[];for(let p=0;p<12;p++){const {data,error}=await accountReadDeadline(()=>q.range(p*500,p*500+499),12000);if(error)throw error;out.push(...(data||[]));if((data||[]).length<500)return out;}throw Error('紀錄量超過本頁讀取上限');}
 const actual=m=>m.filter(x=>x.source!=='planned');
 function totals(meals){const t={calories:0,protein:0,carbs:0,fat:0};for(const m of meals)for(const x of m.meal_items||[]){t.calories+=num(x.calories);t.protein+=num(x.protein_g);t.carbs+=num(x.carbs_g);t.fat+=num(x.fat_g);}return t;}
 async function mealsBetween(db,uid,start,days){const [a,b]=range(start,days);return actual(await fetchAll(db.from('meals').select('meal_type,source,eaten_at,meal_items(food_name,quantity,calories,protein_g,carbs_g,fat_g)').eq('user_id',uid).gte('eaten_at',a).lt('eaten_at',b).order('eaten_at',{ascending:false}).order('id',{ascending:false})));}
@@ -247,8 +249,8 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
     mealsBetween(db, uid, split, 7),
     fetchAll(db.from("activity_logs").select("id,activity_type,logged_at,created_at,notes,duration_minutes,steps,calories_burned,total_calories,resting_calories").eq("user_id", uid)
       .gte("logged_at", activityFrom).lt("logged_at", to).order("id")),
-    db.from("coach_weekly_plans").select("week_start,generated_at,plan,review_snapshot")
-      .eq("user_id", uid).order("week_start", { ascending: false }).limit(8)
+    accountReadDeadline(()=>db.from("coach_weekly_plans").select("week_start,generated_at,plan,review_snapshot")
+      .eq("user_id", uid).order("week_start", { ascending: false }).limit(8),12000)
   ]);
   if (!document.contains(anchor)) return;
   const coverage=summarizeCoachCoverage({meals:mealResult.status==='fulfilled'?mealResult.value:null,activities:activityResult.status==='fulfilled'?activityResult.value:null,weightTrend:weightResult.status==='fulfilled'?weightResult.value:null,end});
@@ -309,10 +311,13 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
   const aiOutput = anchor.querySelector("#aiPlanOutput");
   if (aiButton && aiOutput) {
     aiButton.onclick = async () => {
+      if(aiButton.disabled||!aiButton.isConnected)return;
       const priorOutput=aiOutput.innerHTML;
       aiButton.disabled = true;
+      const verifyContext=async()=>{const verified=await accountReadDeadline(()=>db.auth.getUser(),10000);assertCoachContext({uid,actualUid:verified.error?null:verified.data?.user?.id,week:currentWeekStart,actualWeek:mondayOf(tw()),current:aiButton.isConnected});};
       aiOutput.innerHTML = '<p class="muted">正在整理你的階段與紀錄……</p>';
       try {
+        await verifyContext();
         const meals = mealResult.status === "fulfilled" ? mealResult.value : [];
         const activities = activityResult.status === "fulfilled" ? activityResult.value : [];
         const activitySummary = summarizeActivities(activities);
@@ -364,21 +369,23 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
           }
         };
         const { data } = await invokeAiWithDeadline(db, "personalized-weight-plan", { context }, { timeoutMs:50000, isCurrent:() => aiButton.isConnected, uid });
-        if (!data?.success || !data?.plan) throw new Error(data?.error || "AI 暫時無法產生建議，請稍後再試。");
-        const verified = await db.auth.getUser();
-        if (!aiButton.isConnected || verified.error || verified.data?.user?.id !== uid) return;
+        if (!data?.success) throw new Error("AI 暫時無法產生建議，已保留原有建議。");
+        const newPlan=validateCoachPlan(data.plan);
+        await verifyContext();
         const generatedAt = new Date().toISOString();
-        const { error: saveError } = await db.from("coach_weekly_plans").upsert({
+        const {data:saved,error:saveError} = await db.from("coach_weekly_plans").upsert({
           user_id: uid,
           week_start: currentWeekStart,
           generated_at: generatedAt,
-          plan: data.plan,
+          plan: newPlan,
           review_snapshot: currentReviewSnapshot
-        }, { onConflict: "user_id,week_start" });
+        }, { onConflict: "user_id,week_start" }).select("user_id,week_start,generated_at").maybeSingle();
+        await verifyContext();
+        if(saveError||!coachSaveConfirmed(saved,uid,currentWeekStart,generatedAt)){
+          aiOutput.innerHTML=`<p class="muted" role="status">新建議尚未確認儲存。請重新整理查核，避免重複產生。</p>${priorOutput}<details><summary>查看這次尚未確認儲存的建議</summary>${renderAiPlan(newPlan)}</details>`;return;
+        }
         aiButton.textContent = "重新產生本週建議";
-        aiOutput.innerHTML = `${saveError
-          ? `<p class="muted" role="status">建議已產生，但儲存失敗：${safe(saveError.message)}</p>`
-          : `<p class="muted">本週建議已保存 · ${safe(planGeneratedLabel(generatedAt))}</p>`}${renderAiPlan(data.plan)}`;
+        aiOutput.innerHTML = `<p class="muted">本週建議已保存 · ${safe(planGeneratedLabel(generatedAt))}</p>${renderAiPlan(newPlan)}`;
       } catch (error) {
         if(aiButton.isConnected)aiOutput.innerHTML = `<p class="muted" role="status">${safe(error.message || "AI 暫時無法產生建議，請稍後再試。")}</p>${priorOutput}`;
       } finally {

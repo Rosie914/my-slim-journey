@@ -1,3 +1,4 @@
+import {accountReadDeadline} from "./candidate-ux.mjs";
 import { calculateNutrition } from "./nutrition.js";
 import { loadNutritionTrend } from "./journey-next.js";
 import { loadRangeDeficit, renderCoachRangeDetails } from "./deficit-insights.js";
@@ -167,7 +168,7 @@ export async function mountCoachDeficit(db, uid, profile, latestWeight, referenc
     report=null;paint();
     try{
       const {start,end}=bounds(state);
-      const result=await loadRangeDeficit(db,uid,goal,start,end);
+      const result=await accountReadDeadline(()=>loadRangeDeficit(db,uid,goal,start,end),20000);
       if(revision!==request||!records.isConnected)return;
       report=result;paint();
     }catch(error){

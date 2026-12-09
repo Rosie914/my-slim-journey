@@ -1,3 +1,4 @@
+import {accountReadDeadline} from "./candidate-ux.mjs";
 // Read-only 28 completed Taiwan calendar days. No automatic calorie or target changes.
 const dateFmt = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
 const dateOf = x => dateFmt.format(new Date(x));
@@ -19,7 +20,7 @@ export function summarizeLongTrend({weights=[],meals=[],activities=[],end=dateOf
   const enough=weeks.every(w=>w.weightDays>=4),changeKg=enough?mean(recent)-mean(early):null;
   return {start,end:shift(end,-1),weeks,changeKg,weightDays:early.length+recent.length,loggedDays:days.filter(d=>d.meals).length,activityDays:days.filter(d=>d.activity).length,knownCalorieDays:days.filter(d=>d.meals&&d.complete&&d.items).length};
 }
-async function readPages(q){const rows=[];for(let i=0;i<20;i++){const {data,error}=await q.range(i*250,i*250+249);if(error)throw error;rows.push(...(data||[]));if((data||[]).length<250)return rows;}throw Error('紀錄超過讀取上限');}
+async function readPages(q){const rows=[];for(let i=0;i<20;i++){const {data,error}=await accountReadDeadline(()=>q.range(i*250,i*250+249),12000);if(error)throw error;rows.push(...(data||[]));if((data||[]).length<250)return rows;}throw Error('紀錄超過讀取上限');}
 export async function loadLongTrend(db,uid,end=dateOf(new Date())){
  const start=shift(end,-28),from=midnight(start),to=midnight(end);
  const [weights,meals,activities]=await Promise.all([

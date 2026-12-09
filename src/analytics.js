@@ -1,3 +1,4 @@
+import {accountReadDeadline} from "./candidate-ux.mjs";
 import {hasRecordDraft,allowRecordReplace} from "./record-draft-guard.mjs";
 import {confirmedRecordId,activityRefreshFeedback} from "./record-operation-guard.mjs";
 import {readWorkoutFavorites,saveWorkoutFavorite,removeWorkoutFavorite,favoriteWorkoutChoices,pinWorkoutFavorite} from "./workout-favorites.mjs";
@@ -19,7 +20,7 @@ async function rows(db,table,uid,column,from,to){
  const recent=!from&&!to, result=[]; const pageSize=recent?30:500;
  for(let page=0;page<(recent?1:20);page++){
   let q=db.from(table).select('*').eq('user_id',uid).order(column,{ascending:false}).order('id',{ascending:false});if(from)q=q.gte(column,from);if(to)q=q.lt(column,to);
-  const {data,error}=await q.range(page*pageSize,(page+1)*pageSize-1);if(error)throw error;result.push(...(data||[]));
+  const {data,error}=await accountReadDeadline(()=>q.range(page*pageSize,(page+1)*pageSize-1),12000);if(error)throw error;result.push(...(data||[]));
   if(recent||!data||data.length<pageSize)return result.sort((a,b)=>Date.parse(b[column])-Date.parse(a[column])||String(b.id).localeCompare(String(a.id)));
  }throw Error('紀錄過多，請縮短查詢日期範圍');
 }
@@ -161,8 +162,8 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   const stepsLabel=value=>value==null?'未記錄':`${Math.round(value).toLocaleString('zh-TW')} 步`;
   async function loadSyncStatus(){
    try{
-    const {data,error}=await db.from('health_sync_tokens').select('last_sync_at,last_sync_error')
-     .eq('user_id',uid).is('revoked_at',null).order('last_sync_at',{ascending:false,nullsFirst:false}).limit(1);
+    const {data,error}=await accountReadDeadline(()=>db.from('health_sync_tokens').select('last_sync_at,last_sync_error')
+     .eq('user_id',uid).is('revoked_at',null).order('last_sync_at',{ascending:false,nullsFirst:false}).limit(1),12000);
     if(error)throw error;
     const token=data?.[0];
     if(!token){syncStatus.textContent='尚未設定 Apple 健康同步';return true}
