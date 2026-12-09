@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {inspectMealQueue,queueMessage,requireQueueOwner} from '../src/meal-sync-state.mjs';
+const prefix='msj:meal-outbox:v1:a:';
+const make=(entries)=>{const map=new Map(entries);return {length:map.size,key:i=>[...map.keys()][i],getItem:k=>map.get(k)??null}};
+const job=(id,createdAt,owner='a')=>JSON.stringify({owner,id,createdAt,meals:[{items:[{}]}]});
+test('queue sorts valid jobs and never includes other account',()=>{const q=inspectMealQueue(make([[prefix+'b',job('b',2)],[prefix+'a',job('a',1)],['msj:meal-outbox:v1:b:c',job('c',3,'b')]]),'a');assert.deepEqual(q.jobs.map(x=>x.id),['a','b']);assert.equal(q.unreadable,0)});
+test('unreadable rows are counted, not treated as empty success',()=>{const q=inspectMealQueue(make([[prefix+'x','{bad'],[prefix+'y',job('y',1,'b')]]),'a');assert.equal(q.unreadable,2);assert.equal(q.jobs.length,0);assert.match(queueMessage(q),/需檢查/)});
+test('storage unavailable is not an empty queue',()=>{const q=inspectMealQueue(null,'a');assert.equal(q.available,false);assert.match(queueMessage(q),/無法讀取/)});
+test('pending state distinguishes offline and in progress',()=>{const q=inspectMealQueue(make([[prefix+'a',job('a',1)]]),'a');assert.match(queueMessage(q,{online:false}),/離線/);assert.match(queueMessage(q,{running:true}),/正在同步/)});
+test('owner is checked before each queued job, detached views reject',async()=>{let calls=0,owner='a';const db={auth:{getUser:async()=>{calls++;return {data:{user:{id:owner}}}}}};await requireQueueOwner(db,'a',()=>true);owner='b';await assert.rejects(requireQueueOwner(db,'a',()=>true),/原帳號/);await assert.rejects(requireQueueOwner(db,'a',()=>false),/離開/);assert.equal(calls,2)});

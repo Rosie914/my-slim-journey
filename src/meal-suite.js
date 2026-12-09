@@ -1,5 +1,6 @@
 import {homeQuickMealType} from "./home-quick-route.mjs";
-import {mealReadiness} from "./candidate-ux.mjs";
+import {mealReadiness,accountReadDeadline} from "./candidate-ux.mjs";
+import {inspectMealQueue,queueMessage,requireQueueOwner} from "./meal-sync-state.mjs";
 import {resolveMealDraft,readMealDraft,saveMealDraft,clearMealDraft} from "./meal-draft-state.mjs";
 import {quickMealItems,previousSameMeal,quickCombos,quickMealCalories,quickCopyPortion} from "./meal-quick-picks.mjs";
 import {listMealTrash,readTrashEntry,prepareMealTrash,confirmMealTrash,removeMealTrash,queueTrashRestore} from "./meal-trash.mjs";
@@ -319,6 +320,7 @@ export function renderMealSuite() {
     <section class="card diary-overview">
       <div class="diary-title"><h2 id="diarySummaryTitle">當日飲食</h2><button type="button" id="diaryAdd">＋ 智慧記錄</button></div>
       <p id="diaryMessage" class="diary-note" role="status" hidden></p>
+      <div id="diarySync" class="msj-diary-sync" hidden><small data-sync-status role="status" aria-live="polite"></small><button type="button" data-sync-retry class="diary-link" hidden>重試同步</button></div>
       <div id="diaryCopy" hidden></div>
       <div id="diarySummary"></div>
       <div id="diaryMeals"></div>
@@ -368,7 +370,7 @@ function favoriteFields(item={}) {
 async function mealRows(query) {
   const rows = [];
   for (let offset = 0; ; offset += 500) {
-    const { data, error } = await query.range(offset, offset + 499);
+    const { data, error } = await accountReadDeadline(()=>query.range(offset, offset + 499),12000);
     if (error) throw error;
     rows.push(...(data || []));
     if ((data || []).length < 500) return rows;
@@ -448,6 +450,7 @@ export function initMealSuite(db, uid, config = {}) {
     const version = ++dateRequest;
     const date = selected;
     get("diarySummaryTitle").textContent = future(date) ? "預計飲食" : "當日飲食";
+    meals=[];
     get("diarySummary").innerHTML = "";
     get("diaryCopyYesterday").hidden = true;
     get("diaryMeals").innerHTML = '<p class="diary-note" role="status">載入餐點中…</p>';
@@ -462,7 +465,7 @@ export function initMealSuite(db, uid, config = {}) {
       get("diarySummary").innerHTML = renderDaySummary(meals, date);
       if (config.goal) {
         const goal = await Promise.resolve(config.goal).catch(() => null);
-        if (version === dateRequest && diary.isConnected) get("diarySummary").innerHTML = renderDaySummary(rows, date, goal);
+        if (version === dateRequest && diary.isConnected) get("diarySummary").innerHTML = renderDaySummary(meals, date, goal);
       }
     } catch {
       if (version === dateRequest && diary.isConnected) {
@@ -557,17 +560,9 @@ export function initMealSuite(db, uid, config = {}) {
   // MSJ V3.1 durable outbox. A queued request is an immutable snapshot.
   const mealOutboxPrefix = `msj:meal-outbox:v1:${uid}:`;
   let mealSyncRunning = false;
-  function mealOutboxJobs() {
-    const jobs=[];
-    for(let i=0;i<localStorage.length;i++) {
-      const key=localStorage.key(i);
-      if(!key?.startsWith(mealOutboxPrefix))continue;
-      try {
-        const job=JSON.parse(localStorage.getItem(key));
-        if(job?.owner===uid && key===mealOutboxPrefix+job.id && Array.isArray(job.meals)) jobs.push(job);
-      } catch {} // Never delete an unreadable pending request automatically.
-    }
-    return jobs.sort((a,b)=>a.createdAt-b.createdAt);
+  function mealOutboxState(){
+    let store=null;try{store=globalThis.localStorage;}catch{}
+    return inspectMealQueue(store,uid);
   }
   function enqueueMeal(id, meals) {
     const key=mealOutboxPrefix+id, old=localStorage.getItem(key);
@@ -581,33 +576,38 @@ export function initMealSuite(db, uid, config = {}) {
     return job;
   }
   function drawMealSync(message='') {
-    const count=mealOutboxJobs().length;
-    const host=body.querySelector('[data-sync-status]');
-    if(host)host.textContent=message|| (count ? `${count} 筆餐點等待同步（此裝置）` : '沒有待同步餐點');
-    const retry=body.querySelector('[data-sync-retry]');if(retry)retry.hidden=!count;
+    const state=mealOutboxState(),count=state.jobs.length;
+    const panel=get('diarySync');
+    panel.hidden=state.available&&!state.unreadable&&!count&&!message;
+    for(const root of [panel,body]){
+      const host=root.querySelector('[data-sync-status]');
+      if(host)host.textContent=message?message+' · '+queueMessage(state,{running:mealSyncRunning,online:navigator.onLine!==false}):queueMessage(state,{running:mealSyncRunning,online:navigator.onLine!==false});
+      const retry=root.querySelector('[data-sync-retry]');
+      if(retry){retry.hidden=!count;retry.disabled=mealSyncRunning||navigator.onLine===false;}
+    }
   }
   async function flushMealOutbox() {
-    if(mealSyncRunning||navigator.onLine===false)return;
-    mealSyncRunning=true;
-    let count=0;
+    if(mealSyncRunning||!diary.isConnected)return;
+    if(navigator.onLine===false){drawMealSync();return;}
+    mealSyncRunning=true;drawMealSync();
+    let count=0,message='';
     try {
-      const jobs=mealOutboxJobs();if(!jobs.length)return;
-      const auth=await db.auth.getUser();
-      if(auth.error||auth.data?.user?.id!==uid)throw Error('請以原帳號重新登入，再同步餐點。');
+      const state=mealOutboxState(),jobs=state.jobs;
+      if(!state.available||!jobs.length)return;
       for(const job of jobs) {
+        await accountReadDeadline(()=>requireQueueOwner(db,uid,()=>diary.isConnected),10000);
+        if(!diary.isConnected)return;
         const {data,error}=await db.rpc('save_meal_once',{p_owner:uid,p_request_id:job.id,p_meals:job.meals});
         if(error||data?.ok!==true)throw Error('同步未確認；已保留原始餐點，請連線後重試。若持續失敗，請確認網路與登入狀態。');
         localStorage.removeItem(mealOutboxPrefix+job.id);
         count++;
       }
-      if(count&&body.isConnected) refresh(`已同步 ${count} 筆餐點。`);
-      drawMealSync();
+      if(count&&diary.isConnected) refresh(`已同步 ${count} 筆餐點。`);
     } catch(e) {
-      const message=e.message||'同步暫未完成，請重試。';
-      if(body.isConnected)showMessage(message);
-      drawMealSync(message);
-      if(count&&body.isConnected)void loadDay();
-    } finally {mealSyncRunning=false;}
+      message=e.message||'同步暫未完成，請重試。';
+      if(diary.isConnected)showMessage(message);
+      if(count&&diary.isConnected)void loadDay();
+    } finally {mealSyncRunning=false;if(diary.isConnected)drawMealSync(message);}
   }
   function retryMealSyncOnReturn() {
     if(!body.isConnected){window.removeEventListener('online',retryMealSyncOnReturn);window.removeEventListener('focus',retryMealSyncOnReturn);return;}
@@ -615,6 +615,9 @@ export function initMealSuite(db, uid, config = {}) {
   }
   window.addEventListener('online',retryMealSyncOnReturn);
   window.addEventListener('focus',retryMealSyncOnReturn);
+  const showOffline=()=>{if(diary.isConnected)drawMealSync();};
+  window.addEventListener('offline',showOffline);
+  get('diarySync').querySelector('[data-sync-retry]').onclick=()=>void flushMealOutbox();
   // Only runs while the app's diary is open; not a background service.
   queueMicrotask(retryMealSyncOnReturn);
 
@@ -1842,7 +1845,7 @@ export function initMealSuite(db, uid, config = {}) {
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => { if (!dialog.open) { clearPhotoPreview(); body.replaceChildren(); } };
   const disposeSwipe=installHomeSwipe({root:diary,isHome:()=>diary.isConnected&&!busy&&!dialog.open,changeDay:offset=>selectDate(shiftDay(selected,offset))});
-  const detachObserver=new MutationObserver(()=>{if(!diary.isConnected){clearPhotoPreview();disposeSwipe();detachObserver.disconnect();}});
+  const detachObserver=new MutationObserver(()=>{if(!diary.isConnected){clearPhotoPreview();disposeSwipe();window.removeEventListener('online',retryMealSyncOnReturn);window.removeEventListener('focus',retryMealSyncOnReturn);window.removeEventListener('offline',showOffline);detachObserver.disconnect();}});
   detachObserver.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
   drawCalendar();drawRestore();
   void loadDay();

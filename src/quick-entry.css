@@ -66,3 +66,8 @@
 #app .msj-save-review[hidden],#app .msj-clear-query[hidden]{display:none!important}
 #app .an-favorite-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 #app .an-favorite-actions button:disabled{opacity:.45}
+
+#app .msj-diary-sync:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;margin:6px 0 10px;border-radius:12px;background:#f1ebf4;color:#65516f}
+#app .msj-diary-sync small{min-width:0;flex:1;overflow-wrap:anywhere;font-size:12px;line-height:1.5}
+#app .msj-diary-sync button{min-height:44px;flex:none;font-size:12px}
+#app .msj-diary-sync[hidden]{display:none!important}
