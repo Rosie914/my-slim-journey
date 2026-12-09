@@ -1,0 +1,17 @@
+{
+  "version": "25.0-candidate-source",
+  "scope": "V21.1–V24 changed shared source only",
+  "releaseApproved": false,
+  "branch": "dev/v21.1-shared",
+  "files": {
+    "src/analytics.js": "71754fb6bc7d1cbd940a3917e6def26cea64a72e",
+    "src/record-draft-guard.mjs": "a28c09228cb7ac369ca64fd3772ebfd0b091af9b",
+    "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
+    "src/main.js": "2da2f04aa81246f2414bdbc2ce8d2b74fdb3afcb",
+    "src/web-oauth.mjs": "eb0956becd71f994213027a8779c65682e2fe8f7",
+    "src/meal-suite.js": "d7fea2d5a87f5da9f314acbb8f37f6ba23bb9f17",
+    "src/meal-quick-picks.mjs": "1c68fe7e98f771af22a23ec7e2f7b931affed77f",
+    "src/quick-entry.css": "d4db9faab89a77604ee764cde1f4e60af3dfffca",
+    "src/ai-request.mjs": "6d0c8c5a2ce8fe180274939dba2bb3beddb5e3bb"
+  }
+}
