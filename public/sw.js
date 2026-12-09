@@ -1,6 +1,6 @@
 // Cache only public static shell. Never cache account/API responses.
 const PREFIX='my-slim-journey-shell-';
-const CACHE=PREFIX+'v90-rc1', PREVIOUS=PREFIX+'v80-rc1';
+const CACHE=PREFIX+'v110-rc1', PREVIOUS=PREFIX+'v90-rc1';
 const SHELL=['/','/manifest.webmanifest','/diet-icon-180.png','/diet-icon-192.png','/diet-icon-512.png','/diet-mascot.svg','/apple-touch-icon.png','/icon-192.png','/icon-512.png','/boot-croissant.png'];
 const isAsset=p=>/^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{6,}\.(?:js|css|png|webp|svg|woff2?)$/.test(p);
 function correctType(path,response){
