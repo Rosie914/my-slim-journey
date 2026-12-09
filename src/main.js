@@ -1,4 +1,5 @@
 import {summarizeDailyMap} from "./activity-dedupe.js";
+import { healthReadStatus, renderHealthReadStatus } from "./daily-insight-v80.mjs";
 import { installHomeSwipe } from "./home-swipe.js";
 import {mountDailyQuickActions,openMealGroupAfterRender,mountActivityDedupeView} from "./daily-quick-actions.js";
 import "./activity-compact.css";
@@ -195,7 +196,7 @@ function showMessage(message) {
 
 function renderCoachNutritionPreview(goal) {
   return `<section class="card settings-goal-preview" id="coachGoalPreview">
-    <div class="settings-goal-heading"><div><p class="eyebrow">YOUR PLAN</p><h2>目前營養目標</h2></div>
+    <div class="settings-goal-heading"><div><p class="eyebrow">DIET COACH</p><h2>Diet Plan</h2></div>
       ${goal.ready ? `<span class="nutrition-goal-tag">${goal.manual ? "手動熱量" : "階段自動"}</span>` : ""}</div>
     ${goal.ready ? `<div class="settings-goal-stats">
       <div><span>每日熱量</span><b>${goal.calorieTarget.toLocaleString("zh-TW")} kcal</b></div>
@@ -392,9 +393,9 @@ async function getRows(table, dateColumn) {
 function showLogin() {
   app.innerHTML = `
     <div class="login-page">
-      <div class="login-brand" aria-hidden="true">♡</div>
+      <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/boot-croissant.png" alt="" width="108" height="76"></div>
       <h1>My Slim Journey</h1>
-      <p>記錄飲食、運動與體態進度</p>
+      <p>每天一點點，走向更好的自己。</p>
 
       <div class="social-login" aria-label="快速登入">
         <button type="button" class="social-button" data-provider="google">
@@ -663,10 +664,11 @@ async function loadHomeActivityCalories(userId, date) {
   const entries = [];
   const pageSize = 500;
   for (let offset = 0; ; offset += pageSize) {
+    if(offset>=20000) throw Error("活動紀錄超過讀取上限");
     const { data, error } = await supabase.from("activity_logs")
       .select("id,activity_type,calories_burned,steps,duration_minutes,logged_at,notes,created_at,total_calories,resting_calories")
       .eq("user_id", userId).gte("logged_at", from).lt("logged_at", to)
-      .order("logged_at").range(offset, offset + pageSize - 1);
+      .order("logged_at").order("id").range(offset, offset + pageSize - 1);
     if (error) throw error;
     entries.push(...(data || []));
     if ((data || []).length < pageSize) break;
@@ -705,7 +707,7 @@ function renderHomeEnergyPlan(goal, recordedActivity, date) {
       <div class="msj-energy-breakdown-legend"><span><i class="msj-resting-dot"></i>靜態 ${fmtKcal(staticEnergy)} kcal</span><span><i class="msj-active-dot"></i>活動 ${fmtKcal(activeEnergy)} kcal</span></div>
     </div>` : total !== null
       ? `<p class="msj-energy-data-note">已取得 Apple TOTAL ${fmtKcal(total)} kcal；活動／靜態熱量尚未同步，暫不猜測各自比例。</p>`
-      : `<p class="msj-energy-data-note">Apple TOTAL 尚未寫入。請確認捷徑上傳的 <code>days</code> 清單包含 <code>totalCalories</code>，重新執行後按「更新」。</p>`;
+      : `<p class="msj-energy-data-note">${recordedActivity == null ? "目前無法讀取健康資料，請按更新重試。" : "所選日期尚無 Apple TOTAL；可展開同步檢查查看缺少的欄位。"}</p>`;
   const workoutNote = workout === null ? '尚無單次運動消耗紀錄' :
     activeEnergy !== null && workout <= activeEnergy + 5
       ? `其中已記錄運動 ${fmtKcal(workout)} kcal，包含於活動消耗，不額外相加。`
@@ -716,13 +718,14 @@ function renderHomeEnergyPlan(goal, recordedActivity, date) {
     </div>
     <div class="msj-activity-three-stats" aria-label="當日活動摘要">
       <div class="msj-activity-stat msj-activity-stat-total"><small>${isToday?'目前總消耗':'全天總消耗'}</small><strong>${fmtKcal(total)}</strong><span>${total === null ? '待同步' : 'kcal · Apple'}</span></div>
-      <div class="msj-activity-stat msj-activity-stat-steps"><small>當日步數</small><strong>${steps === null ? '—' : homeNumber.format(Math.round(steps))}</strong><span>${steps === null ? '待同步' : '步'}</span></div>
+      <div class="msj-activity-stat msj-activity-stat-steps"><small>當日步數</small><strong>${steps === null ? '—' : homeNumber.format(Math.round(steps))}</strong><span>${steps === null ? '待同步' : recordedActivity?.dailySteps != null ? '步 · Apple' : '步 · 運動紀錄'}</span></div>
       <div class="msj-activity-stat msj-activity-stat-workout"><small>運動消耗</small><strong>${fmtKcal(workout)}</strong><span>${workout === null ? '未記錄' : 'kcal · 紀錄'}</span></div>
     </div>
     <div id="msjHomeDailyBalance" class="msj-home-balance" data-date="${date}" aria-live="polite"><p class="msj-home-balance-loading">正在讀取當日熱量收支…</p></div>
     ${validSplit ? `<details class="msj-home-energy-details"><summary>查看 Apple 靜態／活動熱量組成</summary>${stack}</details>` : stack}
     <p class="msj-activity-workout-note">${workoutNote}</p>
     ${workout !== null ? `<p class="msj-activity-goal-note">運動參考 ${homeNumber.format(workoutTarget)} kcal · 約 ${Math.round(workout/workoutTarget*100)}%，不是每日必須達標的目標。</p>` : ''}
+    ${renderHealthReadStatus(healthReadStatus(recordedActivity))}
     <p class="home-note msj-activity-help" id="homeHealthStatus">「同步健康」執行 Apple Fitness 捷徑；「更新」讀取已上傳資料。</p>
     <button type="button" data-tab="activity" class="msj-stretch-link" aria-label="查看所選日期的運動紀錄"></button>
   </section>`;
@@ -1060,14 +1063,11 @@ async function showApp() {
             <label>生理性別<select name="sex" required><option value="">請選擇</option><option value="female" ${profile?.sex === "female" ? "selected" : ""}>女性</option><option value="male" ${profile?.sex === "male" ? "selected" : ""}>男性</option></select></label>
             <label>身高（cm）<input name="height_cm" type="number" min="100" max="220" step="0.1" value="${profile?.height_cm ?? ""}" required></label>
             <label>起始體重（kg）<input name="start_weight_kg" type="number" min="25" max="250" step="0.1" value="${profile?.start_weight_kg ?? ""}" required></label>
-            <p class="muted">營養及體態目標請至 Coach 管理。</p>
             <label>活動程度<select name="activity_level" required><option value="sedentary" ${profile?.activity_level === "sedentary" ? "selected" : ""}>久坐，幾乎沒有運動</option><option value="light" ${profile?.activity_level === "light" ? "selected" : ""}>輕量活動，每週約 1–3 天</option><option value="moderate" ${profile?.activity_level === "moderate" ? "selected" : ""}>中度活動，每週約 3–5 天</option><option value="active" ${profile?.activity_level === "active" ? "selected" : ""}>高度活動，每週約 6–7 天</option><option value="very_active" ${profile?.activity_level === "very_active" ? "selected" : ""}>非常高活動量</option></select></label>
             <button type="submit">儲存基本資料</button>
           </form>
           <p class="muted">目前體重會自動讀取最新一筆體重紀錄。</p></div>
         </details>
-        <button type="button" data-tab="coach" class="coach-settings-link"><span><strong>營養與體態目標</strong><small>已移至 Coach · 統一管理階段與策略</small></span><span aria-hidden="true">›</span></button>
-
       `;
     }
 
@@ -1121,7 +1121,7 @@ async function showApp() {
         </details>
 
         <details class="card settings-panel coach-goal-editor" id="coachGoalEditor">
-          <summary><span>調整營養與體態目標</span><small>${escapeHTML(profile?.goal_mode === "maintain" ? "維持體重" : profile?.goal_mode === "gain" ? "增肌" : "減脂")}</small></summary>
+          <summary><span>調整飲食計畫</span><small>${escapeHTML(profile?.goal_mode === "maintain" ? "維持體重" : profile?.goal_mode === "gain" ? "增肌" : "減脂")}</small></summary>
           <div class="settings-panel-body">
             ${profile ? `<form id="coachGoalForm">
             <label>管理目標<select name="goal_mode" required><option value="lose" ${(!profile?.goal_mode || profile?.goal_mode === "lose") ? "selected" : ""}>減脂</option><option value="maintain" ${profile?.goal_mode === "maintain" ? "selected" : ""}>維持體重</option><option value="gain" ${profile?.goal_mode === "gain" ? "selected" : ""}>增肌</option></select></label>
@@ -1134,7 +1134,7 @@ async function showApp() {
             <p class="muted">修改時上方會顯示預覽；儲存後才套用至首頁、飲食與 Coach。</p>
             <button type="submit">儲存目標設定</button>
             <p id="coachGoalStatus" role="status" class="muted"></p>
-            </form>` : `<p class="muted">請先建立基本資料，再調整營養與體態目標。</p><button type="button" data-tab="settings">前往帳號設定</button>`}
+            </form>` : `<p class="muted">請先建立基本資料，再調整飲食計畫。</p><button type="button" data-tab="settings">前往帳號設定</button>`}
           </div>
         </details>
         ${content}

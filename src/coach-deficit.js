@@ -67,7 +67,7 @@ function renderDeficitPlan(goal) {
   const optional = Math.max(0, Math.round(goal.plannedExtraActivity || 0));
   const intakeGap = Math.max(0, Math.round(Number(goal.tdee || 0) - Number(goal.calorieTarget || 0)));
   const intakeBasisLabel = goal.manual ? '手動設定' : goal.intakeBasis === 'bmr' ? 'BMR 基準' : goal.intakeBasis === 'gain' ? 'TDEE＋增肌參考' : 'TDEE 維持參考';
-  const intakeBasisExplanation = goal.manual ? '目前使用手動熱量；想改回 BMR 自動參考，可在 Coach 的「調整營養與體態目標」清空「自訂熱量」並儲存。'
+  const intakeBasisExplanation = goal.manual ? '目前使用手動熱量；想改回 BMR 自動參考，可在 Coach 的「調整飲食計畫」清空「自訂熱量」並儲存。'
     : goal.intakeBasis === 'bmr' ? `依 BMR ${fmt(goal.bmr)} kcal 計算${goal.bmr < goal.calorieFloor ? `；採用 ${fmt(goal.calorieFloor)} kcal 攝取參考下限` : ''}。`
     : goal.intakeBasis === 'gain' ? '增肌模式依 TDEE 加上活動量參考估算。'
     : '維持模式或沒有進行中的減脂階段時，以 TDEE 作為飲食參考。';

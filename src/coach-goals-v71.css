@@ -29,3 +29,17 @@
 #app .msj-overview-picker-footer{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:28px}
 #app #msjHomeToday{width:auto;min-height:34px;padding:5px 10px;margin:4px 0 0;border-radius:10px;font-size:12px;color:var(--journey-lilac-ink);background:var(--journey-lilac);box-shadow:none}
 #app #overview-page:has(.msj-day-pending) #msjHomeDateStatus{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(105px + env(safe-area-inset-bottom));z-index:6;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:10px 14px;border:1px solid var(--journey-line);border-radius:12px;background:var(--journey-paper);color:var(--journey-lilac-ink);box-shadow:0 3px 18px rgba(70,55,72,.09);pointer-events:none}
+
+/* V8.0 mascot and concise read-only diagnostics */
+#app .login-brand.msj-mascot-brand{width:112px;height:82px;background:none;border-radius:0;box-shadow:none;margin:0 auto 10px;}
+#app .msj-mascot-brand img{width:108px;height:auto;max-height:80px;object-fit:contain;display:block;}
+#app .msj-health-check{position:relative;z-index:2;border-top:1px solid #e5dfe4;margin-top:10px;padding-top:10px;color:#5f5064;font-size:12px;}
+#app .msj-health-check summary{cursor:pointer;font-weight:650;line-height:1.5;}
+#app .msj-health-check ul{padding-inline-start:18px;margin:9px 0 6px;line-height:1.7;}
+#app .msj-coach-coverage{background:#f5f2ef;border:1px solid #e5dfe4;border-radius:16px;padding:13px;margin:12px 0;color:#514650;}
+#app .msj-coach-coverage h3{margin:0 0 6px;font-size:15px;}
+#app .msj-coach-coverage-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:9px 0;}
+#app .msj-coach-coverage-grid>div{background:#fdfbf9;border-radius:10px;padding:9px 5px;text-align:center;}
+#app .msj-coach-coverage-grid b,#app .msj-coach-coverage-grid small{display:block;}
+#app .msj-coach-coverage-grid b{font-size:17px;}
+#app .msj-coach-coverage-grid small{font-size:11px;line-height:1.4;}
