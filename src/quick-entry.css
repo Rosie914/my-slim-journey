@@ -52,3 +52,6 @@
 #app .msj-quick-meal-scroll b,#app .msj-quick-meal-scroll small{display:block;line-height:1.4}
 #app .msj-quick-meal-scroll small{font-size:11px;color:#817585}
 #app .ms-smart-combos>summary{min-height:44px;line-height:44px;font-weight:600;color:#655768;cursor:pointer}
+
+#app .msj-quick-copy-portion{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#655768;font-size:12px;margin:0 0 5px}
+#app .msj-quick-copy-portion select{width:auto;min-width:100px;min-height:44px;padding:6px 10px;border:1px solid #e1d5e5;border-radius:12px;color:#65516f;background:white;font-size:16px}
