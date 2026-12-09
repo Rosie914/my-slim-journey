@@ -1,4 +1,5 @@
 import {homeQuickMealType} from "./home-quick-route.mjs";
+import {resolveMealDraft,readMealDraft,saveMealDraft,clearMealDraft} from "./meal-draft-state.mjs";
 import {quickMealItems,previousSameMeal,quickCombos,quickMealCalories,quickCopyPortion} from "./meal-quick-picks.mjs";
 import {listMealTrash,readTrashEntry,prepareMealTrash,confirmMealTrash,removeMealTrash,queueTrashRestore} from "./meal-trash.mjs";
 import {mealNextSource,mealRestorePayload,createUndoStack} from "./quick-entry.mjs";
@@ -671,17 +672,22 @@ export function initMealSuite(db, uid, config = {}) {
   function openMenu(type = "") {
     const date = selected;
     const draftKey = `msj:meal-draft:v1:${uid}:${date}:${type || 'auto'}`;
-    let draft = {};
-    try { draft = JSON.parse(sessionStorage.getItem(draftKey) || '{}') || {}; } catch {}
+    const getStorage=name=>{try{return globalThis[name];}catch{return null;}};
+    const sessionStore=getStorage('sessionStorage'),localStore=getStorage('localStorage');
     let entries = [], personal = [], remote = [], revision = 0, photoFile = null, photoAttached = false, saving = false;
     let personalError = '', catalogNote = '';
     let menuCandidates=[], menuNote='', menuFile=null;const menuAdded=new Set();
     const deviceKey = `msj:meal-combos:v1:${uid}`;
     const offlineKey = `msj:offline-meal:v1:${uid}:${date}:${type || 'auto'}`;
     const readLocal = (key, fallback) => {try{return JSON.parse(localStorage.getItem(key)||'null')??fallback;}catch{return fallback;}};
-    const offlineDraft = readLocal(offlineKey,null);
-    if (!draft.items?.length && !draft.query && offlineDraft) draft=offlineDraft;
-    if(draft.requestId && readLocal(mealOutboxPrefix+draft.requestId,null)) {draft={};try{sessionStorage.removeItem(draftKey);localStorage.removeItem(offlineKey);}catch{}}
+    const offlineDraft=readMealDraft(localStore,offlineKey);
+    const recovered=resolveMealDraft(readMealDraft(sessionStore,draftKey),offlineDraft);
+    let draft=recovered.draft,pinnedDraft=recovered.pinned,restoredOffline=recovered.restoredOffline;
+    if(draft.requestId && readLocal(mealOutboxPrefix+draft.requestId,null)) {
+      const oldId=draft.requestId;
+      clearMealDraft(sessionStore,draftKey,oldId);clearMealDraft(localStore,offlineKey,oldId);
+      draft={};pinnedDraft=false;restoredOffline=false;
+    }
     const requestId=draft.requestId||crypto.randomUUID();
     let combos=readLocal(deviceKey,[]); if(!Array.isArray(combos))combos=[];
     const selectedFiles=[]; let analyzedFiles=0, cameraStream=null, cameraTimer=null, scannerGeneration=0;
@@ -720,7 +726,7 @@ export function initMealSuite(db, uid, config = {}) {
       <section data-memory-review class="ms-memory-review" aria-label="確認食物記憶" hidden></section><section data-menu-results aria-label="菜單辨識結果" hidden></section><div class="ms-v73-filter" role="group" aria-label="篩選個人食物"><button type="button" data-personal-filter="all" aria-pressed="true">全部</button><button type="button" data-personal-filter="favorite" aria-pressed="false">常吃</button><button type="button" data-personal-filter="meal" aria-pressed="false">同餐別</button><button type="button" data-personal-filter="frequent" aria-pressed="false">常記錄</button><button type="button" data-jump-basket class="ms-v73-jump" disabled>本餐 0 項 ↓</button></div><section data-smart-results aria-label="食物搜尋結果"></section>
       <div class="ms-smart-manage"><button type="button" data-manage class="diary-link">管理常吃食物</button></div>
       <details class="ms-smart-combos"><summary>管理常吃餐點組合</summary><div data-combos></div><button type="button" data-combo-save class="diary-link">將本餐存成組合</button><button type="button" data-combo-sync class="diary-link">啟用雲端同步</button><small data-combo-status>可選擇同步至帳號；未啟用前僅保留於此裝置。</small></details><section data-smart-basket><div class="ms-v43-basket-head"><h3 tabindex="-1" data-basket-title>本餐清單</h3><small>實際吃下的份量</small></div><p data-empty class="diary-note">點選食物右側的 ＋，可以連續新增。</p><div data-smart-items></div><button type="button" data-undo-remove class="msj-undo-remove" hidden>↶ 還原移除的食物</button><details class="msj-review-summary" data-basket-review hidden><summary data-basket-review-title>營養核對</summary><p class="diary-note">以下只提醒可能的份量、標示或估算差異，不會自動修改紀錄。</p><div data-basket-review-list></div></details><details data-split><summary>整餐／整鍋等分（批次設定）</summary><p class="diary-note">僅適用本餐清單每道菜的原始份量都是整盤或整鍋。套用會取代每項比例，不會再次相乘；單點飲料等請個別改回原份量。</p><div class="ms-grid"><label>整份共幾份<input type="number" data-total min="0.01" step="any" value="1"></label><label>我吃幾份<input type="number" data-eaten min="0.01" step="any" value="1"></label></div><button type="button" data-batch class="diary-link">套用到目前所有食物</button></details><details class="ms-v43-correction" data-correction-panel><summary>✦ 一句話修正 AI</summary><p class="diary-note">只修正你指定的食物；先依目前實際食用量送出，不會再次分攤。</p><textarea data-correction rows="2" maxlength="450" placeholder="例如：雞腿去皮、飯只吃兩口">${esc(draft.correction||'')}</textarea><div class="ms-v43-correction-actions"><button type="button" data-correct>套用修正</button><button type="button" data-undo-correct hidden>還原上一步</button></div></details></section>
-      <footer class="ms-smart-footer"><div><small data-count>本餐 0 項</small><strong data-calories>0 kcal</strong><small data-macros></small></div><div class="ms-v3-save"><button type="button" data-offline class="diary-link">保留離線草稿</button><button type="button" data-save disabled>儲存飲食</button></div></footer>
+      <footer class="ms-smart-footer"><div><small data-count>本餐 0 項</small><strong data-calories>0 kcal</strong><small data-macros></small></div><div class="ms-v3-save"><button type="button" data-offline class="diary-link">保留離線草稿</button><button type="button" data-save disabled>儲存飲食</button></div></footer><div class="msj-draft-state"><small data-draft-status role="status" aria-live="polite"></small><button type="button" data-discard-draft class="diary-link">捨棄草稿</button></div>
     </section>`);
     const root = body.querySelector('[data-smart]');
     const q = sel => root.querySelector(sel);
@@ -771,7 +777,13 @@ export function initMealSuite(db, uid, config = {}) {
       return result;
     }
     function draftData(){return {version:31,requestId,query:input.value,time:time.value,mealType,planned:isPlanned,items:currentItems(),portions:[...list.children].map(controls),hadPhoto:photoAttached||selectedFiles.length>0||!!draft.hadPhoto,photoHint:q('[data-photo-hint]')?.value||'',correction:q('[data-correction]')?.value||''};}
-    function persist() {try{sessionStorage.setItem(draftKey,JSON.stringify(draftData()));}catch{}}
+    function persist() {
+      if(!live())return;
+      const data=draftData(),sessionOk=saveMealDraft(sessionStore,draftKey,data);
+      const durableOk=pinnedDraft&&saveMealDraft(localStore,offlineKey,data,{requireSame:true});
+      const message=durableOk?'離線草稿已更新 · 可關閉 App':pinnedDraft?'離線草稿未能更新，請保留此頁並重新保留草稿。':sessionOk?'草稿已暫存於本次工作階段':'草稿暫存失敗，請先儲存或保留離線草稿。';
+      const host=q('[data-draft-status]');if(host&&host.textContent!==message)host.textContent=message;
+    }
     // Cloud sync is opt-in, never a whole-list overwrite. Deletes leave tombstones.
     const comboCloudKey=`msj:combo-cloud:v1:${uid}`;
     const comboStateKey=`msj:combo-state:v1:${uid}`;
@@ -1051,7 +1063,7 @@ export function initMealSuite(db, uid, config = {}) {
         const oldItems=Array.isArray(legacy.reviewItems)?legacy.reviewItems.filter(x=>x&&typeof x.food_name==='string').slice(0,30):[];
         input.value=oldItems.length?'':String(legacy.text||'').slice(0,2000);if(!type&&Object.hasOwn(types,legacy.mealType))setMeal(legacy.mealType);if(/^\d{2}:\d{2}$/.test(legacy.mealTime||''))time.value=legacy.mealTime;
         if(legacy.hadPhoto)draft.hadPhoto=true;oldItems.forEach(item=>append(item,true));updateBasket();renderResults();
-        try{localStorage.setItem(offlineKey,JSON.stringify(draftData()));localStorage.removeItem(legacyKey);q('[data-legacy-recovery]').hidden=true;status('已恢復舊版草稿；請確認日期、份量及營養。原照片不會恢復。');}catch{status('未能安全移除舊草稿，原資料保留；請勿重複匯入。');}return;
+        try{if(!saveMealDraft(localStore,offlineKey,draftData()))throw Error('未保存');pinnedDraft=true;persist();localStorage.removeItem(legacyKey);q('[data-legacy-recovery]').hidden=true;status('已恢復舊版草稿；請確認日期、份量及營養。原照片不會恢復。');}catch{status('未能安全移除舊草稿，原資料保留；請勿重複匯入。');}return;
       }
       if(button.hasAttribute('data-undo-correct')&&undoCorrection){const snapshot=undoCorrection;undoCorrection=null;list.replaceChildren();snapshot.items.forEach((item,i)=>append(item,false,snapshot.portions[i]));q('[data-undo-correct]').hidden=true;updateBasket();return status('已還原 AI 修正前的項目及份量。');}
       if(button.hasAttribute('data-correct')){const correction=q('[data-correction]').value.trim();if(!correction)return status('請描述需要修正的食物。');if(!list.children.length)return status('請先加入食物。');void runLocked(async()=>{
@@ -1071,7 +1083,19 @@ export function initMealSuite(db, uid, config = {}) {
       if(button.hasAttribute('data-leftover')){const w=button.closest('.ms-smart-item');w.querySelector('[data-mode]').value='remaining';w.querySelector('[data-remaining]').value=button.dataset.leftover;updateItem(w);updateBasket();return;}
       if(button.hasAttribute('data-barcode')){void startScanner();return;}
       if(button.hasAttribute('data-stop-scan')){closeScanner();return;}
-      if(button.hasAttribute('data-offline')){try{localStorage.setItem(offlineKey,JSON.stringify(draftData()));status('已保留於此裝置；連線後開啟同一天與同餐別，再確認儲存。不會自動重送以免重複。');}catch{status('裝置儲存空間不足，請勿關閉頁面。');}return;}
+      if(button.hasAttribute('data-offline')){
+        const other=readMealDraft(localStore,offlineKey);
+        if(other&&other.requestId!==requestId&&!confirm('此日期已有另一份離線草稿。確定以目前草稿取代？'))return;
+        if(!saveMealDraft(localStore,offlineKey,draftData()))return status('裝置無法儲存離線草稿，請勿關閉頁面。');
+        pinnedDraft=true;persist();status('已保留於此裝置，之後編輯也會更新這份草稿。連線後開啟同一天與餐別確認儲存。');return;
+      }
+      if(button.hasAttribute('data-discard-draft')){
+        if(!confirm('捨棄此餐尚未儲存的草稿？不會刪除已儲存的飲食紀錄。'))return;
+        const sessionOk=clearMealDraft(sessionStore,draftKey,requestId);
+        const localOk=clearMealDraft(localStore,offlineKey,requestId);
+        if(!sessionOk||!localOk){status('部分草稿無法清除，或另一個頁面已有不同草稿。已保留目前畫面，請確認裝置儲存狀態。');return;}
+        closeScanner();dialog.close();showMessage('已捨棄尚未儲存的餐點草稿。');return;
+      }
       if(button.hasAttribute('data-combo-sync')){if(!comboCloud){if(!confirm('將常吃餐點與營養資料同步至你的 Supabase 帳號？'))return;try{localStorage.setItem(comboCloudKey,JSON.stringify(true));commitComboState(comboState);comboCloud=true;}catch{return status('無法保存同步設定。');}}void syncCombos();return;}
       if(button.hasAttribute('data-combo-save')){try{const items=portioned(true);if(!items.length)throw Error('請先加入食物');const name=prompt('組合名稱，例如：平日早餐')?.trim();if(!name)return;if(combos.length>=50)throw Error('最多 50 組，請先刪除不用的組合');writeCombos([...combos,{name:name.slice(0,60),items}]);status('已儲存常吃組合。');}catch(e){status(e.message);}return;}
       if(button.hasAttribute('data-combo')||button.hasAttribute('data-quick-combo')||button.hasAttribute('data-quick-previous')){
@@ -1128,8 +1152,8 @@ export function initMealSuite(db, uid, config = {}) {
         const meals=[{meal_type:mealType,source:sourceFor(date,isPlanned?'planned':source),eaten_at:new Date(date+'T'+time.value+':00+08:00').toISOString(),photo_path:path,items}];
         try{enqueueMeal(requestId,meals);}catch(error){if(path)await db.storage.from('meal-photos').remove([path]).catch(()=>{});throw error;}
         // Clear drafts only after the immutable request is stored successfully.
-        try{sessionStorage.removeItem(draftKey);localStorage.removeItem(offlineKey);}catch{}
-        closeScanner();dialog.close();showMessage(online?'餐點已排入同步，等待伺服器確認。':'已儲存至此裝置，連線後在飲食頁自動同步。');
+        const sessionCleared=clearMealDraft(sessionStore,draftKey,requestId),localCleared=clearMealDraft(localStore,offlineKey,requestId);
+        closeScanner();dialog.close();showMessage((online?'餐點已排入同步，等待伺服器確認。':'已儲存至此裝置，連線後在飲食頁自動同步。')+(!sessionCleared||!localCleared?' 部分草稿未清除，請勿重複儲存。':''));
         void flushMealOutbox();
       });}
     });
@@ -1152,7 +1176,7 @@ export function initMealSuite(db, uid, config = {}) {
     if(Array.isArray(draft.items))draft.items.forEach((item,i)=>{const legacy=Number(draft.total)>0&&Number(draft.eaten)>0&&(Number(draft.total)!==1||Number(draft.eaten)!==1)?{mode:'share','share-total':String(draft.total),'share-own':String(draft.eaten)}:{};append(item,false,draft.portions?.[i]||legacy);});
     root.querySelectorAll('[data-meal]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.meal===mealType)));
     if(draft.hadPhoto)status('已恢復餐點及份量草稿；原始照片不會隨草稿恢復，請重新選擇尚未辨識的照片。');
-    updateBasket();renderResults();drawCombos();drawUsage();drawDiagnostics();drawMealSync();if(comboCloud)void syncCombos();if(offlineDraft)status("此裝置有離線草稿，確認餐點後手動儲存。");personalReady=loadPersonal().catch(()=>{personalLoading=false;quickHistoryReady=true;quickHistoryFailed=true;drawQuickMeals();personalError='個人食物記憶暫時無法讀取。';renderResults();});
+    updateBasket();renderResults();drawCombos();drawUsage();drawDiagnostics();drawMealSync();if(comboCloud)void syncCombos();if(restoredOffline)status("已恢復此裝置的離線草稿，請確認餐點及份量後手動儲存。");personalReady=loadPersonal().catch(()=>{personalLoading=false;quickHistoryReady=true;quickHistoryFailed=true;drawQuickMeals();personalError='個人食物記憶暫時無法讀取。';renderResults();});
   }
 
   function openManualSources(type) {

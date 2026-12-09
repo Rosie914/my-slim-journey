@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {resolveMealDraft,readMealDraft,saveMealDraft,clearMealDraft} from '../src/meal-draft-state.mjs';
+const snapshot=(id,items=[],query='')=>({version:31,requestId:id,items,query});
+const makeStore=()=>{const data=new Map();return {getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}};
+test('intentional empty session never resurrects saved food',()=>{const saved=snapshot('a',[{food_name:'測試'}]),session=snapshot('a');const r=resolveMealDraft(session,saved);assert.equal(r.draft,session);assert.equal(r.pinned,true);assert.equal(r.restoredOffline,false)});
+test('valid saved draft recovers after closing session',()=>{const saved=snapshot('a',[{}]);assert.deepEqual(resolveMealDraft(null,saved),{draft:saved,pinned:true,restoredOffline:true})});
+test('another draft is not implicitly pinned',()=>{const r=resolveMealDraft(snapshot('b'),snapshot('a'));assert.equal(r.draft.requestId,'b');assert.equal(r.pinned,false)});
+test('invalid snapshots do not masquerade as saved records',()=>{assert.deepEqual(resolveMealDraft({},{}),{draft:{},pinned:false,restoredOffline:false});assert.equal(readMealDraft({getItem:()=>'{broken'},'k'),null)});
+test('pinned edits update only the same draft, including an empty draft',()=>{const s=makeStore();assert.equal(saveMealDraft(s,'k',snapshot('a',[{}])),true);assert.equal(saveMealDraft(s,'k',snapshot('b'),{requireSame:true}),false);assert.equal(saveMealDraft(s,'k',snapshot('a'),{requireSame:true}),true);assert.deepEqual(readMealDraft(s,'k').items,[])});
+test('storage full and unavailable states do not report success',()=>{assert.equal(saveMealDraft(null,'k',snapshot('a')),false);assert.equal(saveMealDraft({setItem(){throw Error('full')}},'k',snapshot('a')),false)});
+test('clearing preserves another tab and malformed storage',()=>{const s=makeStore();saveMealDraft(s,'k',snapshot('b'));assert.equal(clearMealDraft(s,'k','a'),false);assert.equal(readMealDraft(s,'k').requestId,'b');assert.equal(clearMealDraft(s,'k','b'),true);assert.equal(s.getItem('k'),null);assert.equal(clearMealDraft(s,'k','b'),true);s.setItem('k','{broken');assert.equal(clearMealDraft(s,'k','a'),false);assert.equal(s.getItem('k'),'{broken')});
+test('clear failure is visible',()=>{assert.equal(clearMealDraft(null,'k','a'),false);assert.equal(clearMealDraft({getItem:()=>JSON.stringify(snapshot('a')),removeItem(){throw Error('blocked')}},'k','a'),false)});
