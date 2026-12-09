@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-title" content="My Slim Journey">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=8">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=8">
   <title>My Slim Journey</title>
   <style>
     /* Critical loading UI: visible before the app bundle downloads or authentication finishes. */
@@ -27,24 +27,39 @@
       transition: opacity .28s ease, visibility .28s ease;
     }
     #msj-boot-screen.msj-boot-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    .msj-boot-content { width: min(84vw, 360px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; transform: translateY(-2.5vh); }
-    .msj-boot-logo { width: clamp(152px, 44vw, 198px); height: auto; aspect-ratio: 1; border-radius: 28%; object-fit: contain; display: block; filter: drop-shadow(0 9px 18px #b9794614); }
-    .msj-boot-name { font-size: clamp(23px, 6vw, 27px); font-weight: 750; letter-spacing: -.65px; margin: 20px 0 0; line-height: 1.25; }
-    .msj-boot-caption { color: #6D646C; font-size: 12px; font-weight: 500; letter-spacing: 1.2px; margin: 7px 0 0; }
-    .msj-boot-dots { display: flex; align-items: center; justify-content: center; gap: 9px; margin-top: 27px; height: 12px; }
-    .msj-boot-dots span { width: 7px; height: 7px; border-radius: 50%; background: #95859F; animation: msj-boot-dot 1.15s infinite ease-in-out; }
+    .msj-boot-content { width: min(84vw, 360px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; transform: translateY(-2vh); position: relative; }
+    .msj-boot-orb { position: absolute; border-radius: 999px; pointer-events: none; }
+    .msj-boot-orb.one { width: 148px; height: 148px; top: 24px; left: 18px; background: radial-gradient(circle, rgba(247, 215, 194, .75) 0%, rgba(247, 215, 194, 0) 72%); animation: msj-boot-orb-1 5.5s ease-in-out infinite; }
+    .msj-boot-orb.two { width: 118px; height: 118px; top: 98px; right: 8px; background: radial-gradient(circle, rgba(223, 211, 233, .72) 0%, rgba(223, 211, 233, 0) 70%); animation: msj-boot-orb-2 6.5s ease-in-out infinite; }
+    .msj-boot-logo-wrap { position: relative; width: clamp(176px, 48vw, 228px); aspect-ratio:1; display: grid; place-items: center; margin-bottom: 10px; }
+    .msj-boot-logo-wrap::before { content: ""; position: absolute; width: 88%; height: 88%; border-radius: 32%; background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.96), rgba(251,245,241,.94) 58%, rgba(234,224,235,.86) 100%); box-shadow: 0 24px 48px rgba(171, 145, 171, .18); animation: msj-boot-breathe 3.4s ease-in-out infinite; }
+    .msj-boot-logo-wrap::after { content: "✦"; position: absolute; right: 10%; top: 8%; color: #d5c4db; font-size: 16px; animation: msj-boot-twinkle 2.1s ease-in-out infinite; }
+    .msj-boot-logo { position: relative; z-index: 1; width: clamp(148px, 41vw, 190px); height: auto; object-fit: contain; display: block; filter: drop-shadow(0 14px 22px rgba(193, 133, 83, .16)); animation: msj-boot-float 3.1s ease-in-out infinite; }
+    .msj-boot-name { font-size: clamp(24px, 6vw, 28px); font-weight: 760; letter-spacing: -.7px; margin: 10px 0 0; line-height: 1.2; }
+    .msj-boot-caption { color: #7B6D79; font-size: 12px; font-weight: 600; letter-spacing: 1.35px; margin: 8px 0 0; }
+    .msj-boot-dots { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 26px; height: 14px; }
+    .msj-boot-dots span { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(180deg, #9B87A7 0%, #B79CB9 100%); box-shadow: 0 2px 8px rgba(155, 135, 167, .28); animation: msj-boot-dot 1.2s infinite ease-in-out; }
     .msj-boot-dots span:nth-child(2) { animation-delay: .15s; }
     .msj-boot-dots span:nth-child(3) { animation-delay: .3s; }
-    @keyframes msj-boot-dot { 0%, 70%, 100% { transform: translateY(0); opacity: .4; } 35% { transform: translateY(-6px); opacity: 1; } }
+    @keyframes msj-boot-dot { 0%, 70%, 100% { transform: translateY(0) scale(.9); opacity: .45; } 35% { transform: translateY(-6px) scale(1.05); opacity: 1; } }
+    @keyframes msj-boot-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    @keyframes msj-boot-breathe { 0%, 100% { transform: scale(1); opacity: .96; } 50% { transform: scale(1.035); opacity: 1; } }
+    @keyframes msj-boot-twinkle { 0%, 100% { transform: scale(.95); opacity: .55; } 50% { transform: scale(1.15); opacity: 1; } }
+    @keyframes msj-boot-orb-1 { 0%, 100% { transform: translate3d(0,0,0); opacity: .8; } 50% { transform: translate3d(10px,-8px,0); opacity: .95; } }
+    @keyframes msj-boot-orb-2 { 0%, 100% { transform: translate3d(0,0,0); opacity: .68; } 50% { transform: translate3d(-8px,10px,0); opacity: .9; } }
     #msj-boot-help { margin: 24px 0 0; font-size: 12px; line-height: 1.75; color: #6D646C; }
     #msj-boot-retry { border: 1px solid #D8CFDB; border-radius: 999px; background: #fff; color: #6E5E72; padding: 9px 20px; margin-top: 9px; font: inherit; font-size: 13px; }
-    @media (prefers-reduced-motion: reduce) { .msj-boot-dots span { animation: none; opacity: .8; } #msj-boot-screen { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .msj-boot-dots span, .msj-boot-logo, .msj-boot-logo-wrap::before, .msj-boot-logo-wrap::after, .msj-boot-orb { animation: none; opacity: .9; } #msj-boot-screen { transition: none; } }
   </style>
 </head>
 <body>
   <div id="msj-boot-screen" role="status" aria-live="polite" aria-label="My Slim Journey 載入中">
     <div class="msj-boot-content">
-      <img class="msj-boot-logo" src="/apple-touch-icon.png" width="180" height="180" alt="微笑的法棍與可頌">
+      <span class="msj-boot-orb one" aria-hidden="true"></span>
+      <span class="msj-boot-orb two" aria-hidden="true"></span>
+      <div class="msj-boot-logo-wrap">
+        <img class="msj-boot-logo" src="/boot-croissant.png" fetchpriority="high" width="568" height="396" alt="微笑的手繪可頌">
+      </div>
       <div class="msj-boot-name">My Slim Journey</div>
       <p class="msj-boot-caption">EVERY LITTLE STEP COUNTS</p>
       <div class="msj-boot-dots" aria-label="載入中"><span></span><span></span><span></span></div>
@@ -68,7 +83,7 @@
         screen.classList.add('msj-boot-hidden');
         window.setTimeout(() => screen.remove(), 320);
       });
-      observer.observe(app, { childList: true });
+      observer.observe(app, { childList: true, subtree: true });
       timer = window.setTimeout(() => {
         const help = document.getElementById('msj-boot-help');
         if (help) help.hidden = false;
