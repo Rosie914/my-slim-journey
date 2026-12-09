@@ -267,3 +267,6 @@
 #app .ms-smart .ms-memory-actions button{min-height:44px;flex:1 1 auto;padding:8px 12px;background:#ebe6ed;color:#5f5064;border-radius:10px;border:0}
 #app .ms-smart .ms-memory-actions button[data-memory-add]{background:#6e5e72;color:white;flex-basis:100%}
 #app .ms-smart .ms-memory-actions button:disabled{opacity:.55;cursor:not-allowed}
+
+/* V7.3 personal memory filters */
+.ms-v73-filter{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}.ms-v73-filter button{flex:0 0 auto;min-height:36px;min-width:0;padding:6px 10px;border:1px solid #ddd5df;background:#f5f2ef;color:#5f5064;border-radius:99px;font-size:12px}.ms-v73-filter button[aria-pressed=true]{background:#6e5e72;color:#fff}.ms-v73-filter .ms-v73-jump{margin-inline-start:auto;background:#e8ece7;color:#4c6051}.ms-v73-filter button:disabled{opacity:.5}.ms-v43-basket-head h3:focus-visible{outline:2px solid #95859f;outline-offset:3px}

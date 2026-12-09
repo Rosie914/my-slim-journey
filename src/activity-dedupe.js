@@ -4,7 +4,27 @@ const SUMMARY = 'Apple 健康每日摘要';
 const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year:'numeric', month:'2-digit', day:'2-digit' });
 export const taipeiDay = value => dateFmt.format(new Date(value));
 export const shiftDate = (day, offset) => new Date(Date.parse(`${day}T00:00:00Z`) + offset * 86400000).toISOString().slice(0,10);
-const asNumber = v => v == null || v === '' || !Number.isFinite(Number(v)) ? null : Math.max(0,Number(v));
+const asNumber = v => v == null || v === '' || !Number.isFinite(Number(v)) || Number(v)<0 ? null : Number(v);
+// Explicit TOTAL wins within a record; otherwise derive only from the SAME record's
+// resting and active energy. A newer steps-only row cannot erase an older total.
+export function summarizeHealth(rows=[]) {
+  const ordered=rows.filter(r=>r.activity_type===SUMMARY).sort((a,b)=>
+    (Date.parse(b.updated_at||b.created_at||b.logged_at)||0)-(Date.parse(a.updated_at||a.created_at||a.logged_at)||0));
+  const metric=field=>ordered.map(r=>asNumber(r[field])).find(v=>v!==null)??null;
+  let totalCalories=null, totalActive=null, totalResting=null;
+  for (const row of ordered) {
+    const active=asNumber(row.calories_burned),resting=asNumber(row.resting_calories),stored=asNumber(row.total_calories);
+    const total=stored??(active!==null&&resting!==null?active+resting:null);
+    if(total===null)continue;
+    totalCalories=total;
+    // Show a split only from internally consistent measurements of this same record.
+    if(active!==null&&resting!==null&&active<=total&&Math.abs(active+resting-total)<=1){totalActive=active;totalResting=total-active;}
+    else if(resting!==null&&active===null&&resting<=total){totalResting=resting;totalActive=total-resting;}
+    else if(active!==null&&resting===null&&active<=total){totalActive=active;totalResting=total-active;}
+    break;
+  }
+  return {dailySteps:metric('steps'),activeCalories:metric('calories_burned'),totalCalories,totalActive,totalResting,totalSource:totalCalories===null?null:'apple'};
+}
 const energy = row => asNumber(row.calories_burned);
 const isApple = row => /apple\s*health|apple\s*健康|健康.*(?:匯入|同步)|healthkit|健康運動/i.test(String(row.notes || ''));
 const normalizeName = value => String(value||'').toLowerCase().replace(/[\s\p{P}\p{S}]/gu,'').replace(/健走|步行|走路/g,'快走').replace(/慢跑|跑步機跑步/g,'跑步');
@@ -38,16 +58,13 @@ export function dedupeWorkouts(rows=[]) {
   return {retained,suppressed};
 }
 export function summarizeDay(rows=[]) {
-  const summary=rows.filter(row=>row.activity_type===SUMMARY);
-  const metric = field => summary.filter(row=>asNumber(row[field])!==null)
-    .sort((a,b)=>Date.parse(b.created_at||b.logged_at)-Date.parse(a.created_at||a.logged_at))[0]?.[field] ?? null;
+  const health=summarizeHealth(rows);
   const {retained,suppressed}=dedupeWorkouts(rows);
   const workoutEnergy=retained.map(energy).filter(v=>v!==null);
   const steps=retained.map(row=>asNumber(row.steps)).filter(v=>v!==null);
-  const activeCalories=asNumber(metric('calories_burned'));
-  const dailySteps=asNumber(metric('steps'));
+  const {activeCalories,dailySteps}=health;
   return {
-    workouts:retained, suppressed,
+    ...health, workouts:retained, suppressed,
     workoutCalories:workoutEnergy.length?workoutEnergy.reduce((s,v)=>s+v,0):null,
     activeCalories,
     calories:activeCalories ?? (workoutEnergy.length?workoutEnergy.reduce((s,v)=>s+v,0):null),

@@ -1,5 +1,8 @@
 // Read-only insights for My Slim Journey. All date boundaries are Asia/Taipei.
 import { calculateNutrition } from './nutrition.js';
+import { reportRange, aggregatePeriod } from './period-report.mjs';
+import { summarizeDailyMap } from './activity-dedupe.js';
+import { trendLineChart } from './trend-charts.js';
 const $ = id => document.getElementById(id);
 const esc = x => String(x ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const val = x => Number.isFinite(Number(x)) ? Number(x) : 0;
@@ -78,7 +81,7 @@ function stageReview(weeks, today, profile) {
  const stage = [...(profile?._stages || [])]
   .filter(entry => /^\d{4}-\d{2}-\d{2}$/.test(entry.target_date) && entry.target_date >= today && Number(entry.target_weight_kg) > 0)
   .sort((a, b) => a.target_date.localeCompare(b.target_date))[0];
- if (!stage) return '<p class="muted">目前沒有進行中的階段，可在「設定」新增。</p>';
+ if (!stage) return '<p class="muted">目前沒有進行中的階段，可在 Coach 新增。</p>';
  const finished = weeks.slice(0, -1);
  const latest = [...weeks].reverse().find(week => week.days >= 3);
  const comparison = latest
@@ -118,27 +121,8 @@ export async function renderWeightInsights(db, uid, profile) {
  $('anWeightWeeks').onchange = event => { $(chartId).innerHTML = weightChart(weeks.slice(-Number(event.currentTarget.value))); };
 }
 function activityTotal(logs) {
- const dailySummary = new Map();
- const byDay = new Map();
- for (const log of logs) {
-  const day = dateTW(log.logged_at);
-  const rows = byDay.get(day) || [];
-  rows.push(log);
-  byDay.set(day, rows);
-  if (log.activity_type === 'Apple 健康每日摘要') dailySummary.set(day, log);
- }
- const stepsByDay = [...byDay].map(([day, rows]) => {
-  const summary = dailySummary.get(day);
-  if (summary?.steps != null) return val(summary.steps);
-  const values = rows.filter(log => log.activity_type !== 'Apple 健康每日摘要' && log.steps != null);
-  return values.length ? values.reduce((sum, log) => sum + val(log.steps), 0) : null;
- }).filter(value => value != null);
- const workouts = logs.filter(log => log.activity_type !== 'Apple 健康每日摘要');
- return {
-  count: workouts.length,
-  minutes: workouts.reduce((sum, log) => sum + val(log.duration_minutes), 0),
-  steps: stepsByDay.length ? stepsByDay.reduce((sum, value) => sum + value, 0) : null
- };
+ const days=[...summarizeDailyMap(logs).values()];const steps=days.map(d=>d.steps).filter(v=>v!==null);
+ return {count:days.reduce((s,d)=>s+d.workouts.length,0),minutes:days.reduce((s,d)=>s+d.minutes,0),steps:steps.length?steps.reduce((s,v)=>s+v,0):null};
 }
 
 function activityDays(logs, week) {
@@ -161,7 +145,7 @@ function dayBars(days, measure, { target = null, unit = '分' } = {}) {
  }).join('')}</div>`;
 }
 
-const activityQuery = (db, uid, from, to) => db.from('activity_logs').select('activity_type,logged_at,duration_minutes,steps')
+const activityQuery = (db, uid, from, to) => db.from('activity_logs').select('activity_type,logged_at,duration_minutes,steps,calories_burned,notes,created_at')
  .eq('user_id', uid).gte('logged_at', from).lt('logged_at', to).order('id');
 
 export async function renderActivityInsights(db, uid) {
@@ -182,124 +166,26 @@ export async function renderActivityInsights(db, uid) {
  anchor.style.display = 'none';
 }
 
-function reportStats(week, meals, weights, activities) {
- const end = datePlus(week, 7);
- const inWeek = timestamp => {
-  const day = dateTW(timestamp);
-  return day >= week && day < end;
- };
- const theseMeals = meals.filter(meal => inWeek(meal.eaten_at));
- const mealDays = new Map();
- for (const meal of theseMeals) {
-  const day = dateTW(meal.eaten_at);
-  mealDays.set(day, (mealDays.get(day) ?? 0) + sumItems([meal]).calories);
- }
-  const daily = Array.from({ length: 7 }, (_, index) => {
-  const day = datePlus(week, index);
-  const dayMeals = theseMeals.filter(meal => dateTW(meal.eaten_at) === day);
-  const dayActivities = activities.filter(log => dateTW(log.logged_at) === day);
-  const daySummary = dayActivities.find(log => log.activity_type === 'Apple 健康每日摘要');
-  const dayWorkouts = dayActivities.filter(log => log.activity_type !== 'Apple 健康每日摘要');
-  const incompleteCalories = dayMeals.some(meal => !(meal.meal_items || []).length || meal.meal_items.some(item => item.calories == null || !Number.isFinite(Number(item.calories))));
-  const calories = dayMeals.length ? (incompleteCalories ? null : (mealDays.get(day) ?? 0)) : null;
-  const hasActivity = dayActivities.length > 0;
-  const completeBurn = daySummary?.calories_burned != null || (dayWorkouts.length > 0 && dayWorkouts.every(log => log.calories_burned != null && Number.isFinite(Number(log.calories_burned))));
-  const burnedCalories = daySummary?.calories_burned != null ? val(daySummary.calories_burned)
-   : completeBurn ? dayWorkouts.reduce((sum, log) => sum + val(log.calories_burned), 0) : null;
-  return { day, calories, calorieState: !dayMeals.length ? 'empty' : incompleteCalories ? 'incomplete' : 'logged', activityMinutes: dayWorkouts.length ? dayWorkouts.reduce((sum, log) => sum + val(log.duration_minutes), 0) : null,
-   burnedCalories,
-   burnState: !hasActivity ? 'empty' : completeBurn ? 'logged' : 'incomplete', activityCount: dayWorkouts.length, hasActivity };
- });
- const nutrients = sumItems(theseMeals);
- const nutrientFields = { protein: 'protein_g', carbs: 'carbs_g', fat: 'fat_g' };
- const nutrientIncomplete = Object.fromEntries(Object.entries(nutrientFields).map(([key, field]) => [key,
-  theseMeals.some(meal => !(meal.meal_items || []).length || meal.meal_items.some(item => item[field] == null || !Number.isFinite(Number(item[field]))))
- ]));
- return {
-  nutrients, nutrientIncomplete, daily, mealDays: mealDays.size, mealCount: theseMeals.length,
-  average: mealDays.size && daily.filter(day => day.calorieState === 'logged').length === mealDays.size
-   ? nutrients.calories / mealDays.size : null,
-  weight: weights.get(week) ?? { weight: null, days: 0 },
-  activity: activityTotal(activities.filter(log => inWeek(log.logged_at))),
-  activityCalories: daily.filter(day => day.burnState === 'logged').length && daily.every(day => !day.hasActivity || day.burnState === 'logged')
-   ? daily.reduce((sum, day) => sum + val(day.burnedCalories), 0) : null
- };
+const reportMetrics={calories:['攝取熱量','kcal',0],protein:['蛋白質','g',1],carbs:['碳水','g',1],fat:['脂肪','g',1],weight:['體重','kg',2],bodyFat:['體脂率','%',1],steps:['步數','步',0],total:['Apple 總消耗','kcal',0],active:['Apple 活動熱量','kcal',0],workoutCalories:['個別運動消耗','kcal',0],minutes:['運動時間','分',0]};
+function reportValue(value,k){const [,unit,digits]=reportMetrics[k];return value===null?'—':`${Number(value).toLocaleString('zh-TW',{maximumFractionDigits:digits})} ${unit}`;}
+function periodBody(current,prior,range,goal,mode){
+ const period=mode==='month'?'月':'週';const dateLabel=(a,b)=>a===b?'尚無已結束日期':`${a} 至 ${datePlus(b,-1)}`;
+ const cells=['calories','total','weight','bodyFat','steps','minutes'].map(k=>stat(reportValue(current.summary[k].average,k),`${reportMetrics[k][0]}日平均 · ${current.summary[k].days}/${current.days} 天`));
+ const comparison=Object.keys(reportMetrics).map(k=>{const a=current.summary[k],b=prior.summary[k];const comparable=(k==='weight'||k==='bodyFat')?a.days>=3&&b.days>=3:a.days>0&&b.days>0;return `<tr><th scope="row">${reportMetrics[k][0]}</th><td>${reportValue(a.average,k)}<small>${a.days}/${current.days} 天</small></td><td>${reportValue(b.average,k)}<small>${b.days}/${prior.days} 天</small></td><td>${comparable?delta(a.average,b.average,' '+reportMetrics[k][1],reportMetrics[k][2]):'—'}</td></tr>`}).join('');
+ return `<div class="msj-period-results"><p class="muted">${dateLabel(range.start,range.end)} · 台灣時間${range.current?' · 只統計已結束日期，今天請看首頁':''}</p><p class="muted">前${period}比較：${dateLabel(range.prior,range.priorEnd)}${range.current?'（相同已結束天數，若前月較短則截至月底）':''}</p>${summary(...cells)}<p class="muted">已記錄飲食 ${current.mealDays}/${current.days} 天、${current.mealCount} 餐；營養熱量缺漏 ${current.incompleteDays} 天。運動 ${current.workouts} 筆（已套用去重）。</p><h3>每日變化</h3><label>顯示指標<select id="anReportMetric">${Object.entries(reportMetrics).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label><div id="anReportDays"></div><p class="muted">— 是缺少資料，不等於 0；攝取只計已記錄的餐點，不代表完整一天。${goal?'攝取熱量圖的刻度使用目前設定 '+Math.round(goal)+' kcal 作為參考，並非歷史目標。':''}</p><details open><summary>與前${period}比較（日平均）</summary><div class="insight-scroll"><table class="insight-table msj-period-table"><thead><tr><th>指標</th><th>所選${period}</th><th>前${period}</th><th>差異</th></tr></thead><tbody>${comparison}</tbody></table></div><p class="muted">平均只包含數值已知的天數；體重與體脂各至少三天才顯示變化。紀錄覆蓋率不同時不可直接解讀成真實增減。</p></details><details><summary>已記錄的累計數值</summary>${summary(...['calories','protein','carbs','fat','steps','total','active','minutes'].map(k=>stat(reportValue(current.summary[k].sum,k),`${reportMetrics[k][0]}合計 · ${current.summary[k].days}/${current.days} 天`)))}</details><p class="muted">Apple TOTAL 已包含活動熱量；個別運動不重複加總。未同步 TOTAL 不用 TDEE 冒充實測數值。報表只讀取紀錄，不改變目標或 Coach 計算。</p></div>`;
 }
-
-function reportBody(current, prior, start, isCurrent, calorieTarget = null) {
- const cell = (value, digits) => typeof value === 'number' && Number.isFinite(value) ? fmt(value, digits) : esc(value ?? '—');
- const row = (name, a, b, digits = 0, comparable = true) =>
-  `<tr><th>${name}</th><td>${cell(a, digits)}</td><td>${cell(b, digits)}</td><td>${comparable && typeof a === 'number' && typeof b === 'number' ? delta(a, b, '', digits) : '—'}</td></tr>`;
- return `<p class="muted">${start} 至 ${datePlus(start, 6)} · 台灣時間${isCurrent ? " · 本週仍在進行" : ""}</p>
-  ${summary(stat(current.mealDays + '/7', '飲食紀錄天數'), stat(kg(current.weight.weight), '週平均體重'), stat(current.activity.minutes, '活動分鐘'))}
-  <h3>每日攝取熱量</h3>${dayBars(current.daily, 'calories', { target: calorieTarget, unit: 'kcal' })}
-  <p class="muted">${calorieTarget ? `刻度線是每日目標 ${Math.round(calorieTarget)} kcal；超出會標示。` : '尚無可用的每日攝取目標。'} — 代表沒有實際飲食紀錄；「資料不完整」會保留空值，不會當成 0。</p>
-  <h3>每日運動</h3>${dayBars(current.daily, 'activityMinutes', { unit: '分' })}
-  <h3>每日活動熱量</h3>${dayBars(current.daily, 'burnedCalories', { unit: 'kcal' })}
-  <div class="insight-summary">${stat(current.activityCalories == null ? (current.activity.count ? '資料不完整' : '—') : `${Math.round(current.activityCalories)} kcal`, '本週已記錄活動熱量')}</div>
-  <p class="muted">Apple 健康每日活動熱量包含日常活動與運動；有每日摘要時以摘要為準，避免和運動紀錄重複加總。「資料不完整」代表部分已記錄活動缺少熱量。</p>
-  <h3>與前一週比較</h3><div class="insight-scroll"><table class="insight-table">
-   <thead><tr><th>指標</th><th>所選週</th><th>前一週</th><th>變化</th></tr></thead><tbody>
-   ${row('飲食紀錄天數', current.mealDays, prior.mealDays)}
-   ${row('餐次', current.mealCount, prior.mealCount)}
-   ${row('飲食總熱量 kcal', current.mealCount ? current.daily.some(day => day.calorieState === 'incomplete') ? '資料不完整' : current.nutrients.calories : null, prior.mealCount ? prior.daily.some(day => day.calorieState === 'incomplete') ? '資料不完整' : prior.nutrients.calories : null)}
-   ${row('蛋白質總量 g', current.mealCount ? current.nutrientIncomplete.protein ? '資料不完整' : current.nutrients.protein : null, prior.mealCount ? prior.nutrientIncomplete.protein ? '資料不完整' : prior.nutrients.protein : null, 1)}
-   ${row('有紀錄日平均 kcal', current.average, prior.average)}
-   ${row('週平均體重 kg', current.weight.weight, prior.weight.weight, 2, current.weight.days >= 3 && prior.weight.days >= 3)}
-   ${row('體重紀錄天數', current.weight.days, prior.weight.days)}
-   ${row('活動分鐘', current.activity.count ? current.activity.minutes : null, prior.activity.count ? prior.activity.minutes : null)}
-   ${row('紀錄步數', current.activity.steps, prior.activity.steps)}
-   </tbody></table></div>
-  <p class="muted">週平均體重每天取最新一筆。兩週各至少有 3 天體重紀錄才顯示差異。</p>
-  <details><summary>所選週營養合計</summary><p>${current.mealCount
-   ? `蛋白質 ${current.nutrientIncomplete.protein ? '資料不完整' : `${fmt(current.nutrients.protein)} g`} · 碳水 ${current.nutrientIncomplete.carbs ? '資料不完整' : `${fmt(current.nutrients.carbs)} g`} · 脂肪 ${current.nutrientIncomplete.fat ? '資料不完整' : `${fmt(current.nutrients.fat)} g`}`
-   : '沒有實際飲食紀錄。'}</p></details>`;
-}
-
-export function renderReportInsights(db, uid, profile = {}, latestWeight = null) {
- const anchor = $('anReport'), picker = $('anWeekStart');
- if (!anchor || !picker) return;
- const currentWeek = monday(dateTW());
- picker.value = currentWeek;
- picker.max = currentWeek;
- picker.insertAdjacentHTML('afterend', `<div class="an-section-head">
-  <button type="button" id="anReportBack">前一週</button>
-  <button type="button" id="anReportCurrent">本週</button>
-  <button type="button" id="anReportForward">下一週</button></div>`);
- let request = 0;
- async function render() {
-  const revision = ++request;
-  const start = monday(picker.value || currentWeek);
-  picker.value = start > currentWeek ? currentWeek : start;
-  const week = picker.value, previous = datePlus(week, -7);
-  $('anReportForward').disabled = week >= currentWeek;
-  anchor.innerHTML = '<p class="muted">讀取中…</p>';
-  const [from, to] = bounds(previous, 14);
-  try {
-   const [meals, weights, activities] = await Promise.all([
-    all(db.from('meals').select('source,eaten_at,meal_items(calories,protein_g,carbs_g,fat_g)')
-     .eq('user_id', uid).gte('eaten_at', from).lt('eaten_at', to).order('id')),
-    all(db.from('weight_logs').select('weight_kg,logged_at').eq('user_id', uid)
-     .gte('logged_at', from).lt('logged_at', to).order('logged_at').order('id')),
-    all(db.from('activity_logs').select('activity_type,logged_at,duration_minutes,steps,calories_burned').eq('user_id', uid).gte('logged_at', from).lt('logged_at', to).order('id'))
-   ]);
-   if (revision !== request || !document.contains(anchor)) return;
-   const now = dateTW();
-   const actualMeals = actual(meals).filter(meal => dateTW(meal.eaten_at) <= now);
-   const loggedWeights = weeklyWeight(weights.filter(log => dateTW(log.logged_at) <= now));
-   const loggedActivities = activities.filter(log => dateTW(log.logged_at) <= now);
-   const goal = calculateNutrition({ ...profile, _weightTrend: undefined }, latestWeight?.weight_kg);
-   const calorieTarget = goal.ready ? goal.calorieTarget : null;
-   anchor.innerHTML = reportBody(reportStats(week, actualMeals, loggedWeights, loggedActivities),
-    reportStats(previous, actualMeals, loggedWeights, loggedActivities), week, week === currentWeek, calorieTarget);
-  } catch {
-   if (revision === request && document.contains(anchor)) anchor.textContent = '週報暫時無法載入。切換週次可重新讀取。';
-  }
- }
- picker.onchange = render;
- const step = days => { picker.value = datePlus(picker.value || currentWeek, days); return render(); };
- $('anReportBack').onclick = () => step(-7);
- $('anReportCurrent').onclick = () => { picker.value = currentWeek; return render(); };
- $('anReportForward').onclick = () => step(7);
- return render();
+export function renderReportInsights(db,uid,profile={},latestWeight=null){
+ const anchor=$('anReport'),picker=$('anWeekStart');if(!anchor||!picker)return;
+ const today=dateTW();picker.max=today;picker.value=today;
+ const toolbar=document.createElement('div');toolbar.className='msj-period-nav';toolbar.innerHTML='<button type="button" id="anReportBack">‹ 前期</button><button type="button" id="anReportCurrent">本期</button><button type="button" id="anReportForward">後期 ›</button>';picker.closest('label').after(toolbar);
+ const back=toolbar.querySelector('#anReportBack'),currentBtn=toolbar.querySelector('#anReportCurrent'),forward=toolbar.querySelector('#anReportForward');const modes=Array.from(anchor.closest('section').querySelectorAll('[data-report-mode]'));let mode='week',request=0,range;
+ async function render(){const rev=++request;range=reportRange(mode,picker.value,today);const chosen=range;picker.value=chosen.start;forward.disabled=chosen.current;anchor.innerHTML='<p class="muted" role="status">讀取中…</p>';
+ try{const from=bounds(chosen.prior)[0],to=bounds(chosen.end)[0];const [meals,weights,activities]=await Promise.all([
+ all(db.from('meals').select('id,source,eaten_at,meal_items(calories,protein_g,carbs_g,fat_g)').eq('user_id',uid).gte('eaten_at',from).lt('eaten_at',to).order('id')),
+ all(db.from('weight_logs').select('id,weight_kg,body_fat_pct,logged_at').eq('user_id',uid).gte('logged_at',from).lt('logged_at',to).order('id')),
+ all(db.from('activity_logs').select('id,activity_type,logged_at,duration_minutes,steps,calories_burned,resting_calories,total_calories,created_at,notes').eq('user_id',uid).gte('logged_at',from).lt('logged_at',to).order('id'))]);
+ if(rev!==request||!anchor.isConnected)return;const data={meals,weights,activities};const a=aggregatePeriod(chosen.start,chosen.end,data),b=aggregatePeriod(chosen.prior,chosen.priorEnd,data);const goal=calculateNutrition({...profile,_weightTrend:undefined},latestWeight?.weight_kg);const target=goal.ready?goal.calorieTarget:null;anchor.innerHTML=periodBody(a,b,chosen,target,mode);
+ const select=anchor.querySelector('#anReportMetric'),host=anchor.querySelector('#anReportDays');const draw=()=>{const k=select.value;const [,unit]=reportMetrics[k];if((k==='weight'||k==='bodyFat')&&a.daily.length){host.innerHTML=trendLineChart(a.daily.map(d=>({date:d.day,value:d[k]})),{unit,label:reportMetrics[k][0],color:k==='weight'?'#95859f':'#b18f9a'});return;}host.innerHTML=a.daily.length?dayBars(a.daily,k,{unit,target:k==='calories'?target:null}):'<p class="muted">本期尚無已結束的日期。</p>';if(['protein','carbs','fat','weight','bodyFat'].includes(k))host.querySelectorAll('.insight-bar-row > b').forEach((el,i)=>{el.textContent=reportValue(a.daily[i][k],k)});};select.onchange=draw;draw();
+ }catch{if(rev===request&&anchor.isConnected){anchor.innerHTML='<p role="status" class="muted">報表暫時無法載入。</p><button type="button" data-report-retry>重新讀取</button>';anchor.querySelector('[data-report-retry]').onclick=render;}}}
+ picker.onchange=render;back.onclick=()=>{picker.value=range.previous;return render()};forward.onclick=()=>{picker.value=range.forward;return render()};currentBtn.onclick=()=>{picker.value=today;return render()};modes.forEach(btn=>btn.onclick=()=>{if(range?.current)picker.value=today;mode=btn.dataset.reportMode;modes.forEach(el=>el.setAttribute('aria-pressed',String(el===btn)));return render()});return render();
 }

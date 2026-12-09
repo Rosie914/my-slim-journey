@@ -15,7 +15,11 @@ export function installHomeSwipe({root, isHome, changeDay, minDistance = 55}) {
       document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
     const el = event.target;
     // Selecting a date, editing a field, or moving a slider must never change days.
-    if (el.closest?.('input, textarea, select, [contenteditable="true"], [role="slider"]')) return;
+    if (el.closest?.('input, textarea, select, [contenteditable="true"], [role="slider"], .app-tabs, [data-no-swipe]')) return;
+    // Preserve horizontal scrolling of charts/tables rather than turning it into a date change.
+    for(let node=el;node&&node!==root;node=node.parentElement){
+      if(node.scrollWidth>node.clientWidth+4&&/auto|scroll/.test(getComputedStyle(node).overflowX))return;
+    }
     const touch = event.touches[0];
     // Preserve iOS's native left/right edge navigation gesture.
     if (touch.clientX < 18 || touch.clientX > window.innerWidth - 18) return;

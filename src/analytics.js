@@ -8,11 +8,18 @@ const dateTime=date=>new Date(`${date}T12:00:00+08:00`).toISOString();
 const dateStart=date=>new Date(`${date}T00:00:00+08:00`).toISOString();
 const shiftDay=(date,offset)=>{const d=new Date(`${date}T00:00:00Z`);d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)};
 const shiftMonth=(month,offset)=>{const d=new Date(`${month}-01T00:00:00Z`);d.setUTCMonth(d.getUTCMonth()+offset);return d.toISOString().slice(0,7)};
-async function rows(db,table,uid,column,from,to){let q=db.from(table).select('*').eq('user_id',uid).order(column,{ascending:false}).limit(500);if(from)q=q.gte(column,from);if(to)q=q.lt(column,to);const {data,error}=await q;if(error)throw error;return data||[]}
+async function rows(db,table,uid,column,from,to){
+ const recent=!from&&!to, result=[]; const pageSize=recent?30:500;
+ for(let page=0;page<(recent?1:20);page++){
+  let q=db.from(table).select('*').eq('user_id',uid).order(column,{ascending:false}).order('id',{ascending:false});if(from)q=q.gte(column,from);if(to)q=q.lt(column,to);
+  const {data,error}=await q.range(page*pageSize,(page+1)*pageSize-1);if(error)throw error;result.push(...(data||[]));
+  if(recent||!data||data.length<pageSize)return result.sort((a,b)=>Date.parse(b[column])-Date.parse(a[column])||String(b.id).localeCompare(String(a.id)));
+ }throw Error('紀錄過多，請縮短查詢日期範圍');
+}
 export function renderAnalytics(tab){
  if(tab==='weight')return `<section class="card an-activity-calendar-card"><div class="an-calendar-toolbar"><button type="button" id="anWeightPrevious" aria-label="上一個月">‹</button><button type="button" id="anWeightMonth" aria-expanded="true" aria-controls="anWeightCalendar"></button><button type="button" id="anWeightNext" aria-label="下一個月">›</button></div><div id="anWeightCalendar" class="an-calendar-grid" aria-label="選擇體重紀錄日期"></div><div class="an-calendar-footer"><span id="anWeightSelected" aria-live="polite"></span><button type="button" id="anWeightToday">回到今天</button></div><p class="muted an-calendar-legend">● 有體重紀錄</p></section><section class="card an-day-card an-weight-day-card"><div class="an-section-head"><div><p class="an-eyebrow">每日紀錄</p><h2 id="anWeightDayTitle">當日體重</h2></div><details id="anWeightEditor" class="an-activity-editor"><summary>＋ 新增</summary><form id="anWeightForm" class="an-form an-weight-form"><label>體重（kg）<input name="weight_kg" type="number" min="25" max="250" step="0.1" required></label><label>日期<input name="logged_at" type="date" required readonly></label><label>體脂率（%，選填）<input name="body_fat_pct" type="number" min="0.1" max="99.9" step="0.1"></label><label>備註（選填）<input name="notes" maxlength="300" placeholder="例如：起床、上完廁所後"></label><button type="submit">儲存體重</button><button type="button" id="anWeightCancel" class="an-secondary" hidden>取消修改</button><p id="anWeightStatus" class="muted" role="status"></p></form></details></div><div id="anWeightStats" class="an-weight-summary"></div><div id="anWeightHistory" class="an-record-list"></div></section><section class="card"><details id="anWeightTrend"><summary>查看體重折線趨勢</summary><div class="an-section-head"><h3>最近紀錄</h3><span id="anWeightCount" class="muted"></span></div><div id="anWeightChart" class="an-chart-wrap"><p class="muted">讀取中…</p></div></details><p class="muted">單日體重波動不代表脂肪增減，請搭配長期趨勢觀察。</p></section>`;
  if(tab==='activity')return `<section class="card an-activity-calendar-card"><div class="an-calendar-toolbar"><button type="button" id="anActivityPrevious" aria-label="上一個月">‹</button><button type="button" id="anActivityMonth" aria-expanded="true" aria-controls="anActivityCalendar"></button><button type="button" id="anActivityNext" aria-label="下一個月">›</button></div><div id="anActivityCalendar" class="an-calendar-grid" aria-label="選擇運動日期"></div><div class="an-calendar-footer"><span id="anActivitySelected" aria-live="polite"></span><button type="button" id="anActivityToday">回到今天</button></div><p id="anActivityLoadStatus" class="muted an-activity-load-status" role="status"></p><p class="muted an-calendar-legend">● 有活動紀錄</p><p id="anActivitySyncStatus" class="muted an-activity-sync-status" role="status">讀取 Apple 健康同步狀態…</p></section><section class="card an-day-card an-activity-day-card"><div class="an-section-head"><div><p class="an-eyebrow">每日活動</p><h2 id="anActivityDayTitle">當日運動</h2></div><div class="an-head-actions"><button type="button" id="anActivityRefresh" class="an-refresh-button" aria-label="重新讀取 Apple 健康資料"><span aria-hidden="true">↻</span> 更新</button><details id="anActivityEditor" class="an-activity-editor"><summary>＋ 新增</summary><form id="anActivityForm" class="an-form"><label>活動類型<input name="activity_type" required maxlength="80" placeholder="例如：快走、飛輪、重量訓練"></label><label>日期<input name="logged_at" type="date" required readonly></label><label>時間（分鐘）<input name="duration_minutes" type="number" min="1" max="1440" value="30" required></label><label>消耗熱量（kcal，選填）<input name="calories_burned" type="number" min="0" step="1"></label><label>步數（選填）<input name="steps" type="number" min="0" step="1"></label><label>備註（選填）<input name="notes" maxlength="300" placeholder="例如：輕鬆強度"></label><button type="submit">儲存活動</button><button type="button" id="anActivityCancel" class="an-secondary" hidden>取消修改</button><p id="anActivityStatus" class="muted" role="status"></p></form></details></div></div><div id="anActivityStats" class="an-activity-day-stats"></div><p id="anActivityDataNotice" class="muted an-activity-data-notice" role="status"></p><div id="anActivityHistory" class="an-record-list"></div></section><section class="card an-activity-week-card" aria-labelledby="anActivityWeekTitle"><div class="an-section-head"><div><h2 id="anActivityWeekTitle">本週運動</h2><p id="anActivityWeekRange" class="muted"></p></div></div><div id="anActivityWeekStats" class="an-stats an-activity-week-stats"></div><div id="anActivityWeekDays" class="an-activity-week-days" aria-live="polite"></div><p id="anActivityWeekNotice" class="muted an-activity-data-notice" role="status"></p><p class="muted an-activity-week-note">Apple 健康全天活動熱量含日常活動與運動；「單次運動消耗」來自個別運動紀錄，兩者分開統計避免重複混算。</p></section>`;
- if(tab==='reports')return `<section class="card"><h2>每週回顧</h2><label>選擇週一日期<input id="anWeekStart" type="date" value="${weekStart(localDate())}"></label><div id="anReport" class="an-report"><p class="muted">讀取中…</p></div></section>`;
+ if(tab==='reports')return `<section class="card msj-period-card"><h2>週月回顧</h2><div class="msj-period-tabs" role="group" aria-label="報表期間"><button type="button" data-report-mode="week" aria-pressed="true">週報</button><button type="button" data-report-mode="month" aria-pressed="false">月報</button></div><label>選擇日期<input id="anWeekStart" type="date" value="${localDate()}"></label><div id="anReport" class="an-report" aria-live="polite"><p class="muted">讀取中…</p></div></section>`;
  if(tab==='coach')return `<section class="card"><h2>Journey Coach</h2><p class="muted">根據你已儲存的紀錄整理趨勢，不會把單日體重或熱量當成診斷。</p><div id="anCoach" class="an-coach"><p class="muted">正在整理近期紀錄…</p></div></section>`;
  return '';
 }
@@ -25,11 +32,12 @@ function activityCalendar(month,selected,today,records,recordLabel='有運動紀
  const days=Array.from({length:lastDay},(_,i)=>{const date=`${month}-${String(i+1).padStart(2,'0')}`,has=active.has(date);return `<button type="button" class="an-calendar-day" data-date="${date}" aria-pressed="${date===selected}" ${date===today?'aria-current="date"':''} aria-label="${date}${has?'，'+recordLabel:''}">${i+1}${has?'<i aria-hidden="true"></i>':''}</button>`}).join('');
  return weekdays+blanks+days;
 }
-export async function initAnalytics(db,uid,tab,profile={}){
+export async function initAnalytics(db,uid,tab,profile={},config={}){
+ const initialDate=/^\d{4}-\d{2}-\d{2}$/.test(config.selectedDate||"")?config.selectedDate:localDate();
  if(tab==='weight'){
   const calendar=$('anWeightCalendar'),monthButton=$('anWeightMonth'),selectedLabel=$('anWeightSelected');
   const form=$('anWeightForm'),editor=$('anWeightEditor'),history=$('anWeightHistory'),stats=$('anWeightStats'),status=$('anWeightStatus'),today=localDate();
-  let selected=today,month=today.slice(0,7),calendarOpen=true,list=[],request=0,saving=false;
+  let selected=initialDate,month=initialDate.slice(0,7),calendarOpen=true,list=[],request=0,saving=false;
   const dateLabel=value=>`${Number(value.slice(5,7))} 月 ${Number(value.slice(8,10))} 日`;
   const timeLabel=value=>new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
   function drawDay(){
@@ -60,13 +68,15 @@ export async function initAnalytics(db,uid,tab,profile={}){
    }catch(error){if(version===request&&calendar.isConnected){status.textContent=`讀取體重紀錄失敗：${error.message}`;drawCalendar()}}
   }
   async function selectDate(value,collapse=true,focusDate=false){
+   if(saving)return;
+   if(form.dataset.editId&&value!==selected){if(!confirm('離開這一天將取消尚未儲存的修改，確定切換？'))return;$('anWeightCancel').click();}
    selected=value;form.elements.logged_at.value=selected;status.textContent='';
    const nextMonth=value.slice(0,7);
    if(nextMonth!==month){month=nextMonth;list=[];calendarOpen=true;await loadMonth(focusDate?value:null);return}
    calendarOpen=collapse?false:calendarOpen;drawCalendar();
    if(focusDate)calendar.querySelector(`[data-date="${selected}"]`)?.focus();else if(!calendarOpen)monthButton.focus();
   }
-  function changeMonth(offset){month=shiftMonth(month,offset);list=[];if(selected.slice(0,7)!==month)selected=`${month}-01`;form.elements.logged_at.value=selected;calendarOpen=true;void loadMonth(selected)}
+  function changeMonth(offset){if(saving)return;if(form.dataset.editId){if(!confirm('切換月份將取消尚未儲存的修改，確定切換？'))return;$('anWeightCancel').click();}month=shiftMonth(month,offset);list=[];if(selected.slice(0,7)!==month)selected=`${month}-01`;form.elements.logged_at.value=selected;calendarOpen=true;void loadMonth(selected)}
   monthButton.onclick=()=>{calendarOpen=!calendarOpen;drawCalendar()};
   $('anWeightPrevious').onclick=()=>changeMonth(-1);$('anWeightNext').onclick=()=>changeMonth(1);
   $('anWeightToday').onclick=()=>void selectDate(today,false);
@@ -99,7 +109,7 @@ export async function initAnalytics(db,uid,tab,profile={}){
   const dayNotice=$('anActivityDataNotice');
   const loadStatus=$('anActivityLoadStatus');
   const status=$('anActivityStatus'),syncStatus=$('anActivitySyncStatus'),today=localDate();
-  let selected=today,month=today.slice(0,7),calendarOpen=true,list=[],request=0,weekRequest=0,saving=false;
+  let selected=initialDate,month=initialDate.slice(0,7),calendarOpen=true,list=[],request=0,weekRequest=0,saving=false;
   let monthState='loading';
   const dateLabel=value=>`${Number(value.slice(5,7))} 月 ${Number(value.slice(8,10))} 日`;
   const summaryName='Apple 健康每日摘要';
@@ -202,6 +212,8 @@ export async function initAnalytics(db,uid,tab,profile={}){
    }
   }
   async function selectDate(value,collapse=false,focusDate=false){
+   if(saving)return;
+   if(form.dataset.editId&&value!==selected){if(!confirm('離開這一天將取消尚未儲存的修改，確定切換？'))return;$('anActivityCancel').click();}
    selected=value;
    form.elements.logged_at.value=selected;
    status.textContent='';
@@ -214,6 +226,7 @@ export async function initAnalytics(db,uid,tab,profile={}){
    else if(!calendarOpen)monthButton.focus();
   }
   function changeMonth(offset){
+   if(saving)return;if(form.dataset.editId){if(!confirm('切換月份將取消尚未儲存的修改，確定切換？'))return;$('anActivityCancel').click();}
    month=shiftMonth(month,offset);list=[];
    if(selected.slice(0,7)!==month)selected=`${month}-01`;
    form.elements.logged_at.value=selected;

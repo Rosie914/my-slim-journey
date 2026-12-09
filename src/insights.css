@@ -35,3 +35,6 @@
   .insight-bar-row { grid-template-columns: 39px minmax(35px, 1fr) minmax(60px, auto); gap: 6px; font-size: 11px; }
   .insight-bar-row > b { font-size: 11px; }
 }
+
+/* V7.4: report navigation and compact coverage labels */
+.msj-period-tabs,.msj-period-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.msj-period-nav{grid-template-columns:repeat(3,minmax(0,1fr))}.msj-period-tabs button,.msj-period-nav button{min-height:40px;border:1px solid #e3dce5;border-radius:12px;background:#f5f2ef;color:#5f5064;padding:8px;font-size:13px}.msj-period-tabs button[aria-pressed=true]{background:#6e5e72;color:white}.msj-period-nav button:disabled{opacity:.45}.msj-period-card input,.msj-period-card select{max-width:100%;min-width:0}.msj-period-results .insight-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.msj-period-results .insight-summary>div{background:#ebe6ed}.msj-period-results .insight-summary>div:nth-child(2n){background:#e8ece7}.msj-period-results .insight-summary b{color:#5f5064;font-size:17px}.msj-period-table td small{display:block;color:#776a75;font-size:11px}.msj-period-results details{margin:14px 0}.msj-period-results summary{cursor:pointer;color:#5f5064;font-weight:650}.msj-period-results h3{margin-top:20px}

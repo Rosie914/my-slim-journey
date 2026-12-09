@@ -67,7 +67,7 @@ function renderDeficitPlan(goal) {
   const optional = Math.max(0, Math.round(goal.plannedExtraActivity || 0));
   const intakeGap = Math.max(0, Math.round(Number(goal.tdee || 0) - Number(goal.calorieTarget || 0)));
   const intakeBasisLabel = goal.manual ? '手動設定' : goal.intakeBasis === 'bmr' ? 'BMR 基準' : goal.intakeBasis === 'gain' ? 'TDEE＋增肌參考' : 'TDEE 維持參考';
-  const intakeBasisExplanation = goal.manual ? '目前使用手動熱量；想改回 BMR 自動參考，可在設定清空「自訂熱量」並儲存。'
+  const intakeBasisExplanation = goal.manual ? '目前使用手動熱量；想改回 BMR 自動參考，可在 Coach 的「調整營養與體態目標」清空「自訂熱量」並儲存。'
     : goal.intakeBasis === 'bmr' ? `依 BMR ${fmt(goal.bmr)} kcal 計算${goal.bmr < goal.calorieFloor ? `；採用 ${fmt(goal.calorieFloor)} kcal 攝取參考下限` : ''}。`
     : goal.intakeBasis === 'gain' ? '增肌模式依 TDEE 加上活動量參考估算。'
     : '維持模式或沒有進行中的減脂階段時，以 TDEE 作為飲食參考。';
@@ -80,7 +80,7 @@ function renderDeficitPlan(goal) {
        </section>`
     : goal.targetWeight != null && goal.targetDate
       ? `<p class="coach-deficit-note">階段目標 ${escape(goal.targetWeight)} kg · ${escape(goal.targetDate)}；已到期限或體重已達標，可調整下一階段。</p>`
-      : '<p class="coach-deficit-note">請先在設定中建立目標體重及期限，App 才能推算個人赤字追蹤基準。</p>';
+      : '<p class="coach-deficit-note">請先在 Coach 的「減重目標階段」建立目標體重及期限，App 才能推算個人赤字追蹤基準。</p>';
   return `${stage}
     <div class="coach-deficit-grid" aria-label="依體重與目標期限計算的追蹤赤字">
       <div><span>每日目標赤字 · 依期限</span><strong>${fmt(daily)} <small>kcal</small></strong></div>
@@ -123,7 +123,7 @@ export async function mountCoachDeficit(db, uid, profile, latestWeight, referenc
   const aiPanel=[...anchor.children].find(node=>node.classList?.contains('coach-ai'));
   if(aiPanel){
     const extra=document.createElement('details');extra.className='msj-coach-additional';
-    const summary=document.createElement('summary');summary.textContent='展開營養、體重與近期紀錄分析';
+    const summary=document.createElement('summary');summary.textContent='展開體重與近期紀錄分析';
     extra.append(summary);
     for(const node of [...anchor.childNodes]){
       if(node===section||node===aiPanel)continue;

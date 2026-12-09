@@ -55,15 +55,21 @@ export async function mountWeightTrends(db,uid,profile){
   const existing=document.getElementById('msjWeightTrendPanel');
   if(existing)existing.remove();
   const panel=document.createElement('section');panel.id='msjWeightTrendPanel';panel.className='card msj-trends-panel';
-  panel.innerHTML='<div class="msj-trend-heading"><h2>體重與體脂趨勢</h2><span>實際紀錄 · 未測量不補值</span></div><div class="msj-trend-period" role="group" aria-label="趨勢期間"><button type="button" data-period="7">7 天</button><button type="button" data-period="30" class="active">30 天</button><button type="button" data-period="90">90 天</button></div><div id="msjWeightTrendContent">正在載入…</div>';
+  panel.innerHTML='<div class="msj-trend-heading"><h2>體重與體脂趨勢</h2><span>實際紀錄 · 未測量不補值</span></div><div class="msj-trend-period" role="group" aria-label="趨勢期間"><button type="button" data-period="7" aria-pressed="false">7 天</button><button type="button" data-period="30" class="active" aria-pressed="true">30 天</button><button type="button" data-period="90" aria-pressed="false">90 天</button></div><div id="msjWeightTrendContent">正在載入…</div>';
   const legacyCard=anchor.closest('section.card');
   legacyCard?.before(panel);
   if(legacyCard)legacyCard.hidden=true;
   let period=30,rows=[],error=null;
   try {
     const since=new Date(shiftTwDay(twDay(),-89)+'T00:00:00+08:00');
-    const {data,error:e}=await db.from('weight_logs').select('weight_kg,body_fat_pct,logged_at').eq('user_id',uid).gte('logged_at',since.toISOString()).order('logged_at',{ascending:true}).limit(1000);
-    if(e)throw e;rows=data||[];
+    const until=new Date(shiftTwDay(twDay(),1)+'T00:00:00+08:00');
+    let complete=false;
+    for(let page=0;page<20;page++){
+      const {data,error:e}=await db.from('weight_logs').select('id,weight_kg,body_fat_pct,logged_at').eq('user_id',uid).gte('logged_at',since.toISOString()).lt('logged_at',until.toISOString()).order('logged_at',{ascending:true}).order('id').range(page*500,page*500+499);
+      if(e)throw e;rows.push(...(data||[]));if(!panel.isConnected)return;if(!data||data.length<500){complete=true;break;}
+    }
+    if(!complete)throw Error('紀錄過多，無法完整顯示 90 天趨勢');
+    rows.sort((a,b)=>Date.parse(a.logged_at)-Date.parse(b.logged_at)||String(a.id).localeCompare(String(b.id)));
   }catch(e){error=e;}
   if(!panel.isConnected)return;
   function draw(){
@@ -78,6 +84,6 @@ export async function mountWeightTrends(db,uid,profile){
     const weightCount=weights.filter(p=>p.value!=null).length, fatCount=fats.filter(p=>p.value!=null).length;
     content.innerHTML=`<div class="msj-trend-section"><h3>體重 <small>kg · ${weightCount} 天有紀錄</small></h3>${trendLineChart(weights,{unit:'kg',label:'體重',color:'#a795c6'})}</div><div class="msj-trend-section"><h3>體脂 <small>% · ${fatCount} 天有紀錄</small></h3>${trendLineChart(fats,{unit:'%',label:'體脂',color:'#d5a2b8',target:targetFat})}${targetFat!=null?`<p class="msj-trend-foot">目標體脂 ${targetFat.toFixed(1)}% · 虛線為目標</p>`:''}</div>`;
   }
-  panel.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{period=Number(b.dataset.period);panel.querySelectorAll('[data-period]').forEach(x=>x.classList.toggle('active',x===b));draw();});
+  panel.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{period=Number(b.dataset.period);panel.querySelectorAll('[data-period]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b));});draw();});
   draw();
 }

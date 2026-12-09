@@ -319,7 +319,7 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
   const currentPlanMarkup = currentPlan
     ? `<p class="muted">本週已保存建議 · 最近更新 ${safe(planGeneratedLabel(currentPlan.generated_at))}</p>${renderAiPlan(currentPlan.plan || {})}`
     : '<p class="muted">尚未產生本週建議。</p>';
-  anchor.innerHTML = `<h3>目前營養估算</h3>${plan}
+  anchor.innerHTML = `${document.getElementById("coachGoalPreview") ? "" : `<h3>目前營養估算</h3>${plan}`}
     <h3>近 14 天體重回顧</h3>${weightSummary}
     <h3>近 7 天飲食與活動</h3>${recordsSummary}${feedback}
     <section class="coach-ai">

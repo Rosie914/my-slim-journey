@@ -27,6 +27,7 @@ import { mountHomeDeficit } from "./deficit-insights.js";
 import "./trend-charts.css";
 import "./daily-quick-actions.css";
 import "./design-system-v45.css";
+import "./coach-goals-v71.css";
 import "./ai-operations.css";
 import "./membership.css";
 import "./privacy.css";
@@ -112,6 +113,7 @@ let currentTab = appTabs.includes(savedTab) ? savedTab : "home";
 let diarySelection = null;
 let mealDeepLink = null;
 let activityDeepLink = null;
+let weightDeepLink = null;
 let coachDeepLinkDate = null;
 let overviewDate = null;
 let profile = null;
@@ -125,45 +127,38 @@ let pendingHealthImport = null;
 // One date-switch path for arrow buttons and the whole-screen swipe gesture.
 // A re-render can replace almost the entire page; preserve the vertical reading
 // position without restoring it over a user's subsequent manual scroll.
-function changeHomeDay(offset, { preserveScroll = true } = {}) {
-  if (currentTab !== "home" || !Number.isInteger(offset) || !offset) return;
-  const overview = app.querySelector("#overview-page");
-  if (!overview) return;
-  const selected = overviewDate ?? overview.dataset.date;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(selected || "")) return;
-  const next = shiftHomeDate(selected, offset);
-  overviewDate = next === homeDate.format(new Date()) ? null : next;
-  const oldY = window.scrollY;
-  // Immediately update the picker to acknowledge the gesture while live data loads.
-  const displayDate = overview.querySelector(".overview-date time");
-  if (displayDate) { displayDate.dateTime = next; displayDate.textContent = next.replaceAll("-", "/"); }
-  const input = overview.querySelector(".overview-date input");
-  if (input) input.value = next;
-  overview.dataset.date = next;
-
-  if (!preserveScroll || oldY <= 1) {
-    void showApp().catch(error => console.error("首頁換日失敗", error));
-    return;
-  }
-  let userMoved = false;
-  const cancel = () => { userMoved = true; };
-  document.addEventListener("touchstart", cancel, {capture:true, passive:true});
-  document.addEventListener("wheel", cancel, {capture:true, passive:true});
-  void (async () => {
-    try {
+function changeHomeDay(offset, options={}) {
+  const overview=app.querySelector("#overview-page");
+  const selected=overviewDate ?? overview?.dataset.date;
+  if(currentTab!=="home"||!overview||!Number.isInteger(offset)||!offset||!/^\d{4}-\d{2}-\d{2}$/.test(selected||""))return;
+  selectHomeDay(shiftHomeDate(selected,offset),options);
+}
+function selectHomeDay(next,{preserveScroll=true}={}) {
+  const overview=app.querySelector("#overview-page");
+  if(currentTab!=="home"||!overview||!/^\d{4}-\d{2}-\d{2}$/.test(next||""))return;
+  overviewDate=next===homeDate.format(new Date())?null:next;
+  const oldY=window.scrollY;
+  const display=overview.querySelector(".overview-date time");
+  if(display){display.dateTime=next;display.textContent=next.replaceAll("-","/");}
+  const input=overview.querySelector(".overview-date input");if(input)input.value=next;
+  overview.dataset.date=next;
+  const dashboard=overview.querySelector(".home-dashboard");
+  if(dashboard){dashboard.inert=true;dashboard.classList.add("msj-day-pending");}
+  const status=overview.querySelector("#msjHomeDateStatus");
+  if(status)status.textContent=`正在讀取 ${next.slice(5).replace("-","/")} 的紀錄…`;
+  let userMoved=false;
+  const cancel=()=>{userMoved=true;};
+  document.addEventListener("touchstart",cancel,{capture:true,passive:true});
+  document.addEventListener("wheel",cancel,{capture:true,passive:true});
+  const expectedGeneration=appRenderGeneration+1;
+  void (async()=>{
+    try{
       await showApp();
-      if (userMoved || currentTab !== "home" || !app.querySelector("#overview-page") ||
-        (overviewDate ?? homeDate.format(new Date())) !== next) return;
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      if (!userMoved && currentTab === "home" &&
-        (overviewDate ?? homeDate.format(new Date())) === next)
-        window.scrollTo({left:window.scrollX, top:oldY, behavior:"instant"});
-    } catch (error) {
-      console.error("首頁換日失敗", error);
-    } finally {
-      document.removeEventListener("touchstart", cancel, true);
-      document.removeEventListener("wheel", cancel, true);
-    }
+      if(!preserveScroll||oldY<=1||userMoved||currentTab!=="home"||appRenderGeneration!==expectedGeneration)return;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      if(!userMoved&&currentTab==="home"&&appRenderGeneration===expectedGeneration)window.scrollTo({left:window.scrollX,top:oldY,behavior:"instant"});
+    }catch(error){console.error("首頁換日失敗",error);if(status?.isConnected&&appRenderGeneration===expectedGeneration)status.textContent="日期載入失敗，請重新選擇日期。";}
+    finally{document.removeEventListener("touchstart",cancel,true);document.removeEventListener("wheel",cancel,true);}
   })();
 }
 
@@ -198,9 +193,9 @@ function showMessage(message) {
   alert(message);
 }
 
-function renderSettingsNutritionPreview(goal) {
-  return `<section class="card settings-goal-preview" id="settingsGoalPreview">
-    <div class="settings-goal-heading"><div><p class="eyebrow">TODAY'S PLAN</p><h2>目前營養目標</h2></div>
+function renderCoachNutritionPreview(goal) {
+  return `<section class="card settings-goal-preview" id="coachGoalPreview">
+    <div class="settings-goal-heading"><div><p class="eyebrow">YOUR PLAN</p><h2>目前營養目標</h2></div>
       ${goal.ready ? `<span class="nutrition-goal-tag">${goal.manual ? "手動熱量" : "階段自動"}</span>` : ""}</div>
     ${goal.ready ? `<div class="settings-goal-stats">
       <div><span>每日熱量</span><b>${goal.calorieTarget.toLocaleString("zh-TW")} kcal</b></div>
@@ -210,8 +205,7 @@ function renderSettingsNutritionPreview(goal) {
     </div>
     <p class="muted">${goal.stageName ? `套用階段「${escapeHTML(goal.stageName)}」：${goal.targetWeight} kg · ${escapeHTML(goal.targetDate)}，剩 ${goal.daysRemaining} 天。` : "沒有進行中的階段，減脂模式會以維持熱量作為估算。"}</p>
     ${goal.manual ? '<p class="muted">目前自訂熱量會覆蓋階段自動熱量；清空「自訂熱量」並儲存即可恢復連動。</p>' : `<p class="muted">自動熱量參考 ${goal.automaticTarget} kcal；依個人資料、目前體重與近期體重趨勢估算。</p>`}
-    ${goal.warnings.map(warning => `<p class="muted" role="status">${escapeHTML(warning)}</p>`).join("")}
-    <details class="settings-goal-details"><summary>查看計算依據</summary>${renderNutritionBasis(goal)}</details>`
+    <details class="settings-goal-details"><summary>查看計算依據與提醒</summary>${renderNutritionBasis(goal)}${goal.warnings.map(warning => `<p class="muted" role="status">${escapeHTML(warning)}</p>`).join("")}</details>`
     : `<p class="muted">${escapeHTML(goal.reason || `補齊${goal.missing.map(escapeHTML).join("、")}後即可預覽目標。`)}</p>`}
   </section>`;
 }
@@ -680,22 +674,6 @@ async function loadHomeActivityCalories(userId, date) {
   // Summary Move calories already include exercise. When no summary exists,
   // use de-duplicated workouts only. Never add both together.
   const days = summarizeDailyMap(entries);
-  // Apple TOTAL = resting + active. Keep Move and workout separate so exercise is not added twice.
-  // A daily summary may arrive with steps only: that must not be mistaken for an energy sync.
-  for (const row of entries) {
-    if (row.activity_type !== 'Apple 健康每日摘要') continue;
-    const valid = value => value === null || value === undefined || value === '' ? null :
-      Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
-    const resting = valid(row.resting_calories);
-    const active = valid(row.calories_burned);
-    const storedTotal = valid(row.total_calories);
-    const total = storedTotal ?? (active !== null && resting !== null ? active + resting : null);
-    const day = homeDate.format(new Date(row.logged_at));
-    const previous = days.get(day) || { calories: null, steps: null, source: null };
-    days.set(day, { ...previous, totalCalories: total, restingCalories: resting,
-      // Don't assume individual workout calories are Apple Move ring calories.
-      activeCalories: active, totalSource: total === null ? null : 'apple' });
-  }
   return { ...(days.get(date) || { calories: null, steps: null, source: null }), days };
 }
 
@@ -712,13 +690,10 @@ function renderHomeEnergyPlan(goal, recordedActivity, date) {
   const dayLabel = isToday ? "今天" : date.slice(5).replace("-", "/");
   const valid = value => value == null || value === '' || !Number.isFinite(Number(value)) || Number(value) < 0 ? null : Number(value);
   const total = valid(recordedActivity?.totalCalories);
-  const rawActive = valid(recordedActivity?.activeCalories);
-  const restingFromHealth = valid(recordedActivity?.restingCalories);
-  const move = rawActive ?? (recordedActivity?.source === 'health' ? valid(recordedActivity.calories) : null);
+  const restingFromHealth = valid(recordedActivity?.totalResting);
   // Only a daily Move sample may be used to split Apple TOTAL. Recorded workouts are a subset, not another segment.
-  const staticEnergy = total !== null && restingFromHealth !== null && restingFromHealth <= total ? restingFromHealth :
-    total !== null && move !== null && move <= total ? Math.max(0,total - move) : null;
-  const activeEnergy = total !== null && staticEnergy !== null ? Math.max(0,total - staticEnergy) : null;
+  const staticEnergy = restingFromHealth;
+  const activeEnergy = valid(recordedActivity?.totalActive);
   const workout = valid(recordedActivity?.workoutCalories);
   const steps = valid(recordedActivity?.steps);
   const workoutTarget = homeActivityTarget(goal) ?? 150;
@@ -732,7 +707,7 @@ function renderHomeEnergyPlan(goal, recordedActivity, date) {
       ? `<p class="msj-energy-data-note">已取得 Apple TOTAL ${fmtKcal(total)} kcal；活動／靜態熱量尚未同步，暫不猜測各自比例。</p>`
       : `<p class="msj-energy-data-note">Apple TOTAL 尚未寫入。請確認捷徑上傳的 <code>days</code> 清單包含 <code>totalCalories</code>，重新執行後按「更新」。</p>`;
   const workoutNote = workout === null ? '尚無單次運動消耗紀錄' :
-    move !== null && total !== null && workout <= activeEnergy + 5
+    activeEnergy !== null && workout <= activeEnergy + 5
       ? `其中已記錄運動 ${fmtKcal(workout)} kcal，包含於活動消耗，不額外相加。`
       : `已記錄運動 ${fmtKcal(workout)} kcal，僅供參考，不直接加到 Apple TOTAL。`;
   return `<section class="card msj-activity-card msj-activity-compact msj-tap-card">
@@ -745,7 +720,7 @@ function renderHomeEnergyPlan(goal, recordedActivity, date) {
       <div class="msj-activity-stat msj-activity-stat-workout"><small>運動消耗</small><strong>${fmtKcal(workout)}</strong><span>${workout === null ? '未記錄' : 'kcal · 紀錄'}</span></div>
     </div>
     <div id="msjHomeDailyBalance" class="msj-home-balance" data-date="${date}" aria-live="polite"><p class="msj-home-balance-loading">正在讀取當日熱量收支…</p></div>
-    ${validSplit ? `<details class="msj-home-energy-details"><summary>查看 Apple 靜態／活動熱量組成</summary>${stack}</details>` : total === null ? stack : ''}
+    ${validSplit ? `<details class="msj-home-energy-details"><summary>查看 Apple 靜態／活動熱量組成</summary>${stack}</details>` : stack}
     <p class="msj-activity-workout-note">${workoutNote}</p>
     ${workout !== null ? `<p class="msj-activity-goal-note">運動參考 ${homeNumber.format(workoutTarget)} kcal · 約 ${Math.round(workout/workoutTarget*100)}%，不是每日必須達標的目標。</p>` : ''}
     <p class="home-note msj-activity-help" id="homeHealthStatus">「同步健康」執行 Apple Fitness 捷徑；「更新」讀取已上傳資料。</p>
@@ -927,7 +902,7 @@ function renderOverviewPage(content, date) {
         <label class="overview-date"><strong><time datetime="${date}">${date.replaceAll("-", "/")}</time></strong><input type="date" value="${date}" aria-label="選擇總覽日期"></label>
         <button type="button" data-offset="1" aria-label="後一天">&gt;</button>
       </div>
-      <small>向右滑看前一天，向左滑看後一天</small>
+      <div class="msj-overview-picker-footer"><small id="msjHomeDateStatus" role="status" aria-live="polite">向右滑看前一天，向左滑看後一天</small>${date!==homeDate.format(new Date())?'<button type="button" id="msjHomeToday">回到今天</button>':''}</div>
     </section>
     ${content}
   </div>`;
@@ -947,12 +922,14 @@ function renderAppShell(content) {
   return `<header class="app-header"><h1>${sectionTitles[currentTab] || "今日"}</h1>${headerAction}</header>
     ${trend ? `<div class="app-trend-tabs" role="group" aria-label="趨勢分類">
       <button type="button" data-tab="weight" aria-pressed="${currentTab === "weight"}">體重</button>
-      <button type="button" data-tab="reports" aria-pressed="${currentTab === "reports"}">週報</button>
+      <button type="button" data-tab="reports" aria-pressed="${currentTab === "reports"}">週月報</button>
     </div>` : ""}
-    ${currentTab === "settings" ? `<section class="card app-account"><div class="account-summary">
+    ${currentTab === "settings" ? `<section class="card account-identity"><div class="account-summary">
       <div class="account-avatar">${avatarUrl ? `<img src="${escapeHTML(avatarUrl)}" alt="">` : escapeHTML(initial)}</div>
       <div><strong>${escapeHTML(profile?.display_name || currentUser.user_metadata?.full_name || "我的帳號")}</strong><p>${escapeHTML(currentUser.email || "")}</p></div>
-      </div><p class="account-provider">登入方式：${escapeHTML(currentUser.app_metadata?.provider === "google" ? "Google" : currentUser.app_metadata?.provider === "apple" ? "Apple" : "Email")}</p>
+      </div><p class="account-provider">登入方式：${escapeHTML(currentUser.app_metadata?.provider === "google" ? "Google" : currentUser.app_metadata?.provider === "apple" ? "Apple" : "Email")}</p></section>
+      ${content}
+      <section class="card app-account" aria-label="帳號、同步與隱私設定">
       <details class="account-security"${passwordRecovery ? " open" : ""}><summary>帳號安全</summary>
         <form id="passwordForm"><label>設定新密碼<input name="password" type="password" autocomplete="new-password" minlength="6" placeholder="至少 6 個字元" required></label><button type="submit">更新密碼</button></form>
       </details>
@@ -1008,7 +985,7 @@ function renderAppShell(content) {
         <button id="applyHealthImport" type="button" disabled>匯入預覽資料</button>
       </details>
       <button id="logout" type="button" class="account-logout">登出</button></section>` : ""}
-    ${currentTab === "home" ? renderOverviewPage(content, overviewDate ?? homeDate.format(new Date())) : content}
+    ${currentTab === "home" ? renderOverviewPage(content, overviewDate ?? homeDate.format(new Date())) : currentTab === "settings" ? "" : content}
     <nav class="app-tabs" aria-label="主要導覽">
       ${tab("home", "今日", currentTab === "home")}
       ${tab("meals", "飲食", currentTab === "meals")}
@@ -1016,33 +993,6 @@ function renderAppShell(content) {
       ${tab("weight", "趨勢", trend)}
       ${tab("coach", "Coach", currentTab === "coach")}
     </nav>`;
-}
-
-async function focusActivityDay(day) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
-  const label = document.getElementById('anActivityMonth');
-  const calendar = document.getElementById('anActivityCalendar');
-  const match = label?.textContent?.match(/(\d{4})\s*年\s*(\d{1,2})\s*月/);
-  if (!match || !calendar) return;
-  const target = day.slice(0,7).split('-').map(Number);
-  const offset = (target[0]-Number(match[1]))*12+target[1]-Number(match[2]);
-  if (Math.abs(offset)>18) return; // Very distant dates can be selected in the calendar manually.
-  const arrow = document.getElementById(offset>=0?'anActivityNext':'anActivityPrevious');
-  for(let i=0;i<Math.abs(offset);i++) arrow?.click();
-  await new Promise(resolve => {
-    let completed=false;
-    let observer=null;
-    const finish=()=>{if(completed)return;completed=true;observer?.disconnect();clearTimeout(timeout);resolve();};
-    const check=()=>{
-      if(currentTab!=='activity'||!calendar.isConnected)return finish();
-      const button=[...calendar.querySelectorAll('[data-date]')].find(node=>node.dataset.date===day);
-      if(button){button.click();finish();}
-    };
-    observer=new MutationObserver(check);
-    observer.observe(calendar,{childList:true,subtree:true});
-    const timeout=setTimeout(finish,6500);
-    check();
-  });
 }
 
 async function showApp() {
@@ -1054,7 +1004,7 @@ async function showApp() {
   let pageModules = {};
   let pageReady = false;
   let content = "";
-  let settingsWeightTrend = null;
+  let coachWeightTrend = null;
   let homeDeficitGoal = null;
   let homeDeficitDate = null;
 
@@ -1069,8 +1019,8 @@ async function showApp() {
     latestWeight = nextWeight;
     pageModules = modules;
 
-    if (currentTab === "settings") {
-      settingsWeightTrend = await loadNutritionTrend(supabase, currentUser.id, homeDate.format(new Date())).catch(() => null);
+    if (currentTab === "coach") {
+      coachWeightTrend = await loadNutritionTrend(supabase, currentUser.id, homeDate.format(new Date())).catch(() => null);
       if (generation !== appRenderGeneration || currentUser?.id !== renderUserId) return;
     }
 
@@ -1100,10 +1050,32 @@ async function showApp() {
     }
 
     if (currentTab === "settings") {
+      content = `
+        <details class="card settings-panel"${profile ? "" : " open"}>
+          <summary><span>個人資料</span><small>基本資料與活動量</small></summary>
+          <div class="settings-panel-body">
+          <form id="profileForm">
+            <label>顯示名稱<input name="display_name" value="${escapeHTML(profile?.display_name || "")}"></label>
+            <label>出生日期<input name="birth_date" type="date" value="${profile?.birth_date ?? ""}" required></label>
+            <label>生理性別<select name="sex" required><option value="">請選擇</option><option value="female" ${profile?.sex === "female" ? "selected" : ""}>女性</option><option value="male" ${profile?.sex === "male" ? "selected" : ""}>男性</option></select></label>
+            <label>身高（cm）<input name="height_cm" type="number" min="100" max="220" step="0.1" value="${profile?.height_cm ?? ""}" required></label>
+            <label>起始體重（kg）<input name="start_weight_kg" type="number" min="25" max="250" step="0.1" value="${profile?.start_weight_kg ?? ""}" required></label>
+            <p class="muted">營養及體態目標請至 Coach 管理。</p>
+            <label>活動程度<select name="activity_level" required><option value="sedentary" ${profile?.activity_level === "sedentary" ? "selected" : ""}>久坐，幾乎沒有運動</option><option value="light" ${profile?.activity_level === "light" ? "selected" : ""}>輕量活動，每週約 1–3 天</option><option value="moderate" ${profile?.activity_level === "moderate" ? "selected" : ""}>中度活動，每週約 3–5 天</option><option value="active" ${profile?.activity_level === "active" ? "selected" : ""}>高度活動，每週約 6–7 天</option><option value="very_active" ${profile?.activity_level === "very_active" ? "selected" : ""}>非常高活動量</option></select></label>
+            <button type="submit">儲存基本資料</button>
+          </form>
+          <p class="muted">目前體重會自動讀取最新一筆體重紀錄。</p></div>
+        </details>
+        <button type="button" data-tab="coach" class="coach-settings-link"><span><strong>營養與體態目標</strong><small>已移至 Coach · 統一管理階段與策略</small></span><span aria-hidden="true">›</span></button>
+
+      `;
+    }
+
+    if (currentTab === "coach") {
       const orderedStages = [...stages].sort((a, b) => a.target_date.localeCompare(b.target_date));
       const firstWeight = Number(latestWeight?.weight_kg) || Number(profile?.start_weight_kg);
       const firstDate = homeDate.format(new Date());
-      const nutritionPreview = calculateNutrition({ ...profile, _stages: stages, _weightTrend: settingsWeightTrend }, firstWeight);
+      const nutritionPreview = calculateNutrition({ ...profile, _stages: stages, _weightTrend: coachWeightTrend }, firstWeight);
       const activeStage = orderedStages.find(stage => stage.target_date >= firstDate && Number(stage.target_weight_kg) > 0);
       const stageRows = orderedStages.map((stage, index) => {
         const previous = orderedStages[index - 1];
@@ -1114,37 +1086,13 @@ async function showApp() {
           <p>目標：${Number(stage.target_weight_kg).toFixed(1)} kg · ${escapeHTML(stage.target_date.replaceAll("-", "/"))}</p>
           <p class="stage-pace">${escapeHTML(stagePace(fromWeight, fromDate, stage.target_weight_kg, stage.target_date))}</p>
           <button type="button" class="edit-stage" data-id="${escapeHTML(stage.id)}">修改</button>
-          <button type="button" class="delete-stage" data-id="${escapeHTML(stage.id)}" style="background:#eee;color:#80635b">刪除</button>
+          <button type="button" class="delete-stage" data-id="${escapeHTML(stage.id)}">刪除</button>
         </div>`;
       }).join("");
       content = `
-        <details class="card settings-panel" open>
-          <summary><span>個人資料</span><small>身高、活動量與體脂目標</small></summary>
-          <div class="settings-panel-body">
-          <form id="profileForm">
-            <label>顯示名稱<input name="display_name" value="${escapeHTML(profile?.display_name || "")}"></label>
-            <label>出生日期<input name="birth_date" type="date" value="${profile?.birth_date ?? ""}" required></label>
-            <label>生理性別<select name="sex" required><option value="">請選擇</option><option value="female" ${profile?.sex === "female" ? "selected" : ""}>女性</option><option value="male" ${profile?.sex === "male" ? "selected" : ""}>男性</option></select></label>
-            <label>身高（cm）<input name="height_cm" type="number" min="100" max="220" step="0.1" value="${profile?.height_cm ?? ""}" required></label>
-            <label>起始體重（kg）<input name="start_weight_kg" type="number" min="25" max="250" step="0.1" value="${profile?.start_weight_kg ?? ""}" required></label>
-            <p class="muted">目標體重與期限請在下方「減重階段管理」設定，營養目標會依階段自動計算。</p>
-            <label>目標體脂率（%）<input name="target_body_fat_pct" type="number" min="5" max="60" step="0.1" value="${profile?.target_body_fat_pct ?? ""}"></label>
-            <label>活動程度<select name="activity_level" required><option value="sedentary" ${profile?.activity_level === "sedentary" ? "selected" : ""}>久坐，幾乎沒有運動</option><option value="light" ${profile?.activity_level === "light" ? "selected" : ""}>輕量活動，每週約 1–3 天</option><option value="moderate" ${profile?.activity_level === "moderate" ? "selected" : ""}>中度活動，每週約 3–5 天</option><option value="active" ${profile?.activity_level === "active" ? "selected" : ""}>高度活動，每週約 6–7 天</option><option value="very_active" ${profile?.activity_level === "very_active" ? "selected" : ""}>非常高活動量</option></select></label>
-            <label>管理目標<select name="goal_mode" required><option value="lose" ${(!profile?.goal_mode || profile?.goal_mode === "lose") ? "selected" : ""}>減脂</option><option value="maintain" ${profile?.goal_mode === "maintain" ? "selected" : ""}>維持體重</option><option value="gain" ${profile?.goal_mode === "gain" ? "selected" : ""}>增肌</option></select></label>
-            <details><summary>進階設定：自訂營養目標（選填）</summary><p class="muted">留空即自動計算。若以前填過數值，清空後儲存即可恢復自動。</p>
-            <label>自訂熱量（kcal）<input name="calorie_target_override" type="number" min="1200" max="5000" step="1" value="${profile?.calorie_target_override ?? ""}"></label>
-            <label>蛋白質（g）<input name="protein_target_g" type="number" min="0" max="400" step="1" value="${profile?.protein_target_g ?? ""}"></label>
-            <label>碳水（g）<input name="carbs_target_g" type="number" min="0" max="600" step="1" value="${profile?.carbs_target_g ?? ""}"></label>
-            <label>脂肪（g）<input name="fat_target_g" type="number" min="0" max="250" step="1" value="${profile?.fat_target_g ?? ""}"></label></details>
-            <button type="submit">儲存個人設定</button>
-          </form>
-          <p class="muted">目前體重會自動讀取最新一筆體重紀錄。</p></div>
-        </details>
-
-        ${renderSettingsNutritionPreview(nutritionPreview)}
-
-        <details class="card settings-panel">
-          <summary><span>減重目標階段</span><small>${stages.length ? `${stages.length} 個階段` : "尚未設定"}</small></summary>
+        ${renderCoachNutritionPreview(nutritionPreview)}
+        <details class="card settings-panel coach-stage-panel" id="coachStagePanel">
+          <summary><span>減重目標階段</span><small>${activeStage ? `${escapeHTML(activeStage.stage_name)} · ${Number(activeStage.target_weight_kg).toFixed(1)} kg` : stages.length ? `${stages.length} 個階段` : "尚未設定"}</small></summary>
           <div class="settings-panel-body">
           <p class="muted">階段會依目標日期排序；每週變化是依目前體重或上一階段目標換算的速率參考。</p>
 
@@ -1163,7 +1111,7 @@ async function showApp() {
             <p id="stagePacePreview" class="stage-pace" aria-live="polite">填入體重與日期後顯示速率參考。</p>
             <button type="submit" id="stageSubmit">新增階段</button>
             <button type="button" id="cancelStage"
-              style="display:none;background:#eee;color:#665">
+              style="display:none">
               取消修改
             </button>
           </form>
@@ -1171,6 +1119,25 @@ async function showApp() {
           ${stageRows || "<p class='muted'>尚未新增階段目標。</p>"}
           </div>
         </details>
+
+        <details class="card settings-panel coach-goal-editor" id="coachGoalEditor">
+          <summary><span>調整營養與體態目標</span><small>${escapeHTML(profile?.goal_mode === "maintain" ? "維持體重" : profile?.goal_mode === "gain" ? "增肌" : "減脂")}</small></summary>
+          <div class="settings-panel-body">
+            ${profile ? `<form id="coachGoalForm">
+            <label>管理目標<select name="goal_mode" required><option value="lose" ${(!profile?.goal_mode || profile?.goal_mode === "lose") ? "selected" : ""}>減脂</option><option value="maintain" ${profile?.goal_mode === "maintain" ? "selected" : ""}>維持體重</option><option value="gain" ${profile?.goal_mode === "gain" ? "selected" : ""}>增肌</option></select></label>
+            <label>目標體脂率（%）<input name="target_body_fat_pct" type="number" min="5" max="60" step="0.1" value="${profile?.target_body_fat_pct ?? ""}"></label>
+            <details class="coach-custom-nutrition"><summary>自訂營養目標（選填）</summary><p class="muted">留空即自動計算。若以前填過數值，清空後儲存即可恢復自動。</p>
+            <label>自訂熱量（kcal）<input name="calorie_target_override" type="number" min="1200" max="5000" step="1" value="${profile?.calorie_target_override ?? ""}"></label>
+            <label>蛋白質（g）<input name="protein_target_g" type="number" min="0" max="400" step="1" value="${profile?.protein_target_g ?? ""}"></label>
+            <label>碳水（g）<input name="carbs_target_g" type="number" min="0" max="600" step="1" value="${profile?.carbs_target_g ?? ""}"></label>
+            <label>脂肪（g）<input name="fat_target_g" type="number" min="0" max="250" step="1" value="${profile?.fat_target_g ?? ""}"></label></details>
+            <p class="muted">修改時上方會顯示預覽；儲存後才套用至首頁、飲食與 Coach。</p>
+            <button type="submit">儲存目標設定</button>
+            <p id="coachGoalStatus" role="status" class="muted"></p>
+            </form>` : `<p class="muted">請先建立基本資料，再調整營養與體態目標。</p><button type="button" data-tab="settings">前往帳號設定</button>`}
+          </div>
+        </details>
+        ${content}
       `;
     }
 
@@ -1191,6 +1158,28 @@ async function showApp() {
   if (pageReady && currentTab === "settings") pageModules.mountPrivacy(supabase, renderUserId);
   if (currentTab === "settings") mountConsentControl(document.querySelector(".app-account"), msjConsent);
   if (pageReady && currentTab === "settings") pageModules.mountNativeStatus(supabase, renderUserId);
+  if (currentTab === "settings") {
+    const account = app.querySelector(".app-account");
+    if (account) {
+      const groups = [
+        ["帳號與會員", [".account-security", "#msjMembership"]],
+        ["健康同步與裝置", ["#healthSyncPanel", ".health-import", "#msjNativeStatus"]],
+        ["隱私與資料", ["#msjPrivacy", "#msjAiConsent"]],
+        ["使用量與診斷", ["#msjAiOps"]]
+      ];
+      for (const [label, selectors] of groups) {
+        const panels = selectors.map(selector => account.querySelector(selector)).filter(Boolean);
+        if (!panels.length) continue;
+        const heading = document.createElement("h3");
+        heading.className = "account-group-title";
+        heading.textContent = label;
+        account.append(heading, ...panels);
+      }
+      const logout = account.querySelector("#logout");
+      if (logout) account.append(logout);
+    }
+  }
+
   if (pageReady && currentTab === "home" && homeDeficitDate) void mountHomeDeficit(supabase, currentUser.id, homeDeficitGoal, homeDeficitDate);
   if (pageReady && currentTab === "home") mountDailyQuickActions({
     db: supabase, uid: currentUser.id, selectedDate: overviewDate ?? homeDate.format(new Date()),
@@ -1206,10 +1195,14 @@ async function showApp() {
       if (currentTab === "meals" && currentUser?.id === owner) app.querySelector("#diaryAdd")?.click();
     },
     goWeight: async () => {
+      const owner=currentUser?.id;
+      weightDeepLink=overviewDate||homeDate.format(new Date());
+      if(weightDeepLink>homeDate.format(new Date())){weightDeepLink=null;return showMessage("請先選擇今天或過去的日期。");}
       currentTab = "weight";
       localStorage.setItem("msj-current-tab", "weight");
       window.scrollTo(0, 0);
       await showApp();
+      if(currentUser?.id!==owner||currentTab!=="weight")return;
       const details = app.querySelector("#anWeightEditor");
       if (details) { details.open = true; details.querySelector('[name="weight_kg"]')?.focus(); }
     }
@@ -1219,10 +1212,10 @@ async function showApp() {
     overview.querySelectorAll("[data-offset]").forEach(button => {
       button.onclick = () => changeHomeDay(Number(button.dataset.offset), {preserveScroll:true});
     });
+    overview.querySelector("#msjHomeToday")?.addEventListener("click",()=>selectHomeDay(homeDate.format(new Date())));
     overview.querySelector(".overview-date input")?.addEventListener("change", event => {
       if (!event.target.value) return;
-      overviewDate = event.target.value === homeDate.format(new Date()) ? null : event.target.value;
-      void showApp();
+      selectHomeDay(event.target.value);
     });
   }
 
@@ -1252,16 +1245,13 @@ async function showApp() {
   const nutritionProfile = { ...renderProfile, _stages: stages };
   const analyticsTasks = {
     activity: async () => {
-      await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab);
-      if (renderIsCurrent()) {
-        const focusDate = activityDeepLink;
-        activityDeepLink = null;
-        if (focusDate && focusDate !== homeDate.format(new Date())) await focusActivityDay(focusDate);
-        if (renderIsCurrent()) mountActivityDedupeView(supabase, analyticsUser);
-      }
+      const focusDate=activityDeepLink; activityDeepLink=null;
+      await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab, {}, {selectedDate:focusDate});
+      if (renderIsCurrent()) mountActivityDedupeView(supabase, analyticsUser);
     },
     weight: async () => {
-      await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab, renderProfile);
+      const focusDate=weightDeepLink; weightDeepLink=null;
+      await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab, renderProfile, {selectedDate:focusDate});
       if (!renderIsCurrent()) return;
       await mountWeightTrends(supabase, analyticsUser, renderProfile);
       if (renderIsCurrent()) await renderWeightInsights(supabase, analyticsUser, nutritionProfile);
@@ -1484,80 +1474,84 @@ async function showApp() {
     };
   }
 
-  const profileForm = document.querySelector("#profileForm");
-
+  const profileForm = app.querySelector("#profileForm");
   if (profileForm) {
-    const refreshNutritionPreview = () => {
-      const f = new FormData(profileForm);
-      const optionalNumber = name => {
-        const value = f.get(name);
-        return value === "" || value === null ? null : Number(value);
-      };
-      const draftProfile = {
-        ...profile,
-        birth_date: f.get("birth_date") || null,
-        sex: f.get("sex"),
-        height_cm: optionalNumber("height_cm"),
-        start_weight_kg: optionalNumber("start_weight_kg"),
-        activity_level: f.get("activity_level"),
-        goal_mode: f.get("goal_mode"),
-        calorie_target_override: optionalNumber("calorie_target_override"),
-        protein_target_g: optionalNumber("protein_target_g"),
-        carbs_target_g: optionalNumber("carbs_target_g"),
-        fat_target_g: optionalNumber("fat_target_g"),
-        _stages: stages,
-        _weightTrend: settingsWeightTrend
-      };
-      const draftGoal = calculateNutrition(draftProfile, Number(latestWeight?.weight_kg) || draftProfile.start_weight_kg);
-      const preview = document.querySelector("#settingsGoalPreview");
-      if (preview) preview.outerHTML = renderSettingsNutritionPreview(draftGoal);
-    };
-    profileForm.addEventListener("input", refreshNutritionPreview);
-    profileForm.addEventListener("change", refreshNutritionPreview);
-
     profileForm.onsubmit = async event => {
       event.preventDefault();
+      if (!renderIsCurrent() || !profileForm.isConnected) return;
       const f = new FormData(profileForm);
-
-      const optionalNumber = name => {
-        const value = f.get(name);
-        return value === "" || value === null ? null : Number(value);
-      };
-      const profilePayload = {
-        display_name: f.get("display_name"),
-        birth_date: f.get("birth_date") || null,
-        sex: f.get("sex"),
-        height_cm: Number(f.get("height_cm")),
-        start_weight_kg: Number(f.get("start_weight_kg")),
-        target_weight_kg: Number(stages.length ? [...stages].sort((a,b)=>a.target_date.localeCompare(b.target_date)).at(-1).target_weight_kg : (profile?.target_weight_kg ?? f.get("start_weight_kg"))),
-        target_body_fat_pct: optionalNumber("target_body_fat_pct"),
-        activity_level: f.get("activity_level"),
-        goal_mode: f.get("goal_mode"),
-        target_date: profile?.target_date || null,
-        weekly_change_kg: profile?.weekly_change_kg ?? null,
-        calorie_target_override: optionalNumber("calorie_target_override"),
-        protein_target_g: optionalNumber("protein_target_g"),
-        carbs_target_g: optionalNumber("carbs_target_g"),
-        fat_target_g: optionalNumber("fat_target_g"),
+      const submit = profileForm.querySelector('[type="submit"]');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      const basicPayload = {
+        display_name: f.get("display_name"), birth_date: f.get("birth_date") || null,
+        sex: f.get("sex"), height_cm: Number(f.get("height_cm")),
+        start_weight_kg: Number(f.get("start_weight_kg")), activity_level: f.get("activity_level"),
         updated_at: new Date().toISOString()
       };
-      const profileWrite = profile
-        ? supabase.from("profiles").update(profilePayload)
-            .eq("id", currentUser.id).select("id").maybeSingle()
-        : supabase.from("profiles").insert({ ...profilePayload, id: currentUser.id })
-            .select("id").single();
-      const { data: savedProfile, error } = await profileWrite;
+      try {
+        const write = profile
+          ? supabase.from("profiles").update(basicPayload).eq("id", renderUserId).select("id").maybeSingle()
+          : supabase.from("profiles").insert({ ...basicPayload, id: renderUserId,
+              target_weight_kg: Number(stages.length ? [...stages].sort((a,b)=>a.target_date.localeCompare(b.target_date)).at(-1).target_weight_kg : f.get("start_weight_kg")),
+              goal_mode: "lose", target_date: null, weekly_change_kg: null,
+              target_body_fat_pct: null, calorie_target_override: null, protein_target_g: null,
+              carbs_target_g: null, fat_target_g: null }).select("id").single();
+        const {data:saved,error} = await write;
+        if (!renderIsCurrent()) return;
+        if (error || !saved) throw Error(error?.message || "找不到可更新的個人資料");
+        const {data:verified,error:verifyError} = await supabase.from("profiles").select("birth_date,sex,height_cm,start_weight_kg,display_name,activity_level").eq("id",renderUserId).single();
+        if (!renderIsCurrent()) return;
+        if (verifyError || !verified || Object.entries(basicPayload).filter(([key])=>key!=="updated_at").some(([key,value])=>typeof value==="number"?Number(verified[key])!==value:String(verified[key]??"")!==String(value??""))) throw Error("儲存後驗證失敗，請重新整理確認。");
+        showMessage("基本資料已儲存！");
+        await showApp();
+      } catch(error) { if (renderIsCurrent()) showMessage("儲存失敗："+error.message); }
+      finally { if (submit.isConnected) submit.disabled=false; }
+    };
+  }
 
-      if (error) return showMessage("儲存失敗：" + error.message);
-      if (!savedProfile) return showMessage("找不到可更新的個人資料，請重新整理後再儲存。");
-      const {data: verified, error: verifyError} = await supabase.from("profiles")
-        .select("birth_date,sex,height_cm,start_weight_kg").eq("id",currentUser.id).single();
-      if (verifyError || verified?.birth_date !== f.get("birth_date") || verified?.sex !== f.get("sex")) {
-        return showMessage("儲存後驗證失敗，請重新整理再試；若持續發生請回報。");
-      }
-      showMessage("個人設定已儲存並驗證成功！");
-
-      await showApp();
+  const coachGoalForm = app.querySelector("#coachGoalForm");
+  if (coachGoalForm) {
+    const readGoalFields = () => {
+      const f = new FormData(coachGoalForm);
+      const optionalNumber = key => f.get(key)==="" || f.get(key)===null ? null : Number(f.get(key));
+      return { goal_mode: f.get("goal_mode"), target_body_fat_pct: optionalNumber("target_body_fat_pct"),
+        calorie_target_override: optionalNumber("calorie_target_override"), protein_target_g: optionalNumber("protein_target_g"),
+        carbs_target_g: optionalNumber("carbs_target_g"), fat_target_g: optionalNumber("fat_target_g") };
+    };
+    const status = coachGoalForm.querySelector("#coachGoalStatus");
+    const refreshNutritionPreview = () => {
+      if (!renderIsCurrent()) return;
+      const preview = app.querySelector("#coachGoalPreview");
+      if (!preview) return;
+      const wasOpen = preview.querySelector(".settings-goal-details")?.open;
+      const draft = {...profile,...readGoalFields(),_stages:stages,_weightTrend:coachWeightTrend};
+      preview.outerHTML = renderCoachNutritionPreview(calculateNutrition(draft, Number(latestWeight?.weight_kg)||draft.start_weight_kg));
+      const updated = app.querySelector("#coachGoalPreview");
+      if (wasOpen && updated.querySelector(".settings-goal-details")) updated.querySelector(".settings-goal-details").open = true;
+      updated.insertAdjacentHTML("afterbegin", '<p class="coach-draft-label" role="status">未儲存的目標預覽</p>');
+      status.textContent = "尚未儲存";
+    };
+    coachGoalForm.addEventListener("invalid", event => { const details=event.target.closest(".coach-custom-nutrition"); if(details)details.open=true; }, true);
+    coachGoalForm.addEventListener("input", refreshNutritionPreview);
+    coachGoalForm.addEventListener("change", refreshNutritionPreview);
+    coachGoalForm.onsubmit = async event => {
+      event.preventDefault();
+      if (!renderIsCurrent() || !coachGoalForm.isConnected) return;
+      const submit = coachGoalForm.querySelector('[type="submit"]');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      const payload = readGoalFields();
+      status.textContent = "正在儲存…";
+      try {
+        const {data:saved,error} = await supabase.from("profiles").update({...payload,updated_at:new Date().toISOString()}).eq("id",renderUserId).select(Object.keys(payload).join(",")).maybeSingle();
+        if (!renderIsCurrent()) return;
+        if (error || !saved) throw Error(error?.message || "找不到個人資料");
+        if (Object.entries(payload).some(([key,value])=>value===null?saved[key]!==null:typeof value==="number"?saved[key]===null||Number(saved[key])!==value:saved[key]!==value)) throw Error("儲存後驗證失敗，請重新整理確認。");
+        showMessage("目標設定已儲存！");
+        await showApp();
+      } catch(error) { if (renderIsCurrent()) status.textContent = "儲存失敗："+error.message; }
+      finally { if (submit.isConnected) submit.disabled=false; }
     };
   }
 
@@ -1590,6 +1584,7 @@ async function showApp() {
     updateStagePace();
     stageForm.onsubmit = async event => {
       event.preventDefault();
+      if (!renderIsCurrent() || !stageForm.isConnected) return;
       const f = new FormData(stageForm);
       const stageId = f.get("stage_id");
       const targetDate = String(f.get("target_date"));
@@ -1600,7 +1595,7 @@ async function showApp() {
       }
 
       const payload = {
-        user_id: currentUser.id,
+        user_id: renderUserId,
         stage_name: stageName,
         target_weight_kg: Number(f.get("target_weight_kg")),
         target_date: targetDate,
@@ -1611,15 +1606,22 @@ async function showApp() {
       };
 
       const query = stageId
-        ? supabase.from("goal_stages").update(payload).eq("id", stageId)
+        ? supabase.from("goal_stages").update(payload).eq("id", stageId).eq("user_id",renderUserId)
         : supabase.from("goal_stages").insert(payload);
 
-      const { error } = await query;
-
-      if (error) return showMessage(error.message);
+      const submit = stageForm.querySelector('[type="submit"]');
+      if (submit.disabled) return;
+      submit.disabled = true;
+      let saved, error;
+      try { ({data:saved,error} = await query.select("id").maybeSingle()); }
+      catch(err) { error=err; }
+      finally { if (submit.isConnected) submit.disabled=false; }
+      if (!renderIsCurrent()) return;
+      if (error || !saved) return showMessage(error?.message || "找不到可儲存的階段");
 
       showMessage(stageId ? "階段已更新！" : "階段已新增！");
       await showApp();
+      if (currentUser?.id === renderUserId && currentTab === "coach") { const panel = app.querySelector("#coachStagePanel"); if (panel) panel.open = true; }
     };
 
     document.querySelector("#cancelStage").onclick = () => {
@@ -1650,17 +1652,19 @@ async function showApp() {
 
     document.querySelectorAll(".delete-stage").forEach(button => {
       button.onclick = async () => {
-        if (!confirm("確定要刪除這個階段嗎？")) return;
+        if (!renderIsCurrent() || button.disabled || !confirm("確定要刪除這個階段嗎？")) return;
+        button.disabled = true;
 
-        const { error } = await supabase
-          .from("goal_stages")
-          .delete()
-          .eq("id", button.dataset.id);
-
-        if (error) return showMessage(error.message);
+        let saved,error;
+        try { ({data:saved,error} = await supabase.from("goal_stages").delete().eq("id",button.dataset.id).eq("user_id",renderUserId).select("id").maybeSingle()); }
+        catch(err) { error=err; }
+        finally { if (button.isConnected) button.disabled=false; }
+        if (!renderIsCurrent()) return;
+        if (error || !saved) return showMessage(error?.message || "找不到可刪除的階段");
 
         showMessage("階段已刪除。");
         await showApp();
+        if (currentUser?.id === renderUserId && currentTab === "coach") { const panel = app.querySelector("#coachStagePanel"); if (panel) panel.open = true; }
       };
     });
   }
@@ -1783,7 +1787,7 @@ function applySessionUser(nextUser, nextSessionId = null) {
     profile = null; stages = []; latestWeight = null;
     pendingHealthImport = null; pendingFoodPhoto = null; pendingFoodAnalysis = null;
     if (oldId) {
-      diarySelection = null; mealDeepLink = null; activityDeepLink = null; coachDeepLinkDate = null; overviewDate = null;
+      diarySelection = null; mealDeepLink = null; activityDeepLink = null; weightDeepLink = null; coachDeepLinkDate = null; overviewDate = null;
       currentTab = "home"; settingsReturnTab = "home"; passwordRecovery = false;
       localStorage.setItem("msj-current-tab", "home");
       // Remove previous account's view immediately, before any new data loads.

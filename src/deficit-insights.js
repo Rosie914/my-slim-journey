@@ -58,10 +58,7 @@ export function summarizeWeekDeficit(meals, goal, referenceDate, now = today(), 
     const activity = summarizeDay(activityRows);
     // Use only a real Apple daily summary as a source of TOTAL; individual workouts
     // and Apple Move are separate metrics and must not be added again.
-    const dailyHealth = activityRows.filter(row => row.activity_type === 'Apple 健康每日摘要')
-      .sort((a,b) => Date.parse(b.created_at || b.logged_at) - Date.parse(a.created_at || a.logged_at));
-    const totalRecord = dailyHealth.find(row => positive(row.total_calories));
-    const totalCalories = totalRecord ? Math.round(Number(totalRecord.total_calories)) : null;
+    const totalCalories = activity.totalCalories===null ? null : Math.round(activity.totalCalories);
     const source = totalCalories !== null ? 'apple_total' : 'estimated';
     const exerciseMissing = activity.workouts.some(row => !positive(row.calories_burned));
     const loggedWorkout = activity.workoutCalories === null ? 0 : Math.round(activity.workoutCalories);

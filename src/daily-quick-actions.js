@@ -25,8 +25,8 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goM
   host=document.createElement('section');host.id='msjDailyQuick';host.className='card msj-daily-quick';
   host.innerHTML=`<div class="msj-quick-title"><h2>快速記錄</h2><small>今天吃過的、做過的，少打幾個字</small></div>
     <div class="msj-quick-grid"><button type="button" data-quick="meal"><span aria-hidden="true">🥐</span><b>記錄飲食</b><small>最近／常吃食物</small></button>
-    <button type="button" data-quick="workout"><span aria-hidden="true">♡</span><b>最近運動</b><small>再記錄一次</small></button>
-    <button type="button" data-quick="weight"><span aria-hidden="true">⚖</span><b>記錄體重</b><small>立即填寫</small></button></div>
+    <button type="button" data-quick="workout"><svg class="msj-quick-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="5" height="14" rx="1.5"/><rect x="23" y="9" width="5" height="14" rx="1.5"/><path d="M9 13h14M9 19h14M4 13H2v6h2m24-6h2v6h-2"/></svg><b>記錄運動</b><small>最近／新增運動</small></button>
+    <button type="button" data-quick="weight"><svg class="msj-quick-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="24" height="24" rx="5"/><path d="M10 12a6 6 0 0 1 12 0v2H10zm6 0 2-3M11 23h2m6 0h2"/></svg><b>記錄體重</b><small>立即填寫</small></button></div>
     <p class="msj-quick-hint">快速複製前會確認日期與內容，不會直接重複新增。</p>`;
   const anchor=home.querySelector('.home-nutrition');if(anchor)anchor.insertAdjacentElement('afterend',host);else home.prepend(host);
   let busy=false;
@@ -146,13 +146,12 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goM
     const rows=await ensureRows(db.from('activity_logs').select('id,activity_type,duration_minutes,calories_burned,steps,logged_at,notes')
       .eq('user_id',uid).neq('activity_type','Apple 健康每日摘要').lt('logged_at',start(selectedDate)).order('logged_at',{ascending:false}).limit(45));
     const chosen=rows.find(row=>row.activity_type && !(String(row.notes||'').match(/Apple.*(?:匯入|同步)|HealthKit/i)));
-    if(!chosen){showError('先記錄一筆運動，之後就能快速重新記錄。');return;}
     const dlg=dialogHost();
-    showDialog(dlg,`<form class="msj-quick-form"><h3>快速記錄最近運動</h3><p>新增到 ${h(selectedDate)} · 請確認這次真的有做這項運動</p>
-      <label>活動名稱<input name="activity_type" maxlength="80" required value="${h(chosen.activity_type)}"></label>
-      <div class="msj-quick-pair"><label>分鐘<input name="minutes" type="number" min="1" max="1440" step="1" required value="${h(chosen.duration_minutes||30)}"></label>
-      <label>消耗熱量（選填）<input name="calories" type="number" min="0" step="1" value="${h(chosen.calories_burned??'')}"></label></div>
-      <p class="msj-quick-hint">消耗數值沿用上次估算，請依這次實際運動調整；不會自動增加可吃熱量。</p>
+    showDialog(dlg,`<form class="msj-quick-form"><h3>${chosen?"快速記錄最近運動":"新增運動"}</h3><p>新增到 ${h(selectedDate)} · 請確認這次真的有做這項運動</p>
+      <label>活動名稱<input name="activity_type" maxlength="80" required value="${h(chosen?.activity_type??'')}"></label>
+      <div class="msj-quick-pair"><label>分鐘<input name="minutes" type="number" min="1" max="1440" step="1" required value="${h(chosen?.duration_minutes||30)}"></label>
+      <label>消耗熱量（選填）<input name="calories" type="number" min="0" step="1" value="${h(chosen?.calories_burned??'')}"></label></div>
+      <p class="msj-quick-hint">${chosen?"消耗數值沿用上次估算，請依這次實際運動調整；不會自動增加可吃熱量。":"依本次實際運動填寫；消耗熱量不確定可留空。"}</p>
       <div class="msj-quick-buttons"><button type="button" data-quick-cancel>取消</button><button type="submit">確認新增</button></div><p data-quick-status role="status"></p></form>`);
     const form=dlg.querySelector('form');form.onsubmit=async ev=>{
       ev.preventDefault();const btn=form.querySelector('[type=submit]');btn.disabled=true;
@@ -167,7 +166,7 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goM
         if(similar.length&&!confirm('當天已經有非常相近的運動紀錄。確認這是另一場不同的運動，仍要新增嗎？')){btn.disabled=false;return;}
         status(dlg,'儲存中…');const when=new Date(`${selectedDate}T${selectedDate===today()?timeNow():'12:00'}:00+08:00`).toISOString();
         const {error}=await db.from('activity_logs').insert({user_id:uid,activity_type:type,duration_minutes:minutes,
-          calories_burned:kcal,steps:null,logged_at:when,notes:'快速記錄｜參考最近一次運動'});
+          calories_burned:kcal,steps:null,logged_at:when,notes:chosen?'快速記錄｜參考最近一次運動':'快速記錄｜新增運動'});
         if(error)throw error;dlg.close();await onSaved?.();
       }catch(error){status(dlg,`儲存失敗：${error.message||'請稍後再試'}`);btn.disabled=false;}
     };
@@ -210,10 +209,7 @@ export function mountActivityDedupeView(db,uid){
       const rows=await loadRows(day,day);if(version!==seq||!stats.isConnected||getSelected()!==day)return;
       const result=summarizeDay(rows);
       // Apple TOTAL belongs to the daily summary, not workout rows.
-      const totals=rows.filter(row=>row.activity_type==='Apple 健康每日摘要' && row.total_calories!==null && row.total_calories!==undefined &&
-        Number.isFinite(Number(row.total_calories)) && Number(row.total_calories)>=0)
-        .sort((a,b)=>Date.parse(b.created_at||b.logged_at)-Date.parse(a.created_at||a.logged_at));
-      const total=totals.length?Number(totals[0].total_calories):null;
+      const total=result.totalCalories;
       const activityMetrics=stats.querySelector('.an-activity-metrics');
       if(activityMetrics){
         let totalTile=stats.querySelector('.msj-activity-day-total');

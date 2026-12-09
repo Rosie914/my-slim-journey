@@ -1,0 +1,31 @@
+/* V7.1 information architecture: goal strategy belongs to Coach. */
+#app .msj-quick-grid .msj-quick-icon{width:29px;height:29px;flex:none;display:block;margin:0 0 2px;}
+#app .msj-quick-grid button[data-quick="meal"]>span{display:grid;place-items:center;height:31px;margin-bottom:2px;}
+#app #coachGoalPreview .settings-goal-stats>div:nth-child(1){background:var(--journey-lilac);color:var(--journey-lilac-ink)}
+#app #coachGoalPreview .settings-goal-stats>div:nth-child(2){background:var(--journey-sage);color:var(--journey-sage-ink)}
+#app #coachGoalPreview .settings-goal-stats>div:nth-child(3){background:var(--journey-amber)}
+#app #coachGoalPreview .settings-goal-stats>div:nth-child(4){background:var(--journey-rose);color:var(--journey-rose-ink)}
+#app #coachGoalPreview .settings-goal-stats :is(span,b){color:inherit;overflow-wrap:anywhere}
+#app #coachGoalPreview .settings-goal-stats b{font-size:clamp(15px,4.4vw,21px);font-variant-numeric:tabular-nums}
+#app .coach-draft-label{font-size:12px;font-weight:650;color:var(--journey-lilac-ink);margin:0}
+#app :is(.coach-stage-panel,.coach-goal-editor)>summary>span{min-width:0;flex:1}
+#app :is(.coach-stage-panel,.coach-goal-editor)>summary>small{overflow-wrap:anywhere;max-width:42%}
+#app .coach-settings-link{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;min-height:62px;gap:10px;border:1px solid var(--journey-line);border-radius:16px;background:var(--journey-lilac);color:var(--journey-lilac-ink);padding:12px 16px;margin-bottom:16px;box-shadow:none}
+#app .coach-settings-link>span:first-child{display:grid;gap:4px;min-width:0}#app .coach-settings-link small{font-weight:400;font-size:12px;line-height:1.5}#app .coach-settings-link>span:last-child{font-size:25px}
+#app .coach-custom-nutrition[open]>summary{margin-bottom:12px}
+#app .coach-custom-nutrition label{margin-top:9px}
+#app #coachStagePanel .stage-row h3{overflow-wrap:anywhere}
+#app #coachStagePanel .stage-row button{min-height:44px}
+#app #coachGoalPreview .settings-goal-heading{flex-wrap:wrap}
+@media(max-width:360px){#app .coach-stage-panel>summary>small{max-width:38%}#app .msj-quick-grid .msj-quick-icon{width:26px;height:26px}}
+
+#app .account-identity{background:var(--journey-paper);border-color:var(--journey-line);border-radius:20px}#app .account-identity p{overflow-wrap:anywhere}
+#app .app-account .account-group-title{margin:18px 0 3px;color:var(--journey-muted);font-size:12px;font-weight:700;letter-spacing:.03em}#app .app-account .account-group-title:first-child{margin-top:0}
+#app .app-account #logout{margin-top:20px}
+#app .settings-goal-details .muted{font-size:12px;line-height:1.6;color:var(--journey-muted)}
+
+/* V7.2: retain layout during date loads but never show old values under a new date. */
+#app .msj-day-pending{visibility:hidden;pointer-events:none}
+#app .msj-overview-picker-footer{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;min-height:28px}
+#app #msjHomeToday{width:auto;min-height:34px;padding:5px 10px;margin:4px 0 0;border-radius:10px;font-size:12px;color:var(--journey-lilac-ink);background:var(--journey-lilac);box-shadow:none}
+#app #overview-page:has(.msj-day-pending) #msjHomeDateStatus{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(105px + env(safe-area-inset-bottom));z-index:6;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;padding:10px 14px;border:1px solid var(--journey-line);border-radius:12px;background:var(--journey-paper);color:var(--journey-lilac-ink);box-shadow:0 3px 18px rgba(70,55,72,.09);pointer-events:none}
