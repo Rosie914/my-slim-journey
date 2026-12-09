@@ -393,7 +393,7 @@ async function getRows(table, dateColumn) {
 function showLogin() {
   app.innerHTML = `
     <div class="login-page">
-      <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/boot-croissant.png" alt="" width="108" height="76"></div>
+      <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/diet-mascot.svg" alt="" width="108" height="80"></div>
       <h1>My Slim Journey</h1>
       <p>每天一點點，走向更好的自己。</p>
 
@@ -420,7 +420,7 @@ function showLogin() {
         <button type="button" id="forgotPassword" class="text-button">忘記密碼？</button>
       </form>
       <p id="message" class="login-message" role="status" aria-live="polite"></p>
-      <p class="login-terms">繼續即表示你同意服務條款與隱私權政策。</p>
+      <p class="login-terms">登入用於管理個人紀錄；AI 資料傳輸另行確認。正式服務條款與隱私政策尚待公告。</p>
     </div>
   `;
 
@@ -465,7 +465,8 @@ function showLogin() {
       if (error) throw error;
       await refresh();
     } catch (error) {
-      document.querySelector("#message").textContent = error.message || "登入失敗，請檢查網路後重試。";
+      const message = document.querySelector("#message");
+      if (message && submit.isConnected) message.textContent = error.message || "登入失敗，請檢查網路後重試。";
       submit.disabled = false;
       submit.textContent = "登入";
     }
@@ -1799,10 +1800,17 @@ function applySessionUser(nextUser, nextSessionId = null) {
 }
 async function refresh() {
   const revision = authRevision;
-  const { data, error } = await supabase.auth.getSession();
+  let result;
+  try { result = await supabase.auth.getSession(); } catch (error) { result = { error }; }
   if (revision !== authRevision) return;
-  if (error) { applySessionUser(null); showLogin(); return; }
-  applySessionUser(data.session?.user || null, sessionId(data.session));
+  if (result?.error || !result?.data) {
+    // Read failure is not a confirmed logout. Keep persisted credentials and drafts untouched.
+    appRenderGeneration++;
+    app.innerHTML = `<div class="login-page"><div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/diet-mascot.svg" width="108" height="80" alt=""></div><h1>暫時無法確認登入</h1><p role="status">請檢查網路後重試。這不代表帳號已登出，紀錄與草稿不會被清除。</p><button type="button" id="msjRetrySession">重新連線</button></div>`;
+    app.querySelector('#msjRetrySession').onclick = event => {event.currentTarget.disabled=true;void refresh();};
+    return;
+  }
+  applySessionUser(result.data.session?.user || null, sessionId(result.data.session));
   await showApp();
 }
 

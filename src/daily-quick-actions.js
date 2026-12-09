@@ -23,7 +23,7 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goM
   const home=document.querySelector('.home-dashboard');if(!home)return;
   let host=home.querySelector('#msjDailyQuick');if(host)return;
   host=document.createElement('section');host.id='msjDailyQuick';host.className='card msj-daily-quick';
-  host.innerHTML=`<div class="msj-quick-title"><h2>快速記錄</h2><small>今天吃過的、做過的，少打幾個字</small></div>
+  host.innerHTML=`<div class="msj-quick-title"><h2>快速記錄</h2></div>
     <div class="msj-quick-grid"><button type="button" data-quick="meal"><span aria-hidden="true">🥐</span><b>記錄飲食</b><small>最近／常吃食物</small></button>
     <button type="button" data-quick="workout"><svg class="msj-quick-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="5" height="14" rx="1.5"/><rect x="23" y="9" width="5" height="14" rx="1.5"/><path d="M9 13h14M9 19h14M4 13H2v6h2m24-6h2v6h-2"/></svg><b>記錄運動</b><small>最近／新增運動</small></button>
     <button type="button" data-quick="weight"><svg class="msj-quick-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="24" height="24" rx="5"/><path d="M10 12a6 6 0 0 1 12 0v2H10zm6 0 2-3M11 23h2m6 0h2"/></svg><b>記錄體重</b><small>立即填寫</small></button></div>

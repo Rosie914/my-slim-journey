@@ -29,14 +29,21 @@ function copyItem(item,portion,factor){
  return o;
 }
 function candidatesFor(segment,personal){
- let matchedName=false, incompatible=false, list=[];
+ let matchedName=false, incompatible=false, requireConfirmation=false, list=[];
  for(const entry of personal){
   const item=entry?.item;if(!item)continue;
   const name=normalizeFood(item.food_name),brand=normalizeFood(entry.brand);
   if(!name)continue;
   const full=brand&&!name.startsWith(brand)?brand+name:name;
-  let suffix=splitPortion(segment,full);const qualified=full!==name&&suffix!==null;
-  if(suffix===null)suffix=splitPortion(segment,name);
+  const exactFull=segment===full, exactName=segment===name;
+  let suffix=exactFull||exactName?null:splitPortion(segment,full);const qualified=full!==name&&(suffix!==null||exactFull);
+  if(suffix===null&&!exactFull&&!exactName)suffix=splitPortion(segment,name);
+  if(suffix===null&&(exactFull||exactName)){
+   // Name only: present the actual previous portion, never assume today's amount.
+   matchedName=true;requireConfirmation=true;
+   if(!normalizeFood(item.quantity)||core.some(k=>!valid(item[k]))||metrics.some(k=>item[k]!=null&&!valid(item[k]))){incompatible=true;continue;}
+   suffix=normalizeFood(item.quantity);
+  }
   if(suffix===null)continue;
   // Record even an unusable known name, so a generic reference cannot silently replace it.
   const old=normalizeFood(item.quantity),to=parseFoodPortion(suffix);
@@ -61,7 +68,7 @@ function candidatesFor(segment,personal){
   // For exactly equal nutrition, prefer the explicitly saved favorite. No averaging.
   if(!prev||(!prev.favorite&&c.favorite))unique.set(signature,c);
  }
- return {matchedName,candidates:[...unique.values()],incompatible};
+ return {matchedName,candidates:[...unique.values()],incompatible,requireConfirmation};
 }
 function basicFor(segment){
  for(const [name,[weight,kcal,protein,carbs,fat,units]] of Object.entries(basics)){
@@ -86,11 +93,11 @@ export function resolveFoodMemory(text,personal=[],{date,today,mealType}={}){
   const meal=phrase.match(/^(早餐|午餐|晚餐|點心)(?!店|餐廳|吧|券|組合|套餐)[：:\s]*/);
   if(meal){if(mealType&&mealNames[meal[1]]!==mealType)return {kind:'meal_mismatch',groups:[],meal:meal[1]};phrase=phrase.slice(meal[0].length);}
   phrase=normalizeFood(phrase.replace(/^(?:我吃了|吃了|我吃|吃)[：:\s]*/,''));
-  const {matchedName,candidates,incompatible}=candidatesFor(phrase,personal);
+  const {matchedName,candidates,incompatible,requireConfirmation}=candidatesFor(phrase,personal);
   if(!candidates.length&&!matchedName){const basic=basicFor(phrase);if(basic)candidates.push(basic);}
-  groups.push({text:original,candidates,incompatible});
+  groups.push({text:original,candidates,incompatible,requireConfirmation});
  }
- if(groups.some(g=>g.candidates.length>1||g.incompatible&&g.candidates.length))return {kind:'ambiguous',groups};
+ if(groups.some(g=>g.candidates.length>1||(g.incompatible||g.requireConfirmation)&&g.candidates.length))return {kind:'ambiguous',groups};
  if(groups.some(g=>!g.candidates.length))return {kind:'unresolved',groups};
  return {kind:'matched',groups,items:groups.map(g=>g.candidates[0].item)};
 }
