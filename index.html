@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#F5F2EF">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="My Slim Journey">
+  <meta name="apple-mobile-web-app-title" content="My Diet">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=8">
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=8">
-  <title>My Slim Journey</title>
+  <link rel="apple-touch-icon" sizes="180x180" href="/diet-icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/diet-icon-192.png">
+  <title>My Diet · My Slim Journey</title>
   <style>
     /* Critical loading UI: visible before the app bundle downloads or authentication finishes. */
     #msj-boot-screen {
@@ -27,42 +27,53 @@
       transition: opacity .28s ease, visibility .28s ease;
     }
     #msj-boot-screen.msj-boot-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-    .msj-boot-content { width: min(84vw, 360px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; transform: translateY(-2vh); position: relative; }
-    .msj-boot-orb { position: absolute; border-radius: 999px; pointer-events: none; }
-    .msj-boot-orb.one { width: 148px; height: 148px; top: 24px; left: 18px; background: radial-gradient(circle, rgba(247, 215, 194, .75) 0%, rgba(247, 215, 194, 0) 72%); animation: msj-boot-orb-1 5.5s ease-in-out infinite; }
-    .msj-boot-orb.two { width: 118px; height: 118px; top: 98px; right: 8px; background: radial-gradient(circle, rgba(223, 211, 233, .72) 0%, rgba(223, 211, 233, 0) 70%); animation: msj-boot-orb-2 6.5s ease-in-out infinite; }
-    .msj-boot-logo-wrap { position: relative; width: clamp(176px, 48vw, 228px); aspect-ratio:1; display: grid; place-items: center; margin-bottom: 10px; }
-    .msj-boot-logo-wrap::before { content: ""; position: absolute; width: 88%; height: 88%; border-radius: 32%; background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.96), rgba(251,245,241,.94) 58%, rgba(234,224,235,.86) 100%); box-shadow: 0 24px 48px rgba(171, 145, 171, .18); animation: msj-boot-breathe 3.4s ease-in-out infinite; }
-    .msj-boot-logo-wrap::after { content: "✦"; position: absolute; right: 10%; top: 8%; color: #d5c4db; font-size: 16px; animation: msj-boot-twinkle 2.1s ease-in-out infinite; }
-    .msj-boot-logo { position: relative; z-index: 1; width: clamp(148px, 41vw, 190px); height: auto; object-fit: contain; display: block; filter: drop-shadow(0 14px 22px rgba(193, 133, 83, .16)); animation: msj-boot-float 3.1s ease-in-out infinite; }
-    .msj-boot-name { font-size: clamp(24px, 6vw, 28px); font-weight: 760; letter-spacing: -.7px; margin: 10px 0 0; line-height: 1.2; }
-    .msj-boot-caption { color: #7B6D79; font-size: 12px; font-weight: 600; letter-spacing: 1.35px; margin: 8px 0 0; }
-    .msj-boot-dots { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 26px; height: 14px; }
-    .msj-boot-dots span { width: 8px; height: 8px; border-radius: 50%; background: linear-gradient(180deg, #9B87A7 0%, #B79CB9 100%); box-shadow: 0 2px 8px rgba(155, 135, 167, .28); animation: msj-boot-dot 1.2s infinite ease-in-out; }
-    .msj-boot-dots span:nth-child(2) { animation-delay: .15s; }
-    .msj-boot-dots span:nth-child(3) { animation-delay: .3s; }
-    @keyframes msj-boot-dot { 0%, 70%, 100% { transform: translateY(0) scale(.9); opacity: .45; } 35% { transform: translateY(-6px) scale(1.05); opacity: 1; } }
-    @keyframes msj-boot-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-    @keyframes msj-boot-breathe { 0%, 100% { transform: scale(1); opacity: .96; } 50% { transform: scale(1.035); opacity: 1; } }
-    @keyframes msj-boot-twinkle { 0%, 100% { transform: scale(.95); opacity: .55; } 50% { transform: scale(1.15); opacity: 1; } }
-    @keyframes msj-boot-orb-1 { 0%, 100% { transform: translate3d(0,0,0); opacity: .8; } 50% { transform: translate3d(10px,-8px,0); opacity: .95; } }
-    @keyframes msj-boot-orb-2 { 0%, 100% { transform: translate3d(0,0,0); opacity: .68; } 50% { transform: translate3d(-8px,10px,0); opacity: .9; } }
+    .msj-boot-content { width:min(88vw,360px); display:flex; flex-direction:column; align-items:center; position:relative; transform:translateY(-2vh); }
+    .msj-boot-logo-wrap { position:relative; width:min(70vw,258px); aspect-ratio:1; display:grid; place-items:center; isolation:isolate; }
+    .msj-boot-logo-wrap::before { content:""; position:absolute; inset:5%; border-radius:50%; background:radial-gradient(circle,#FFF5DD 5%,#F3E0D7 43%,transparent 72%); animation:msj-halo 3.8s ease-in-out infinite; z-index:-1; }
+    .msj-boot-shadow { position:absolute; bottom:17%; width:50%; height:5%; background:#AC8A98; border-radius:50%; opacity:.18; filter:blur(5px); animation:msj-shadow 2.8s ease-in-out infinite; }
+    .msj-boot-logo { width:84%; height:auto; display:block; overflow:visible; animation:msj-boot-float 2.8s ease-in-out infinite; }
+    .mascot-eyes { transform-box:fill-box; transform-origin:center; animation:msj-blink 5.1s infinite; }
+    .msj-spark { position:absolute; color:#B8A0BD; font-size:20px; line-height:1; animation:msj-spark 2.4s ease-in-out infinite; }
+    .msj-spark.s1 { top:16%; right:9%; } .msj-spark.s2 { top:29%; left:4%; font-size:13px; animation-delay:.65s; color:#C5A27B; } .msj-spark.s3 { bottom:22%; right:4%; font-size:12px; animation-delay:1.1s; }
+    .msj-boot-name { font-size:clamp(24px,6vw,28px); font-weight:760; letter-spacing:-.7px; margin:5px 0 0; line-height:1.2; }
+    .msj-boot-caption { color:#7B6D79; font-size:11px; font-weight:600; letter-spacing:1.35px; margin:9px 0 0; }
+    .msj-boot-dots { width:100px; height:4px; border-radius:99px; background:#E7DEE7; overflow:hidden; margin-top:26px; }
+    .msj-boot-dots::after { content:""; display:block; width:40%; height:100%; border-radius:99px; background:linear-gradient(90deg,#C7A1AC,#95859F); animation:msj-rail 1.65s ease-in-out infinite; }
+    .msj-boot-status { font-size:11px; color:#7B6D79; margin:10px 0 0; }
+    @keyframes msj-boot-float { 0%,100%{transform:translateY(0) rotate(-2deg)} 50%{transform:translateY(-12px) rotate(2deg)} }
+    @keyframes msj-blink { 0%,42%,47%,100%{transform:scaleY(1)} 44%,45%{transform:scaleY(.12)} }
+    @keyframes msj-halo { 0%,100%{opacity:.75;transform:scale(.92)} 50%{opacity:1;transform:scale(1.1)} }
+    @keyframes msj-shadow { 0%,100%{transform:scaleX(1);opacity:.18} 50%{transform:scaleX(.78);opacity:.09} }
+    @keyframes msj-spark { 0%,100%{opacity:.28;transform:translateY(2px) scale(.7)} 50%{opacity:1;transform:translateY(-4px) scale(1.2)} }
+    @keyframes msj-rail { from{transform:translateX(-105%)} to{transform:translateX(255%)} }
     #msj-boot-help { margin: 24px 0 0; font-size: 12px; line-height: 1.75; color: #6D646C; }
     #msj-boot-retry { border: 1px solid #D8CFDB; border-radius: 999px; background: #fff; color: #6E5E72; padding: 9px 20px; margin-top: 9px; font: inherit; font-size: 13px; }
-    @media (prefers-reduced-motion: reduce) { .msj-boot-dots span, .msj-boot-logo, .msj-boot-logo-wrap::before, .msj-boot-logo-wrap::after, .msj-boot-orb { animation: none; opacity: .9; } #msj-boot-screen { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { #msj-boot-screen, #msj-boot-screen *, #msj-boot-screen *::before, #msj-boot-screen *::after { animation:none!important;transition:none!important; } .msj-boot-dots::after{width:100%;opacity:.65} }
+    @media (max-height:520px){.msj-boot-logo-wrap{width:min(38vh,180px)} .msj-boot-dots{margin-top:16px} #msj-boot-help{margin-top:12px}}
+
   </style>
 </head>
 <body>
   <div id="msj-boot-screen" role="status" aria-live="polite" aria-label="My Slim Journey 載入中">
     <div class="msj-boot-content">
-      <span class="msj-boot-orb one" aria-hidden="true"></span>
-      <span class="msj-boot-orb two" aria-hidden="true"></span>
-      <div class="msj-boot-logo-wrap">
-        <img class="msj-boot-logo" src="/boot-croissant.png" fetchpriority="high" width="568" height="396" alt="微笑的手繪可頌">
+      <div class="msj-boot-logo-wrap" aria-hidden="true">
+        <div class="msj-boot-shadow"></div><span class="msj-spark s1">✦</span><span class="msj-spark s2">✧</span><span class="msj-spark s3">✦</span>
+        <svg class="msj-boot-logo" viewBox="0 0 156 116" xmlns="http://www.w3.org/2000/svg"><g stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" stroke="#9D6B34">
+<path d="M33 31 C16 25 6 32 10 44 C14 59 27 85 39 103 C46 114 56 103 62 88 L58 51 Z" fill="#DEAA6D"/>
+<path d="M124 31 C141 25 151 32 146 44 C142 59 129 85 117 103 C109 114 99 103 93 88 L98 51 Z" fill="#DEAA6D"/>
+<path d="M73 21 C61 7 42 10 34 22 C26 35 34 53 47 72 L63 88 L80 70 Z" fill="#E1B176"/>
+<path d="M83 21 C95 7 114 10 122 22 C130 35 122 53 109 72 L93 88 L76 70 Z" fill="#E1B176"/>
+<path d="M78 15 C64 12 59 41 60 64 C60 80 66 91 78 92 C91 92 97 81 97 64 C97 41 91 12 78 15Z" fill="#E8BA80" stroke="#B58045"/>
+<path d="M61 86 Q78 97 95 86" stroke="#9D6B34" fill="none" stroke-width="2.8"/>
+<g class="mascot-eyes" fill="#62432B" stroke="none"><ellipse cx="67" cy="59" rx="4" ry="5.5"/><ellipse cx="89" cy="59" rx="4" ry="5.5"/></g>
+<g fill="#E8A58D" stroke="none"><ellipse cx="57" cy="69" rx="6" ry="3.7"/><ellipse cx="99" cy="69" rx="6" ry="3.7"/></g>
+<path d="M72 71 Q78 77 84 71" stroke="#62432B" stroke-width="2.9" fill="none"/>
+</g></svg>
       </div>
       <div class="msj-boot-name">My Slim Journey</div>
       <p class="msj-boot-caption">EVERY LITTLE STEP COUNTS</p>
-      <div class="msj-boot-dots" aria-label="載入中"><span></span><span></span><span></span></div>
+      <div class="msj-boot-dots" aria-hidden="true"></div>
+      <p class="msj-boot-status">正在準備你的紀錄</p>
       <div id="msj-boot-help" hidden>
         載入時間有點長，請檢查網路連線。
         <div><button type="button" id="msj-boot-retry" onclick="location.reload()">重新整理</button></div>
