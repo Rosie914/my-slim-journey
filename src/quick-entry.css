@@ -41,3 +41,14 @@
 #app .diary-trash-actions{display:flex;gap:5px;flex-wrap:wrap}
 #app .diary-trash-actions button{min-height:44px;border:1px solid #e1d5e5;background:#f4eef6;color:#675273;border-radius:10px;padding:6px 10px;font-size:12px}
 #app .diary-trash-actions button:last-child{background:transparent;color:#817585}
+
+#app .msj-quick-meals{margin:4px 0 6px;padding:8px 10px;border:1px solid #e7dfe8;border-radius:14px;background:#faf7f8;min-width:0}
+#app .msj-quick-meal-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#app .msj-quick-meal-head h3{font-size:14px;color:#655768;margin:0}
+#app .msj-quick-meal-head button{min-height:44px;padding:5px 8px;color:#715b81;font-size:12px}
+#app .msj-quick-meal-scroll{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain;padding:2px 0 5px;min-width:0}
+#app .msj-quick-meal-scroll::-webkit-scrollbar{display:none}
+#app .msj-quick-meal-scroll button{flex:0 0 auto;max-width:160px;min-height:52px;padding:8px 11px;border:1px solid #e1d5e5;background:#fff;border-radius:12px;text-align:left;color:#65516f;scroll-snap-align:start;white-space:normal;overflow-wrap:anywhere}
+#app .msj-quick-meal-scroll b,#app .msj-quick-meal-scroll small{display:block;line-height:1.4}
+#app .msj-quick-meal-scroll small{font-size:11px;color:#817585}
+#app .ms-smart-combos>summary{min-height:44px;line-height:44px;font-weight:600;color:#655768;cursor:pointer}
