@@ -1,4 +1,5 @@
 import {hasRecordDraft,allowRecordReplace} from "./record-draft-guard.mjs";
+import {confirmedRecordId,activityRefreshFeedback} from "./record-operation-guard.mjs";
 import {readWorkoutFavorites,saveWorkoutFavorite,removeWorkoutFavorite,favoriteWorkoutChoices} from "./workout-favorites.mjs";
 import {durationWheelMarkup,mountDurationWheel} from "./duration-wheel.mjs";
 import "./duration-wheel.css";
@@ -43,7 +44,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
  if(tab==='weight'){
   const calendar=$('anWeightCalendar'),monthButton=$('anWeightMonth'),selectedLabel=$('anWeightSelected');
   const form=$('anWeightForm'),editor=$('anWeightEditor'),history=$('anWeightHistory'),stats=$('anWeightStats'),status=$('anWeightStatus'),today=localDate();
-  let selected=initialDate,month=initialDate.slice(0,7),calendarOpen=true,list=[],request=0,saving=false;
+  let selected=initialDate,month=initialDate.slice(0,7),calendarOpen=true,list=[],request=0,saving=false,monthState="loading";
   const dateLabel=value=>`${Number(value.slice(5,7))} 月 ${Number(value.slice(8,10))} 日`;
   const timeLabel=value=>new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
   function drawDay(){
@@ -58,20 +59,20 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    monthButton.textContent=`${month.slice(0,4)} 年 ${Number(month.slice(5,7))} 月 ${calendarOpen?'▾':'›'}`;
    monthButton.setAttribute('aria-expanded',String(calendarOpen));calendar.hidden=!calendarOpen;
    $('anWeightToday').hidden=selected===today;selectedLabel.textContent=`${selected.replaceAll('-','/')} · ${selected===today?'今天':dateLabel(selected)}`;
-   if(calendarOpen)calendar.innerHTML=activityCalendar(month,selected,today,list,'有體重紀錄');
-   drawDay();
+   if(calendarOpen)calendar.innerHTML=activityCalendar(month,selected,today,monthState==='ready'?list:[],'有體重紀錄');
+   if(monthState==='ready')drawDay();else{$('anWeightDayTitle').textContent=dateLabel(selected)+'體重';stats.textContent=monthState==='loading'?'正在讀取體重紀錄…':'暫時無法讀取體重紀錄，請重新整理後再試。';history.textContent='';}
   }
   async function loadMonth(focusDate=null){
-   const version=++request;stats.innerHTML='<p class="muted" role="status">載入體重紀錄…</p>';history.innerHTML='';
+   const version=++request;monthState='loading';drawCalendar();
    try{
     const [monthRows,trendRows]=await Promise.all([
      rows(db,'weight_logs',uid,'logged_at',dateStart(`${month}-01`),dateStart(`${shiftMonth(month,1)}-01`)),
      rows(db,'weight_logs',uid,'logged_at')
     ]);
     if(version!==request||!calendar.isConnected)return;
-    list=monthRows;$('anWeightCount').textContent=`${Math.min(trendRows.length,30)} 筆`;$('anWeightChart').innerHTML=lineChart(trendRows.slice(0,30));
+    list=monthRows;monthState='ready';$('anWeightCount').textContent=`${Math.min(trendRows.length,30)} 筆`;$('anWeightChart').innerHTML=lineChart(trendRows.slice(0,30));
     drawCalendar();if(focusDate)calendar.querySelector(`[data-date="${focusDate}"]`)?.focus();
-   }catch(error){if(version===request&&calendar.isConnected){status.textContent=`讀取體重紀錄失敗：${error.message}`;drawCalendar()}}
+   }catch(error){if(version===request&&calendar.isConnected){monthState='error';drawCalendar();$('anWeightCount').textContent='讀取失敗';$('anWeightChart').textContent='暫時無法讀取體重趨勢。';}}
   }
   async function selectDate(value,collapse=true,focusDate=false){
    if(saving)return;
@@ -89,22 +90,25 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   calendar.onclick=event=>{const day=event.target.closest('[data-date]');if(day)void selectDate(day.dataset.date,true)};
   calendar.onkeydown=event=>{const day=event.target.closest('[data-date]');if(!day)return;const weekday=new Date(`${day.dataset.date}T00:00:00Z`).getUTCDay();const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7,Home:-weekday,End:6-weekday};if(!(event.key in offsets))return;event.preventDefault();void selectDate(shiftDay(day.dataset.date,offsets[event.key]),false,true)};
   form.elements.logged_at.value=selected;
-  $('anWeightCancel').onclick=()=>{form.reset();delete form.dataset.editId;form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='';editor.open=false};
+  $('anWeightCancel').onclick=()=>{if(saving)return;form.reset();delete form.dataset.editId;form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='';editor.open=false};
   form.onsubmit=async event=>{
    event.preventDefault();if(saving)return;const f=new FormData(form),date=f.get('logged_at'),weight=n(f.get('weight_kg'));
    const payload={user_id:uid,weight_kg:weight,body_fat_pct:f.get("body_fat_pct")?Number(f.get("body_fat_pct")):null,logged_at:dateTime(date),notes:String(f.get('notes')||'').trim()||null};
+   const editId=form.dataset.editId;
+   if(editId){const original=list.find(row=>String(row.id)===editId);if(!original||localDate(original.logged_at)!==date){status.textContent='找不到原體重紀錄，請重新整理。';return;}payload.logged_at=original.logged_at;}
    saving=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='儲存中…';status.textContent='正在儲存體重紀錄…';
    try{
-    const query=form.dataset.editId?db.from('weight_logs').update(payload).eq('id',form.dataset.editId).eq('user_id',uid):db.from('weight_logs').insert(payload);
-    const {error}=await query;if(error)throw error;
+    const query=editId?db.from('weight_logs').update(payload).eq('id',editId).eq('user_id',uid):db.from('weight_logs').insert(payload);
+    const {data,error}=await query.select('id').maybeSingle();confirmedRecordId(data,error,editId||null);
     delete form.dataset.editId;form.reset();selected=date;month=date.slice(0,7);form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='體重紀錄已儲存。';await loadMonth();editor.open=false;
    }catch(error){status.textContent=`儲存失敗：${error.message}`}
    finally{saving=false;submit.disabled=false;if(!form.dataset.editId)submit.textContent='儲存體重'}
   };
   history.onclick=async event=>{
+   if(saving)return;
    const edit=event.target.closest('.an-edit-weight'),remove=event.target.closest('.an-delete-weight');
    if(edit){if(saving)return;const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;if(!allowRecordReplace(form,'weight',confirm,'有尚未儲存的紀錄，確定捨棄並編輯這筆？'))return;form.dataset.editId=item.id;form.elements.weight_kg.value=item.weight_kg;form.elements.body_fat_pct.value=item.body_fat_pct??"";form.elements.logged_at.value=selected;form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anWeightCancel').hidden=false;status.textContent=`正在編輯 ${fmt(item.weight_kg)} kg`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
-   if(remove){if(!confirm('確定刪除這筆體重紀錄？'))return;remove.disabled=true;try{const {error}=await db.from('weight_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid);if(error)throw error;status.textContent='體重紀錄已刪除。';await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{remove.disabled=false}}
+   if(remove){if(form.dataset.editId===remove.dataset.id){status.textContent='請先取消編輯，再刪除此筆體重紀錄。';return;}if(!confirm('確定刪除這筆體重紀錄？'))return;saving=true;remove.disabled=true;try{const {data,error}=await db.from('weight_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid).select('id').maybeSingle();confirmedRecordId(data,error,remove.dataset.id);status.textContent='體重紀錄已刪除。';await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{saving=false;remove.disabled=false}}
   };
   await loadMonth();
  }
@@ -160,12 +164,12 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
      .eq('user_id',uid).is('revoked_at',null).order('last_sync_at',{ascending:false,nullsFirst:false}).limit(1);
     if(error)throw error;
     const token=data?.[0];
-    if(!token){syncStatus.textContent='尚未設定 Apple 健康同步';return}
-    if(token.last_sync_error){syncStatus.textContent=`Apple 健康最近同步失敗：${token.last_sync_error}`;return}
-    if(!token.last_sync_at){syncStatus.textContent='Apple 健康尚無成功同步紀錄';return}
+    if(!token){syncStatus.textContent='尚未設定 Apple 健康同步';return true}
+    if(token.last_sync_error){syncStatus.textContent=`Apple 健康最近同步失敗：${token.last_sync_error}`;return true}
+    if(!token.last_sync_at){syncStatus.textContent='Apple 健康尚無成功同步紀錄';return true}
     const syncedAt=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(new Date(token.last_sync_at));
-    syncStatus.textContent=`Apple 健康最近成功同步：${syncedAt}`;
-   }catch(error){syncStatus.textContent=`同步狀態暫時無法讀取：${error.message}`}
+    syncStatus.textContent=`Apple 健康最近成功同步：${syncedAt}`;return true;
+   }catch(error){syncStatus.textContent=`同步狀態暫時無法讀取：${error.message}`;return false;}
   }
   function totalsForDay(dayLogs){
    const dailySummaries=dayLogs.filter(item=>item.activity_type===summaryName);
@@ -238,17 +242,18 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    void loadWeek(selected);
    try{
     const records=await rows(db,'activity_logs',uid,'logged_at',dateStart(`${month}-01`),dateStart(`${shiftMonth(month,1)}-01`));
-    if(version!==request||!calendar.isConnected)return;
+    if(version!==request||!calendar.isConnected)return false;
     list=records;
     monthState='ready';
     loadStatus.textContent='';
     drawCalendar();
     if(focusDate)calendar.querySelector(`[data-date="${focusDate}"]`)?.focus();
+    return true;
    }catch(error){
-    if(version!==request||!calendar.isConnected)return;
+    if(version!==request||!calendar.isConnected)return false;
     monthState='error';
     loadStatus.textContent=`本月活動紀錄載入失敗：${error.message}`;
-    drawCalendar();
+    drawCalendar();return false;
    }
   }
   async function selectDate(value,collapse=false,focusDate=false){
@@ -290,12 +295,14 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   void loadSyncStatus();
   $('anActivityRefresh').onclick=async()=>{
    const button=$('anActivityRefresh');
-   if(button.disabled)return;
+   if(button.disabled||saving)return;
    button.disabled=true;button.classList.add('is-loading');button.innerHTML='<span aria-hidden="true">↻</span> 更新中';
    loadStatus.textContent='正在重新讀取捷徑最近上傳的 Apple 健康資料…';
    try{
-    await Promise.all([loadMonth(),loadSyncStatus()]);
-    loadStatus.textContent='已重新讀取最新上傳資料。若數值未變，請先執行 Apple 健康捷徑再更新。';
+    const monthPromise=loadMonth(),refreshRequest=request;
+    const [monthOk,syncOk]=await Promise.all([monthPromise,loadSyncStatus()]);
+    const feedback=activityRefreshFeedback(monthOk,syncOk);
+    if(refreshRequest===request&&calendar.isConnected&&feedback)loadStatus.textContent=feedback;
    }catch(error){loadStatus.textContent=`更新失敗：${error.message}`}
    finally{button.disabled=false;button.classList.remove('is-loading');button.innerHTML='<span aria-hidden="true">↻</span> 更新'}
   };
@@ -311,7 +318,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    saving=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='儲存中…';status.textContent='正在儲存運動紀錄…';
    try{
     const query=editId?db.from('activity_logs').update(payload).eq('id',editId).eq('user_id',uid):db.from('activity_logs').insert(payload);
-    const {data,error}=await query.select('id').maybeSingle();if(error)throw error;if(!data?.id||(editId&&String(data.id)!==editId))throw Error('伺服器尚未確認儲存，請重新整理紀錄再操作。');
+    const {data,error}=await query.select('id').maybeSingle();confirmedRecordId(data,error,editId||null);
     delete form.dataset.editId;form.reset();durationWheel.set(30);selected=date;month=date.slice(0,7);form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='運動紀錄已儲存。';
     await loadMonth();void refreshQuick();editor.open=false;
    }catch(error){status.textContent=`儲存失敗：${error.message}`}
@@ -321,7 +328,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    if(saving)return;
    const edit=event.target.closest('.an-edit-activity'),remove=event.target.closest('.an-delete-activity');
    if(edit){if(saving)return;const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;if(!allowRecordReplace(form,'activity',confirm,'有尚未儲存的紀錄，確定捨棄並編輯這筆？'))return;form.dataset.editId=item.id;form.elements.activity_type.value=item.activity_type;form.elements.logged_at.value=selected;durationWheel.set(item.duration_minutes??30);form.elements.calories_burned.value=item.calories_burned??'';form.elements.steps.value=item.steps??'';form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anActivityCancel').hidden=false;status.textContent=`正在編輯 ${item.activity_type}`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
-   if(remove){if(!confirm('確定刪除這筆運動紀錄？'))return;saving=true;remove.disabled=true;try{const {data,error}=await db.from('activity_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid).select('id').maybeSingle();if(error||String(data?.id)!==remove.dataset.id)throw Error('伺服器尚未確認刪除，請重新整理紀錄。');loadStatus.textContent='運動紀錄已刪除。';await loadMonth();void refreshQuick()}catch(error){loadStatus.textContent=`刪除失敗：${error.message}`}finally{saving=false;remove.disabled=false}}
+   if(remove){if(form.dataset.editId===remove.dataset.id){status.textContent='請先取消編輯，再刪除此筆運動紀錄。';return;}if(!confirm('確定刪除這筆運動紀錄？'))return;saving=true;remove.disabled=true;try{const {data,error}=await db.from('activity_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid).select('id').maybeSingle();confirmedRecordId(data,error,remove.dataset.id);loadStatus.textContent='運動紀錄已刪除。';await loadMonth();void refreshQuick()}catch(error){loadStatus.textContent=`刪除失敗：${error.message}`}finally{saving=false;remove.disabled=false}}
   };
   await loadMonth();
  }
