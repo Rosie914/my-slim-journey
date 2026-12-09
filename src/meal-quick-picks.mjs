@@ -20,3 +20,9 @@ export function quickMealCalories(items){
  if(!Array.isArray(items)||!items.length||items.some(i=>typeof i.calories!=='number'||!Number.isFinite(i.calories)||i.calories<0))return null;
  return items.reduce((sum,i)=>sum+i.calories,0);
 }
+
+// Copy controls are applied to original bases, not already-scaled totals.
+export function quickCopyPortion(value){
+ const factor=String(value);
+ return ['0.5','1.5','2'].includes(factor)?{mode:'multiple',factor}:{mode:'original'};
+}
