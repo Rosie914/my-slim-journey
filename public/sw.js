@@ -1,6 +1,6 @@
 // Cache only public static shell. Never cache account/API responses.
 const PREFIX='my-slim-journey-shell-';
-const CACHE=PREFIX+'v1501-icon', PREVIOUS=PREFIX+'v150-rc1';
+const CACHE=PREFIX+'v1502-startup', PREVIOUS=PREFIX+'v1501-icon', LEGACY=PREFIX+'v150-rc1';
 const SHELL=['/','/manifest.webmanifest','/my-diet-v1501.webmanifest','/my-diet-home-v1501-180.png','/my-diet-home-v1501-192.png','/my-diet-home-v1501-512.png','/diet-icon-180.png','/diet-icon-192.png','/diet-icon-512.png','/diet-mascot.svg','/apple-touch-icon.png','/icon-192.png','/icon-512.png','/boot-croissant.png'];
 const isAsset=p=>/^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{6,}\.(?:js|css|png|webp|svg|woff2?)$/.test(p);
 function correctType(path,response){
@@ -24,7 +24,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  for(const [request,response] of entries){if(usable(new URL(request.url).pathname,response))await cache.put(request,response);}
  await self.skipWaiting();
 })()));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE&&key!==PREVIOUS)await caches.delete(key);await self.clients.claim();})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const key of await caches.keys())if(key.startsWith(PREFIX)&&key!==CACHE&&key!==PREVIOUS&&key!==LEGACY)await caches.delete(key);await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
  const request=event.request;if(request.method!=='GET'||request.headers.has('Authorization'))return;
  const url=new URL(request.url);if(url.origin!==self.location.origin||url.search)return;
@@ -32,12 +32,13 @@ self.addEventListener('fetch',event=>{
  if(!navigation&&!asset&&!SHELL.includes(url.pathname))return;
  event.respondWith((async()=>{
   const cache=await caches.open(CACHE);
-  const cached=async()=>{const current=await cache.match(request);if(usable(url.pathname,current))return current;if(asset&&(await caches.keys()).includes(PREVIOUS)){const old=await(await caches.open(PREVIOUS)).match(request);if(usable(url.pathname,old))return old;}return null;};
+  const cached=async()=>{const current=await cache.match(request);if(usable(url.pathname,current))return current;if(asset){const keys=await caches.keys();for(const name of [PREVIOUS,LEGACY]){if(!keys.includes(name))continue;const old=await(await caches.open(name)).match(request);if(usable(url.pathname,old))return old;}}return null;};
   if(asset){const hit=await cached();if(hit)return hit;}
-  try{const response=await fetch(request,{cache:asset?'default':'no-cache'});if(usable(url.pathname,response)){try{await cache.put(request,response.clone());}catch{}return response;}
+  let timer;
+  try{const controller=new AbortController();if(navigation)timer=setTimeout(()=>controller.abort(),10000);const response=await fetch(request,{cache:asset?'default':'no-cache',...(navigation?{signal:controller.signal}:{})});if(usable(url.pathname,response)){try{await cache.put(request,response.clone());}catch{}return response;}
    // An HTML fallback for an asset is not valid JavaScript or an image.
    if(!navigation&&(response.status===404||response.ok&&!correctType(url.pathname,response))){const old=await cached();if(old)return old;return new Response('Resource unavailable',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});}
    return response;
-  }catch{const hit=await cached();return hit||new Response(navigation?'目前離線，請連線後重試。':'Offline resource unavailable',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});}
+  }catch{const hit=await cached();return hit||new Response(navigation?'目前離線或連線逾時，請連線後重試。':'Offline resource unavailable',{status:503,headers:{'Content-Type':'text/plain;charset=utf-8'}});}finally{clearTimeout(timer);}
  })());
 });
