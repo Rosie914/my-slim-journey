@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {confirmedRecordId,activityRefreshFeedback} from '../src/record-operation-guard.mjs';
+test('insert returns a confirmed ID',()=>assert.equal(confirmedRecordId({id:'new'},null),'new'));
+test('edit and delete require matching ID',()=>{assert.equal(confirmedRecordId({id:'same'},null,'same'),'same');assert.throws(()=>confirmedRecordId({id:'other'},null,'same'))});
+test('zero affected rows are not success',()=>{for(const data of [null,undefined,{}, {id:''},{id:' '}])assert.throws(()=>confirmedRecordId(data,null))});
+test('server error is preserved',()=>{const error=Error('network');assert.throws(()=>confirmedRecordId({id:'new'},error),e=>e===error)});
+test('numeric IDs compare to DOM string IDs',()=>assert.equal(confirmedRecordId({id:42},null,'42'),42));
+test('month read failure preserves loader error',()=>{assert.equal(activityRefreshFeedback(false,true),null);assert.equal(activityRefreshFeedback(undefined,true),null)});
+test('partial refresh reports partial failure',()=>assert.match(activityRefreshFeedback(true,false),/暫時無法讀取/));
+test('confirmed refresh gives shortcut guidance',()=>assert.match(activityRefreshFeedback(true,true),/執行 Apple 健康捷徑/));
