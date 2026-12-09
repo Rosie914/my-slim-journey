@@ -3,6 +3,7 @@ export function normalizeDuration(value){
  const n=Number(value);return Number.isInteger(n)&&n>=1&&n<=1440?n:30;
 }
 export function durationFromParts(hours,minutes){
+ if(!Number.isInteger(hours)||hours<0||hours>24||!Number.isInteger(minutes)||minutes<0||minutes>59)return 30;
  return Math.max(1,Math.min(1440,hours*60+minutes));
 }
 export function durationWheelMarkup(){
@@ -18,9 +19,9 @@ export function mountDurationWheel(root,{isBusy=()=>false}={}){
  const updateColumn=(el,n)=>{el.setAttribute('aria-valuenow',String(n));el.querySelectorAll('[data-wheel-value]').forEach((row,i)=>row.classList.toggle('is-selected',i===n));};
  const position=(el,n)=>{el.scrollTop=n*rowHeight(el);updateColumn(el,n);};
  const sync=()=>{const n=normalizeDuration(field.value);field.value=String(n);updateLabel();if(!panel.hidden){position(hours,Math.floor(n/60));position(minutes,n%60);}};
- const read=()=>{if(panel.hidden||isBusy())return;const h=index(hours),m=index(minutes);field.value=String(durationFromParts(h,m));updateColumn(hours,h);updateColumn(minutes,m);updateLabel();};
+ const read=()=>{if(panel.hidden||isBusy())return;const h=index(hours),m=index(minutes),n=durationFromParts(h,m);field.value=String(n);const validH=Math.floor(n/60),validM=n%60;if(h!==validH)position(hours,validH);else updateColumn(hours,h);if(m!==validM)position(minutes,validM);else updateColumn(minutes,m);updateLabel();};
  const close=()=>{panel.hidden=true;toggle.setAttribute('aria-expanded','false');};
- const commit=()=>{read();close();};
+ const commit=()=>{read();close();sync();};
  toggle.onclick=()=>{if(isBusy())return;if(!panel.hidden){commit();return;}panel.hidden=false;toggle.setAttribute('aria-expanded','true');sync();};
  root.querySelector('[data-duration-done]').onclick=()=>{if(isBusy())return;commit();toggle.focus({preventScroll:true});};
  for(const el of [hours,minutes]){

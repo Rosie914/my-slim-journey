@@ -284,16 +284,19 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    }catch(error){loadStatus.textContent=`更新失敗：${error.message}`}
    finally{button.disabled=false;button.classList.remove('is-loading');button.innerHTML='<span aria-hidden="true">↻</span> 更新'}
   };
-  $('anActivityCancel').onclick=()=>{form.reset();durationWheel.set(30);delete form.dataset.editId;form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='';editor.open=false};
+  $('anActivityCancel').onclick=()=>{if(saving)return;form.reset();durationWheel.set(30);delete form.dataset.editId;form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='';editor.open=false};
   form.onsubmit=async event=>{
    event.preventDefault();if(saving)return;
    durationWheel.commit();
    const f=new FormData(form),date=f.get('logged_at');
    const payload={user_id:uid,activity_type:String(f.get('activity_type')).trim(),duration_minutes:n(f.get('duration_minutes')),calories_burned:f.get('calories_burned')?n(f.get('calories_burned')):null,steps:f.get('steps')?n(f.get('steps')):null,logged_at:dateTime(date),notes:String(f.get('notes')||'').trim()||null};
+   if(!payload.activity_type||payload.activity_type==='Apple 健康每日摘要'||payload.activity_type==='Apple 健康'){status.textContent='請輸入有效運動名稱；Apple 健康摘要由同步產生。';return;}
+   const editId=form.dataset.editId;
+   if(editId){const original=list.find(row=>String(row.id)===editId);if(!original||localDate(original.logged_at)!==date){status.textContent='找不到原運動，請重新整理。';return;}payload.logged_at=original.logged_at;}
    saving=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='儲存中…';status.textContent='正在儲存運動紀錄…';
    try{
-    const query=form.dataset.editId?db.from('activity_logs').update(payload).eq('id',form.dataset.editId).eq('user_id',uid):db.from('activity_logs').insert(payload);
-    const {error}=await query;if(error)throw error;
+    const query=editId?db.from('activity_logs').update(payload).eq('id',editId).eq('user_id',uid):db.from('activity_logs').insert(payload);
+    const {data,error}=await query.select('id').maybeSingle();if(error)throw error;if(!data?.id||(editId&&String(data.id)!==editId))throw Error('伺服器尚未確認儲存，請重新整理紀錄再操作。');
     delete form.dataset.editId;form.reset();durationWheel.set(30);selected=date;month=date.slice(0,7);form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='運動紀錄已儲存。';
     await loadMonth();void refreshQuick();editor.open=false;
    }catch(error){status.textContent=`儲存失敗：${error.message}`}
@@ -303,7 +306,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    if(saving)return;
    const edit=event.target.closest('.an-edit-activity'),remove=event.target.closest('.an-delete-activity');
    if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.activity_type.value=item.activity_type;form.elements.logged_at.value=selected;durationWheel.set(item.duration_minutes??30);form.elements.calories_burned.value=item.calories_burned??'';form.elements.steps.value=item.steps??'';form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anActivityCancel').hidden=false;status.textContent=`正在編輯 ${item.activity_type}`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
-   if(remove){if(!confirm('確定刪除這筆運動紀錄？'))return;remove.disabled=true;try{const {error}=await db.from('activity_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid);if(error)throw error;status.textContent='運動紀錄已刪除。';await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{remove.disabled=false}}
+   if(remove){if(!confirm('確定刪除這筆運動紀錄？'))return;saving=true;remove.disabled=true;try{const {data,error}=await db.from('activity_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid).select('id').maybeSingle();if(error||String(data?.id)!==remove.dataset.id)throw Error('伺服器尚未確認刪除，請重新整理紀錄。');loadStatus.textContent='運動紀錄已刪除。';await loadMonth();void refreshQuick()}catch(error){loadStatus.textContent=`刪除失敗：${error.message}`}finally{saving=false;remove.disabled=false}}
   };
   await loadMonth();
  }

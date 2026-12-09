@@ -281,7 +281,7 @@ function renderMeals(meals, canToggle = false) {
       const mealTime = timeFormatter.format(new Date(meal.eaten_at));
       return `<div class="diary-entry">
         <span class="diary-entry-content"><b>${esc(mealTime)} · ${esc(foods || "餐點")}</b>
-          <small>${meal.source === "planned" ? "未吃／預計" : "已吃"} · ${missingNutrition.length ? "待補 " + missingNutrition.map(key => nutritionLabels[key]).join("、") : mealCalories}</small></span>
+          <small>${canToggle?"":meal.source === "planned" ? "未吃／預計 · " : "已吃 · "}${missingNutrition.length ? "待補 " + missingNutrition.map(key => nutritionLabels[key]).join("、") : mealCalories}</small></span>
         ${canToggle?`<button type="button" class="diary-eaten-toggle" aria-pressed="${meal.source!=="planned"}" data-meal-action="toggle-eaten" data-id="${esc(meal.id)}">${meal.source==="planned"?"○ 未吃":"✓ 已吃"}</button>`:""}<details class="diary-entry-menu"><summary aria-label="餐點選項">⋯</summary>
           <button type="button" data-meal-action="edit" data-id="${esc(meal.id)}">${missingNutrition.length ? "補齊營養" : "編輯"}</button>
           <button type="button" data-meal-action="favorite" data-id="${esc(meal.id)}">加入常吃食物</button>
@@ -1715,6 +1715,7 @@ export function initMealSuite(db, uid, config = {}) {
       const payload=mealRestorePayload(meal),restoreId=crypto.randomUUID();
       const { data,error } = await db.from("meals").delete().eq("id", meal.id).eq("user_id", uid).select("id").maybeSingle();
       if (error||data?.id!==meal.id) throw Error("刪除未確認，請重新整理。");
+      meals=meals.filter(row=>row.id!==meal.id);
       removedMeals.push({payload,restoreId,date:dateFormatter.format(new Date(meal.eaten_at)),hadPhoto:!!meal.photo_path});drawRestore();
       if (meal.photo_path) await db.storage.from("meal-photos").remove([meal.photo_path]).catch(() => {});
       refresh("已刪除餐點。");
