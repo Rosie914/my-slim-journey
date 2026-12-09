@@ -24,3 +24,10 @@
 #app .an-activity-editor[open]{flex:1 1 100%;min-width:0}
 #app .diary-entry-content small{line-height:1.5}
 #app .diary-eaten-toggle{font-size:12px;white-space:nowrap}
+
+#app .an-favorite-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;color:#706773;font-weight:600}
+#app .an-favorite-head button,#app .an-favorite-manage button{min-height:44px;padding:6px 10px;border:0;background:transparent;color:#715b81;font-size:12px;font-weight:650}
+#app .an-favorite-empty,#app .an-favorite-status{font-size:12px;color:#786b7c;margin:4px 0}
+#app .an-favorite-status:empty{display:none}
+#app .an-favorite-manage>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px;background:#fff;border-bottom:1px solid #eee6ed;color:#655768;font-size:13px;overflow-wrap:anywhere}
+#app .an-save-favorite{grid-column:1/-1;min-height:44px;border:1px solid #e1d5e5;border-radius:12px;color:#715b81;background:#f8f3f8;font-size:13px;font-weight:650}
