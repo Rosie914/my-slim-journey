@@ -98,6 +98,21 @@ document.addEventListener('keydown',event=>{
   if(node){event.preventDefault();selectChartPoint(node);}
 });
 
+// Bound initial reads and render preparation without clearing credentials or drafts.
+// Late responses cannot commit a stale snapshot after the guarded await rejects.
+function startupDeadline(promise, ms, message) {
+  let timer;
+  return Promise.race([Promise.resolve(promise), new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  })]).finally(() => clearTimeout(timer));
+}
+function readSavedTab() {
+  try { return localStorage.getItem("msj-current-tab"); } catch { return null; }
+}
+function saveCurrentTab(tab) {
+  try { localStorage.setItem("msj-current-tab", tab); } catch { /* storage unavailable; retain in-memory tab */ }
+}
+
 let currentUser = null;
 let appRenderGeneration = 0;
 // Keep CSS order unchanged. Vite creates separate JS chunks for features that
@@ -115,7 +130,7 @@ function loadPageModules(tab) {
 let settingsReturnTab = "home";
 let passwordRecovery = false;
 const appTabs = ["home", "meals", "activity", "weight", "reports", "coach", "settings"];
-const savedTab = localStorage.getItem("msj-current-tab");
+const savedTab = readSavedTab();
 let currentTab = appTabs.includes(savedTab) ? savedTab : "home";
 let diarySelection = null;
 let mealDeepLink = null;
@@ -400,7 +415,7 @@ function showLogin() {
   app.innerHTML = `
     <div class="login-page">
       <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/diet-mascot.svg" alt="" width="108" height="80"></div>
-      <h1>My Slim Journey</h1>
+      <h1>My Diet</h1>
       <p>每天一點點，走向更好的自己。</p>
 
       <div class="social-login" aria-label="快速登入">
@@ -1030,9 +1045,9 @@ async function showApp() {
   let homeDeficitDate = null;
 
   try {
-    const [nextProfile, nextStages, nextWeight, modules] = await Promise.all([
+    const [nextProfile, nextStages, nextWeight, modules] = await startupDeadline(Promise.all([
       loadProfile(renderUserId), loadStages(renderUserId), loadLatestWeight(renderUserId), loadPageModules(renderTab)
-    ]);
+    ]), 10000, "基本資料載入逾時");
     if (!renderIsCurrent()) return;
     // Commit as a single snapshot. Older responses never mutate shared state.
     profile = nextProfile;
@@ -1041,13 +1056,13 @@ async function showApp() {
     pageModules = modules;
 
     if (currentTab === "coach") {
-      coachWeightTrend = await loadNutritionTrend(supabase, currentUser.id, homeDate.format(new Date())).catch(() => null);
-      if (generation !== appRenderGeneration || currentUser?.id !== renderUserId) return;
+      coachWeightTrend = await startupDeadline(loadNutritionTrend(supabase, currentUser.id, homeDate.format(new Date())), 10000, "趨勢載入逾時").catch(() => null);
+      if (!renderIsCurrent()) return;
     }
 
     if (currentTab === "home") {
       const date = overviewDate ?? homeDate.format(new Date());
-      const [meals, weights, trend, activity, fats, fatBaseline, asOfWeight] = await Promise.allSettled([
+      const [meals, weights, trend, activity, fats, fatBaseline, asOfWeight] = await startupDeadline(Promise.allSettled([
         loadHomeMeals(currentUser.id, date),
         loadHomeWeights(currentUser.id, date),
         loadNutritionTrend(supabase, currentUser.id, date),
@@ -1055,8 +1070,8 @@ async function showApp() {
         loadHomeBodyFat(currentUser.id, date),
         loadHomeFatBaseline(currentUser.id, date),
         loadWeightAsOfDate(currentUser.id, date)
-      ]);
-      if (generation !== appRenderGeneration || currentUser?.id !== renderUserId) return;
+      ]), 10000, "每日紀錄載入逾時");
+      if (!renderIsCurrent()) return;
       homeDeficitGoal = calculateNutrition({ ...profile, _stages: stages, _weightTrend: trend.status === "fulfilled" ? trend.value : null }, asOfWeight.status === "fulfilled" ? asOfWeight.value : null, date);
       homeDeficitDate = date;
       content = renderHome(meals.value ?? null, weights.value ?? null, date, trend.value, activity.value, fats.status === 'fulfilled' ? fats.value : null, fatBaseline.status === 'fulfilled' ? fatBaseline.value : undefined, asOfWeight.status === 'fulfilled' ? asOfWeight.value : null);
@@ -1171,7 +1186,7 @@ async function showApp() {
 
   if (!renderIsCurrent()) return;
   app.innerHTML = renderAppShell(content);
-  app.querySelector("#msjRetryPage")?.addEventListener("click", () => window.location.reload());
+  app.querySelector("#msjRetryPage")?.addEventListener("click", event => { event.currentTarget.disabled = true; void showApp(); });
   if (pageReady && currentTab === "settings") pageModules.mountAiOperations(supabase, renderUserId);
   if (pageReady && currentTab === "settings") pageModules.mountMembership(supabase, renderUserId);
   if (pageReady && currentTab === "settings") pageModules.mountPrivacy(supabase, renderUserId);
@@ -1210,7 +1225,7 @@ async function showApp() {
       diarySelection = overviewDate || homeDate.format(new Date());
       mealDeepLink = null;
       currentTab = "meals";
-      localStorage.setItem("msj-current-tab", "meals");
+      saveCurrentTab("meals");
       window.scrollTo(0, 0);
       await showApp();
       if (currentTab === "meals" && currentUser?.id === owner) app.querySelector("#diaryAdd")?.click();
@@ -1220,7 +1235,7 @@ async function showApp() {
       weightDeepLink=overviewDate||homeDate.format(new Date());
       if(weightDeepLink>homeDate.format(new Date())){weightDeepLink=null;return showMessage("請先選擇今天或過去的日期。");}
       currentTab = "weight";
-      localStorage.setItem("msj-current-tab", "weight");
+      saveCurrentTab("weight");
       window.scrollTo(0, 0);
       await showApp();
       if(currentUser?.id!==owner||currentTab!=="weight")return;
@@ -1313,7 +1328,7 @@ async function showApp() {
           (button.closest('.home-nutrition') ? 'nutrition-summary' : null);
       }
       currentTab = next;
-      localStorage.setItem("msj-current-tab", next);
+      saveCurrentTab(next);
       window.scrollTo(0, 0);
       await showApp();
       openTarget();
@@ -1327,7 +1342,7 @@ async function showApp() {
     diarySelection = null;
     settingsReturnTab = "home";
     currentTab = "home";
-    localStorage.setItem("msj-current-tab", "home");
+    saveCurrentTab("home");
     pendingHealthImport = null;
     applySessionUser(null);
     showLogin();
@@ -1814,7 +1829,7 @@ function applySessionUser(nextUser, nextSessionId = null) {
     if (oldId) {
       diarySelection = null; mealDeepLink = null; activityDeepLink = null; weightDeepLink = null; coachDeepLinkDate = null; overviewDate = null;
       currentTab = "home"; settingsReturnTab = "home"; passwordRecovery = false;
-      localStorage.setItem("msj-current-tab", "home");
+      saveCurrentTab("home");
       // Remove previous account's view immediately, before any new data loads.
       app.replaceChildren();
     }
@@ -1825,7 +1840,7 @@ function applySessionUser(nextUser, nextSessionId = null) {
 async function refresh() {
   const revision = authRevision;
   let result;
-  try { result = await supabase.auth.getSession(); } catch (error) { result = { error }; }
+  try { result = await startupDeadline(supabase.auth.getSession(), 10000, "登入驗證逾時"); } catch (error) { result = { error }; }
   if (revision !== authRevision) return;
   if (result?.error || !result?.data) {
     // Read failure is not a confirmed logout. Keep persisted credentials and drafts untouched.
@@ -1848,7 +1863,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") {
     passwordRecovery = true;
     currentTab = "settings";
-    localStorage.setItem("msj-current-tab", "settings");
+    saveCurrentTab("settings");
   }
   // Supabase can emit SIGNED_IN again when focusing the same session. Do not
   // reset consent or re-render a form in progress for that notification.
