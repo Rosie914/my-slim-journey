@@ -1,0 +1,26 @@
+#app .an-quick-workouts{margin-top:16px;padding:14px;border:1px solid #e7e0e4;border-radius:18px;background:#fbf8f5}
+#app .an-quick-workouts h3{font-size:15px;margin:0 0 10px;color:#625467}
+#app #anActivityQuick>small{display:block;margin:8px 0 5px;color:#706773;font-weight:600}
+#app .an-quick-grid{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:2px 0 4px;min-width:0}
+#app .an-quick-grid::-webkit-scrollbar{display:none}
+#app .an-quick-grid button{flex:0 0 auto;min-width:82px;max-width:132px;min-height:44px;scroll-snap-align:start;padding:6px 10px;border-radius:12px;background:#fff;border:1px solid #e2d8e8;color:#615168;white-space:normal;overflow-wrap:anywhere;display:grid;gap:4px;justify-items:center}
+#app .an-quick-grid button small{font-size:11px;color:#76677c}
+#app .msj-undo-remove{min-height:44px;border-radius:12px;background:#eee7f2;color:#65516e;border:1px solid #ddd0e5;padding:6px 10px}
+#app .diary-entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#app .diary-entry-content{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+#app .diary-eaten-toggle{flex:none;min-height:44px;padding:6px 10px;border-radius:12px;border:1px solid #cbded0;background:#e8f2ea;color:#365f42;font-weight:600}
+#app .diary-eaten-toggle[aria-pressed="false"]{border-color:#dfd4e6;background:#f2edf5;color:#6d5b78}
+#app .diary-restore:not([hidden]){display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;background:#f0e9f4;padding:10px;border-radius:12px;margin:8px 0;color:#62516d;font-size:13px}
+#app .diary-restore button{min-height:44px;background:white;color:#62516d;border:1px solid #d7c8e0;border-radius:10px;padding:6px 10px}
+#app .msj-undo-remove[hidden],#app .diary-restore[hidden]{display:none!important}
+
+#app .msj-meal-state{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f5f1f5;padding:5px;border:1px solid #e6dde9;border-radius:14px}
+#app .msj-meal-state button{min-height:44px;border:0;background:transparent;color:#66596d;border-radius:10px;padding:7px 6px;font-weight:600}
+#app .msj-meal-state button[aria-pressed="true"]{background:white;color:#4d3e59;box-shadow:0 1px 5px #c9bacd66}
+#app .msj-meal-state button[aria-pressed="true"][data-eaten-choice="yes"]{background:#e7f1e8;color:#365f42}
+#app .msj-meal-state-note{font-size:12px;margin-top:3px}
+
+#app .an-head-actions:has(.an-activity-editor[open]){flex-wrap:wrap;width:100%;align-items:flex-start}
+#app .an-activity-editor[open]{flex:1 1 100%;min-width:0}
+#app .diary-entry-content small{line-height:1.5}
+#app .diary-eaten-toggle{font-size:12px;white-space:nowrap}

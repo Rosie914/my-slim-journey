@@ -64,3 +64,5 @@
 
 /* Home nutrition link should reveal the nutrition summary, not the calendar. */
 .diary #diarySummaryTitle { scroll-margin-top: 84px; }
+
+.diary .diary-macro-meter.is-unavailable{background:repeating-linear-gradient(135deg,#eee9ee,#eee9ee 5px,#f7f4f7 5px,#f7f4f7 10px)}

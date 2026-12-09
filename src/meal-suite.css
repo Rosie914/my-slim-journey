@@ -281,3 +281,6 @@
 
 /* Avoid the sticky save footer covering candidate-confirmation controls. */
 #app .ms-smart.msj-memory-active .ms-smart-footer{position:static}
+
+/* V20: actual selected-photo previews, not just file names. */
+.msj-photo-queue ul.msj-photo-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0;list-style:none}.msj-photo-tiles li{min-width:0;display:grid;gap:5px;background:#fff;border:1px solid #e6dce7;border-radius:10px;overflow:hidden}.msj-photo-tiles img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}.msj-photo-tiles img[hidden]{display:none}.msj-photo-tiles li span{padding:6px 8px;overflow-wrap:anywhere}

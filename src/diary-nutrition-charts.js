@@ -123,7 +123,7 @@ function chosenDate(diary) {
 function renderPastDayProgress(diary, rows, selected, goal) {
   if (selected >= taipeiToday() || !goal?.ready) return;
   const summary = diary.querySelector('#diarySummary');
-  if (!summary?.querySelector('.diary-macro-list')) return;
+  if (!summary?.querySelector('.diary-macro-list') || summary.querySelector('[data-target-reference]')) return;
   const items = rows.filter(row => row.source !== 'planned').flatMap(row => row.meal_items || []);
   const totals = nutritionTotals(items);
   const list = [...summary.querySelectorAll('.diary-macro-row')];

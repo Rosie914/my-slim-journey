@@ -1,0 +1,19 @@
+{
+  "sourceRepository": "Rosie914/my-diet-native",
+  "sourceCommit": "86d3b83a856c954b2d5eacddbff4d4f8e782077f",
+  "webBase": "439e4c7f3e1f1df6d4952beb23d77111dae389c3",
+  "files": {
+    "src/analytics.js": "6699bb6ddbcce00aa6bf2192d6d52e30d12547e2",
+    "src/meal-suite.js": "61826ccea8b9e1f3a97a66b997936e9ea2d51a90",
+    "src/quick-entry.mjs": "7ad317fc69e2e9a4712649ef1529af42ed3b2643",
+    "src/quick-entry.css": "fc85e6501ea7609f0b59c408987849770307a91c",
+    "src/duration-wheel.mjs": "66d41f8bca40141446de46dcee8d94de4b29a79e",
+    "src/duration-wheel.css": "a7470d96fcf619532853a35a70f6204bd8bdd5a4",
+    "src/diary-nutrition-charts.js": "5c89aab83243254be80c4945b5df00bd37f76079",
+    "src/diary-nutrition-charts.css": "4425ddf50dd691b9e0c41afa959f064ac664056d",
+    "src/photo-prep.mjs": "c4f06654fff051dc1d0406084166993a7ee819fd",
+    "src/photo-queue-guard.mjs": "9497b487a7186155c386b70ef25f27e451736170",
+    "src/ai-request.mjs": "fe206406d1edcb86f316bf369696966100271d8d",
+    "src/meal-suite.css": "a34f1bbf3c262cdbd948b1c436740f4ec7c668c1"
+  }
+}
