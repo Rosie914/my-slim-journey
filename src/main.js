@@ -32,9 +32,29 @@ import "./membership.css";
 import "./privacy.css";
 import "./native-preview.css";
 import { createConsentGuard, mountConsentControl } from "./ai-consent.mjs";
+import { isNativeIOS } from "./runtime-platform.mjs";
 import { trendLineChart, goalProgress, mountWeightTrends } from "./trend-charts.js";
 
-const msjConsent = createConsentGuard({ projectUrl: import.meta.env.VITE_SUPABASE_URL, getUid: () => currentUser?.id });
+async function consentQuery(build) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try { return await build(controller.signal); } finally { clearTimeout(timer); }
+}
+const msjConsent = createConsentGuard({
+  projectUrl: import.meta.env.VITE_SUPABASE_URL,
+  getUid: () => currentUser?.id,
+  getSessionId: () => authSessionId,
+  recordConsent: async ({uid, sid}, accepted, version) => {
+    const { data, error } = await consentQuery(signal => supabase.rpc('msj_ai_consent_record', {p_expected_uid: uid, p_expected_session: sid, p_disclosure_version: version, p_accepted: accepted}).abortSignal(signal));
+    if (error) throw Error('Consent not confirmed');
+    return data;
+  },
+  verifyConsent: async ({uid, sid}, version) => {
+    const { data, error } = await consentQuery(signal => supabase.from('msj_ai_consents').select('accepted').eq('user_id',uid).eq('session_id',sid).eq('disclosure_version',version).abortSignal(signal).maybeSingle());
+    if (error) throw Error('Consent not confirmed');
+    return data?.accepted === true;
+  }
+});
 const supabase = createClient(
   import.meta.env.VITE_SUPABASE_URL,
   import.meta.env.VITE_SUPABASE_ANON_KEY,
@@ -80,8 +100,8 @@ function loadPageModules(tab) {
   ]).then(([meal, quick, charts]) => ({ ...meal, ...quick, ...charts }));
   if (["weight", "activity", "reports", "coach"].includes(tab)) return import("./analytics.js");
   if (tab === "settings") return Promise.all([
-    import("./ai-operations.mjs"), import("./membership.mjs"), import("./privacy.mjs")
-  ]).then(([ops, membership, privacy]) => ({ ...ops, ...membership, ...privacy }));
+    import("./ai-operations.mjs"), import("./membership.mjs"), import("./privacy.mjs"), import("./native-status.mjs")
+  ]).then(([ops, membership, privacy, native]) => ({ ...ops, ...membership, ...privacy, ...native }));
   return Promise.resolve({});
 }
 let settingsReturnTab = "home";
@@ -410,6 +430,12 @@ function showLogin() {
   `;
 
   const providerButtons = [...document.querySelectorAll("[data-provider]")];
+  if (isNativeIOS()) {
+    // Native preview has no registered OAuth / password-recovery deep link yet.
+    providerButtons.forEach(button => { button.disabled = true; });
+    for (const selector of ["#signup", "#forgotPassword"]) document.querySelector(selector).disabled = true;
+    document.querySelector("#message").textContent = "iOS 測試版目前僅支援既有 Email 帳號登入。註冊、重設密碼與社群登入請先使用網頁版。";
+  }
   providerButtons.forEach(button => {
     button.onclick = async () => {
       if (providerButtons.some(item => item.disabled)) return;
@@ -1160,10 +1186,11 @@ async function showApp() {
   if (!renderIsCurrent()) return;
   app.innerHTML = renderAppShell(content);
   app.querySelector("#msjRetryPage")?.addEventListener("click", () => window.location.reload());
-  if (pageReady && currentTab === "settings") pageModules.mountAiOperations(supabase);
+  if (pageReady && currentTab === "settings") pageModules.mountAiOperations(supabase, renderUserId);
   if (pageReady && currentTab === "settings") pageModules.mountMembership(supabase, renderUserId);
   if (pageReady && currentTab === "settings") pageModules.mountPrivacy(supabase, renderUserId);
-  if (currentTab === "settings") mountConsentControl(document.querySelector(".app-account"), msjConsent.clear);
+  if (currentTab === "settings") mountConsentControl(document.querySelector(".app-account"), msjConsent);
+  if (pageReady && currentTab === "settings") pageModules.mountNativeStatus(supabase, renderUserId);
   if (pageReady && currentTab === "home" && homeDeficitDate) void mountHomeDeficit(supabase, currentUser.id, homeDeficitGoal, homeDeficitDate);
   if (pageReady && currentTab === "home") mountDailyQuickActions({
     db: supabase, uid: currentUser.id, selectedDate: overviewDate ?? homeDate.format(new Date()),

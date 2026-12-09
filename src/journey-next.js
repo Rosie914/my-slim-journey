@@ -392,7 +392,7 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
             }))
           }
         };
-        const { data } = await invokeAiWithDeadline(db, "personalized-weight-plan", { context }, { timeoutMs:50000, isCurrent:() => aiButton.isConnected });
+        const { data } = await invokeAiWithDeadline(db, "personalized-weight-plan", { context }, { timeoutMs:50000, isCurrent:() => aiButton.isConnected, uid });
         if (!data?.success || !data?.plan) throw new Error(data?.error || "AI 暫時無法產生建議，請稍後再試。");
         const verified = await db.auth.getUser();
         if (!aiButton.isConnected || verified.error || verified.data?.user?.id !== uid) return;

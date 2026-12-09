@@ -20,7 +20,8 @@ export async function linkOwnIdentity(db,provider,expectedUid,enabled=identityLi
  const {data,error}=await db.auth.getUser();if(error||!data?.user?.id||data.user.id!==expectedUid)throw Error('帳號已切換，請重新開啟設定');
  const ids=await db.auth.getUserIdentities();if(ids.error||!Array.isArray(ids.data?.identities))throw Error('無法確認目前登入方式');
  if(ids.data.identities.some(x=>x.provider===provider))throw Error('此登入方式已連結');
- const redirectTo=new URL(locationLike.pathname,locationLike.origin);if(redirectTo.origin!==locationLike.origin)throw Error('無效的登入回呼');
+ const redirectTo=new URL(locationLike.pathname,locationLike.origin);if(redirectTo.origin!==locationLike.origin||redirectTo.protocol!=='https:'||redirectTo.username||redirectTo.password)throw Error('無效的登入回呼');
+ const check=await db.auth.getUser();if(check.error||check.data?.user?.id!==expectedUid)throw Error('帳號已切換，請重新開啟設定');
  const result=await db.auth.linkIdentity({provider,options:{redirectTo:redirectTo.href}});
  if(result.error)throw Error('無法開始連結，請確認登入服務設定後再試');return result.data;
 }
