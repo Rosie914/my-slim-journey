@@ -1,3 +1,4 @@
+import {homeQuickMealType,canOpenHomeMeal,canOpenHomeActivity} from "./home-quick-route.mjs";
 import {summarizeDailyMap} from "./activity-dedupe.js";
 import { healthReadStatus, renderHealthReadStatus } from "./daily-insight-v80.mjs";
 import { installHomeSwipe } from "./home-swipe.js";
@@ -1220,15 +1221,29 @@ async function showApp() {
   if (pageReady && currentTab === "home") mountDailyQuickActions({
     db: supabase, uid: currentUser.id, selectedDate: overviewDate ?? homeDate.format(new Date()),
     onSaved: () => showApp(),
-    goMeal: async () => {
-      const owner = currentUser?.id;
-      diarySelection = overviewDate || homeDate.format(new Date());
-      mealDeepLink = null;
-      currentTab = "meals";
+    goMeal: async (type="",date=overviewDate || homeDate.format(new Date())) => {
+      if(!renderIsCurrent())return;
+      const owner=renderUserId;
+      diarySelection=date;
+      mealDeepLink=null;
+      currentTab="meals";
       saveCurrentTab("meals");
-      window.scrollTo(0, 0);
+      window.scrollTo(0,0);
       await showApp();
-      if (currentTab === "meals" && currentUser?.id === owner) app.querySelector("#diaryAdd")?.click();
+      const diary=app.querySelector("#mealDiary"),add=diary?.querySelector("#diaryAdd");
+      if(add&&canOpenHomeMeal({owner,currentOwner:currentUser?.id,tab:currentTab,date,diaryDate:diary.dataset.msjSelectedDate})){
+        add.dataset.quickMealType=homeQuickMealType(type);add.click();
+      }
+    },
+    goActivity: async date => {
+      if(!renderIsCurrent())return;
+      const owner=renderUserId;
+      activityDeepLink=date;
+      currentTab="activity";saveCurrentTab("activity");window.scrollTo(0,0);
+      await showApp();
+      if(canOpenHomeActivity({owner,currentOwner:currentUser?.id,tab:currentTab})){
+        const quick=app.querySelector(".an-quick-workouts");quick?.scrollIntoView({block:"nearest"});
+      }
     },
     goWeight: async () => {
       const owner=currentUser?.id;

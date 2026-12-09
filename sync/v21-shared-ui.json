@@ -1,10 +1,10 @@
 {
   "sourceRepository": "Rosie914/my-diet-native",
-  "sourceCommit": "8717850f6d2bbcd9a7525fca21a27d2b1e6945bc",
+  "sourceCommit": "2c07d0bdd15778f9cca1648df609e75dcd0c338e",
   "webBase": "439e4c7f3e1f1df6d4952beb23d77111dae389c3",
   "files": {
     "src/analytics.js": "b7506b99976b4376d7abeb773489ed2cf2475812",
-    "src/meal-suite.js": "1f9ecbd5b3a8f6b0f597d47954db9b3483944dc9",
+    "src/meal-suite.js": "44d39e42f4ce58d0b79074136224b533edec9a2a",
     "src/quick-entry.mjs": "7ad317fc69e2e9a4712649ef1529af42ed3b2643",
     "src/quick-entry.css": "c1c9b5dfc814dea9f6bca2e9f811cabf85dccdad",
     "src/duration-wheel.mjs": "c365723df4487ac962f6020c244f917663327b83",
@@ -19,6 +19,10 @@
     "src/privacy.mjs": "c2240b365f4f4c006ecf6cbb398ee6a49f8fca18",
     "src/local-deletion.mjs": "3529ffb5eded383182b039a55403729030baed08",
     "src/meal-trash.mjs": "790335bba24d566ac25dac15074080415daaef62",
-    "src/meal-quick-picks.mjs": "867be77be20e09b5c0baed6dc7c04dd5529f2a83"
+    "src/meal-quick-picks.mjs": "867be77be20e09b5c0baed6dc7c04dd5529f2a83",
+    "src/home-quick-route.mjs": "28bbb8f401c53105e069b651679e19e46f276bde",
+    "src/main.js": "329be949258babf3250e32c9c233e1ca7449fa7f",
+    "src/daily-quick-actions.js": "89de272057f637392b0d7ce805dd4a3387aa8afa",
+    "src/daily-quick-actions.css": "994a4878e9f84b0e970c301fc0c37037f0b60f3a"
   }
 }
