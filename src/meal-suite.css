@@ -270,3 +270,14 @@
 
 /* V7.3 personal memory filters */
 .ms-v73-filter{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}.ms-v73-filter button{flex:0 0 auto;min-height:36px;min-width:0;padding:6px 10px;border:1px solid #ddd5df;background:#f5f2ef;color:#5f5064;border-radius:99px;font-size:12px}.ms-v73-filter button[aria-pressed=true]{background:#6e5e72;color:#fff}.ms-v73-filter .ms-v73-jump{margin-inline-start:auto;background:#e8ece7;color:#4c6051}.ms-v73-filter button:disabled{opacity:.5}.ms-v43-basket-head h3:focus-visible{outline:2px solid #95859f;outline-offset:3px}
+
+/* V12 advisory nutrition review */
+.msj-nutrition-review,.msj-review-summary{background:#fbf4e9;color:#705632;border:1px solid #e8d8c1;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:12px;line-height:1.6;overflow-wrap:anywhere}.msj-review-summary summary{font-weight:650;cursor:pointer}.msj-review-summary p{margin:6px 0;color:#705632}.msj-nutrition-review[hidden],.msj-review-summary[hidden]{display:none!important}
+
+/* V13: retain unresolved descriptions without an automatic AI request. */
+.msj-memory-remainder{font-size:12px;line-height:1.65;border:1px solid #e6dce7;border-radius:12px;padding:10px 12px;color:#665b68;background:#f8f5f8;overflow-wrap:anywhere;margin:10px 0}.msj-memory-remainder b{display:block;font-weight:650;margin:4px 0;color:#514653}.ms-memory-actions>button{white-space:normal;min-width:0;max-width:100%}
+
+.msj-photo-queue:not([hidden]){display:grid;gap:6px;margin:8px 0;padding:10px 12px;border:1px solid #e6dce7;border-radius:12px;background:#f8f5f8;font-size:12px;color:#665b68}.msj-photo-queue progress{width:100%;height:6px;accent-color:#95859f}.msj-photo-queue ul{margin:0;padding-inline-start:18px;overflow-wrap:anywhere}.msj-photo-queue strong{font-size:13px}.msj-photo-queue[hidden]{display:none!important}
+
+/* Avoid the sticky save footer covering candidate-confirmation controls. */
+#app .ms-smart.msj-memory-active .ms-smart-footer{position:static}

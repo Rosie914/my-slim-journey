@@ -10,24 +10,27 @@ export function ownLocalKey(key,uid){
  return exact.some(p=>key===p+uid)||prefixes.some(p=>key.startsWith(p+uid+':'));
 }
 export async function verifyOwn(db,uid){const {data,error}=await db.auth.getUser();if(error||!uid||data?.user?.id!==uid)throw Error('帳號已切換或登入已失效，請重新開啟設定。');return data.user;}
-export async function exportPrivacyData(db,uid,{stores=[['local',localStorage],['session',sessionStorage]],pageSize=500,onProgress=()=>{}}={}){
- await verifyOwn(db,uid);
+export async function exportPrivacyData(db,uid,{stores=[['local',localStorage],['session',sessionStorage]],pageSize=500,onProgress=()=>{},isCurrent=()=>true}={}){
+ if(!Number.isInteger(pageSize)||pageSize<1||pageSize>500)throw Error("無效的備份分頁設定");
+ const current=()=>{if(!isCurrent())throw Error("已離開資料管理，未產生備份。");};
+ current();await verifyOwn(db,uid);current();
  const result={schema_version:3,app:'My Slim Journey',exported_at:new Date().toISOString(),records:{},device_records:{},warnings:['匯出期間請暫停編輯；不是跨表交易快照。','未包含照片原檔、登入憑證、健康同步權杖、伺服器 AI 營運明細、登入工作階段識別資訊及同意狀態或第三方付款資料。','裝置資料只包含此瀏覽器已知的帳號專屬鍵；非其他裝置的完整備份。']};
  for(const [table,owner] of Object.entries(ownedTables)){
-  onProgress(table);await verifyOwn(db,uid);let rows=[],seen=new Set();const pk=['msj_memberships','msj_deletion_requests'].includes(table)?'user_id':'id';
+  current();onProgress(table);await verifyOwn(db,uid);current();let rows=[],seen=new Set();const pk=['msj_memberships','msj_deletion_requests'].includes(table)?'user_id':'id';
   for(let offset=0;;offset+=pageSize){
+   current();if(offset>=100000)throw Error("備份資料量超過此版本單表處理範圍，未產生不完整檔案。");
    const {data,error}=await db.from(table).select(fields[table]||'*').eq(owner,uid).order(pk,{ascending:true}).range(offset,offset+pageSize-1);
-   if(error||!Array.isArray(data)||data.some(x=>x?.[owner]!==uid||x[pk]==null))throw Error('無法完整匯出 '+table+'；未產生檔案。');
+   current();if(error||!Array.isArray(data)||data.some(x=>x?.[owner]!==uid||x[pk]==null))throw Error('無法完整匯出 '+table+'；未產生檔案。');
    for(const row of data){if(seen.has(row[pk]))throw Error('資料正在變動，請稍後重試。');seen.add(row[pk]);rows.push(row);}
    if(data.length<pageSize)break;
   }
   result.records[table]=rows;
  }
  // Export both cloud and local versions; local pending changes may not yet be synchronized.
- for(const [name,store] of stores){const out={};for(const key of Array.from({length:store.length},(_,i)=>store.key(i))){if(!ownLocalKey(key,uid))continue;const raw=store.getItem(key);try{out[key]=key===`msj:ai-quality:v1:${uid}`?readQuality(uid,{store}):JSON.parse(raw);}catch{throw Error('本機紀錄格式異常，未產生不完整備份。');}}result.device_records[name]=out;}
- await verifyOwn(db,uid);return result;
+ current();for(const [name,store] of stores){const out={};for(const key of Array.from({length:store.length},(_,i)=>store.key(i))){if(!ownLocalKey(key,uid))continue;const raw=store.getItem(key);try{out[key]=key===`msj:ai-quality:v1:${uid}`?readQuality(uid,{store}):JSON.parse(raw);}catch{throw Error('本機紀錄格式異常，未產生不完整備份。');}}result.device_records[name]=out;}
+ await verifyOwn(db,uid);current();return result;
 }
-export async function downloadPrivacyData(db,uid,options){const data=await exportPrivacyData(db,uid,options);const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='my-slim-journey-private-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+export async function downloadPrivacyData(db,uid,options){const data=await exportPrivacyData(db,uid,options);if(options?.isCurrent&&!options.isCurrent())throw Error("已離開資料管理，未產生備份。");const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='my-slim-journey-private-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export async function privacyAction(db,uid,action,confirmation){await verifyOwn(db,uid);let result;if(action==='status')result=await db.rpc('msj_privacy_status');else if(action==='request'&&confirmation==='DELETE')result=await db.rpc('msj_request_deletion',{p_confirmation:confirmation});else if(action==='cancel')result=await db.rpc('msj_cancel_deletion');else throw Error('請先確認申請內容。');if(result.error)throw Error('無法完成操作，請重新整理狀態。');await verifyOwn(db,uid);const d=result.data;if(d?.schema_version!==1||typeof d.requests_open!=='boolean'||d.automatic_deletion!==false||(d.requested_at!==null&&!Number.isFinite(Date.parse(d.requested_at))))throw Error('無法確認刪除申請狀態。');return d;}
 export function mountPrivacy(db,uid,root=document.querySelector('.app-account')){
  if(!root||!uid||root.querySelector('#msjPrivacy'))return;
@@ -39,5 +42,5 @@ export function mountPrivacy(db,uid,root=document.querySelector('.app-account'))
  const show=d=>{state.textContent=d.requested_at?'已提出申請，尚未刪除帳號。':d.requests_open?'可提出刪除申請；不是立即刪除。':'尚未開放刪除申請。';form.hidden=!d.requests_open||!!d.requested_at;cancel.hidden=!d.requested_at;};
  async function run(action,confirmation){if(busy||!panel.open)return;busy=true;const seq=++gen;form.hidden=true;cancel.hidden=true;state.textContent='正在確認狀態…';message.textContent='';try{const d=await privacyAction(db,uid,action,confirmation);if(panel.isConnected&&panel.open&&seq===gen)show(d);}catch(e){if(panel.isConnected&&panel.open&&seq===gen){state.textContent='無法確認狀態，請重新整理。';message.textContent=e.message;}}finally{busy=false;}}
  panel.addEventListener('toggle',()=>{if(panel.open)void run('status');else{gen++;form.reset();form.hidden=true;cancel.hidden=true;state.textContent='';message.textContent='';inventory.replaceChildren();}});q('[data-privacy-refresh]').onclick=()=>void run('status');form.onsubmit=e=>{e.preventDefault();if(q('[data-privacy-confirm]').value!=='DELETE'){message.textContent='請輸入 DELETE 確認。';return;}form.reset();void run('request','DELETE');};cancel.onclick=()=>void run('cancel');
- q('[data-privacy-export]').onclick=async()=>{if(busy||!panel.open)return;busy=true;const btn=q('[data-privacy-export]');btn.disabled=true;message.textContent='正在整理個人資料…';try{await downloadPrivacyData(db,uid);if(panel.isConnected&&panel.open)message.textContent='已產生下載檔案，請妥善保存。';}catch(e){if(panel.isConnected&&panel.open)message.textContent=e.message;}finally{busy=false;btn.disabled=false;}};
+ q('[data-privacy-export]').onclick=async()=>{if(busy||!panel.open)return;busy=true;const btn=q('[data-privacy-export]');btn.disabled=true;message.textContent='正在整理個人資料…';try{const seq=++gen,live=()=>panel.isConnected&&panel.open&&gen===seq;let processed=0;await downloadPrivacyData(db,uid,{isCurrent:live,onProgress:()=>{if(live())message.textContent=`正在整理個人資料（${++processed}/${Object.keys(ownedTables).length} 個資料類別）…`;}});if(live())message.textContent='已產生下載檔案，請妥善保存。';}catch(e){if(panel.isConnected&&panel.open)message.textContent=e.message;}finally{busy=false;btn.disabled=false;}};
 }

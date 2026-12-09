@@ -1,6 +1,6 @@
 // Read-only onboarding derived from the current account snapshot, not local flags.
 // Never force a weight goal, a HealthKit permission, AI consent or payment.
-export const RELEASE='11.0 RC1';
+export const RELEASE='15.0 RC1';
 const validNumber=(v,min,max)=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=min&&Number(v)<=max;
 export function setupProgress({profile,stages=[],latestWeight,today}={}){
  const birth=String(profile?.birth_date??'');
@@ -20,6 +20,6 @@ export function renderSetupGuide(snapshot,{native=false,always=false}={}){
 export function mountReleaseInfo(root,{native=false}={}){
  if(!root||root.querySelector('#msjReleaseInfo'))return;
  const el=root.ownerDocument.createElement('details');el.id='msjReleaseInfo';el.className='msj-release-info';
- el.innerHTML=`<summary>關於 My Diet · ${RELEASE}</summary><div><p>${native?'iOS 原生隔離測試版 · 健康匯入及訂閱需另外驗證。':'網頁預覽版 · 目前不收取訂閱費，也未強制 AI 額度。'}</p><p>目前的資料匯出、AI 同意及健康同步可在此帳號頁管理。停止同步不會刪除先前紀錄。</p>${native?'':'<a href="/product.html">產品介紹與使用說明</a>'}<p>正式服務條款、隱私政策及付費方案尚待確認。</p></div>`;
+ el.innerHTML=`<summary>關於 My Diet · ${RELEASE}</summary><div><p>${native?'iOS 原生隔離測試版 · 健康匯入及訂閱需另外驗證。':'網頁預覽版 · 目前不收取訂閱費，也未強制 AI 額度。'}</p><p>目前的資料匯出、AI 同意及健康同步可在此帳號頁管理。停止同步不會刪除先前紀錄。</p>${native?'':'<a href="/product.html">產品介紹與使用說明</a><p><a href="/data-notice.html">預覽版資料使用說明</a></p>'}<p>正式服務條款、隱私政策及付費方案尚待確認。</p></div>`;
  root.append(el);
 }

@@ -7,12 +7,23 @@ const round=n=>Math.round(n*100)/100;
 const portionText=({count,unit})=>`${Math.round(count*1000000)/1000000} ${unit}`;
 const numeric=v=>typeof v==='number'||(typeof v==='string'&&/^\d+(?:\.\d+)?$/.test(v.trim()))?Number(v):NaN;
 const valid=v=>Number.isFinite(numeric(v))&&numeric(v)>=0;
-const words={'半':.5,'一':1,'兩':2,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'四分之一':.25,'三分之一':1/3,'四分之三':.75};
-const unitMap={克:'g',公克:'g',公斤:'g',kg:'g',毫升:'ml',公升:'ml',升:'ml',l:'ml'};
+const words={'半':.5,'一':1,'兩':2,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
+const unitMap={克:'g',公克:'g',公斤:'g',kg:'g',毫升:'ml',公升:'ml',升:'ml',l:'ml',cc:'ml'};
+const unitPattern='公斤|公克|毫升|公升|kg|ml|cc|g|l|克|升|根|顆|個|碗|條|片|份|杯|支|塊|包|盤|串|球';
+const amountPattern='半|[二三四五六七八九十]分之[一二三四五六七八九]|[一兩二三四五六七八九十]|\\d+(?:\\.\\d+)?|\\d+\\/\\d+';
+function amountValue(value){
+ if(Object.hasOwn(words,value))return words[value];
+ const zh=value.match(/^([二三四五六七八九十])分之([一二三四五六七八九])$/);
+ if(zh)return words[zh[2]]/words[zh[1]];
+ const [a,b]=value.split('/');return b===undefined?Number(a):Number(a)/Number(b);
+}
 export function parseFoodPortion(value){
- const match=normalizeFood(value).match(/^(半|四分之一|三分之一|四分之三|[一兩二三四五六七八九十]|\d+(?:\.\d+)?|\d+\/\d+)(公斤|公克|毫升|公升|kg|ml|g|l|克|升|根|顆|個|碗|條|片|份|杯|支|塊|包|盤|串|球)$/);
+ const text=normalizeFood(value);
+ const match=text.match(new RegExp(`^(${amountPattern})(${unitPattern})(半)?$`));
  if(!match)return null;
- const [a,b]=match[1].split('/'); const n=words[match[1]]??(b===undefined?Number(a):Number(a)/Number(b));
+ let n=amountValue(match[1]);
+ // 一杯半、1杯半：只接受完整整數作基準，避免「半杯半」等不清楚的描述。
+ if(match[3]){if(!Number.isInteger(n)||n<1)return null;n+=.5;}
  const count=n*(['公斤','kg','公升','升','l'].includes(match[2])?1000:1);
  return Number.isFinite(count)&&count>=.001&&count<=10000?{count,unit:unitMap[match[2]]||match[2]}:null;
 }
@@ -100,4 +111,26 @@ export function resolveFoodMemory(text,personal=[],{date,today,mealType}={}){
  if(groups.some(g=>g.candidates.length>1||(g.incompatible||g.requireConfirmation)&&g.candidates.length))return {kind:'ambiguous',groups};
  if(groups.some(g=>!g.candidates.length))return {kind:'unresolved',groups};
  return {kind:'matched',groups,items:groups.map(g=>g.candidates[0].item)};
+}
+
+// Explicit review of independent descriptions. Never send remainder to AI automatically.
+// Do not split context-dependent clauses such as shared plates or leftovers.
+export function memorySelection(groups,picks){
+ if(!Array.isArray(groups)||!Array.isArray(picks)||!groups.length)return {ready:false,partial:false,items:[],remaining:''};
+ const known=groups.filter(g=>g.candidates?.length>0);
+ const missing=groups.filter(g=>!g.candidates?.length);
+ const items=groups.flatMap((g,i)=>{const j=picks[i];return Number.isInteger(j)&&j>=0&&j<Math.min(100,g.candidates?.length||0)&&g.candidates[j]?.item?[g.candidates[j].item]:[];});
+ const dependent=groups.some(g=>{const text=String(g.text||'');return /總共|總計|合計|全部|一起|其中|剩下|剩餘|沒吃完|沒喝完|分食|分一|分兩|分三|分四|分成|平分|各吃|各喝|各一|同上|一樣|那個|這些|以上|上述|只吃|只喝|吃了一半|喝了一半|每人|[一兩二三四五六七八九十\d]人/.test(text)||(!g.candidates?.length&&!!parseFoodPortion(text));});
+ const partial=known.length>0&&missing.length>0&&!dependent;
+ const ready=known.length>0&&items.length===known.length&&(missing.length===0||partial);
+ return {ready,partial,items:ready?items:[],remaining:partial?missing.map(g=>g.text).join('、'):''};
+}
+
+// Ranking affects visible suggestions only, never automatic nutrition selection.
+export function rankPersonalFoods(entries,query='',mealType='',filter='all',limit=8){
+ const q=normalizeFood(query),seen=new Set();
+ const names=e=>{const name=normalizeFood(e.item.food_name),brand=normalizeFood(e.brand);return [name,brand+name,name+brand];};
+ return entries.filter(e=>e?.item?.food_name&&(filter==='all'||(filter==='favorite'?e.favorite:filter==='frequent'?e.recordDays>=2:e.type===mealType))&&(!q||names(e).some(n=>n.includes(q))))
+ .sort((a,b)=>Number(names(b).includes(q))-Number(names(a).includes(q))||(filter==='frequent'?(b.recordDays||0)-(a.recordDays||0):0)||Number(!!b.favorite)-Number(!!a.favorite)||(q?0:Number(b.type===mealType)-Number(a.type===mealType))||(b.recordDays||0)-(a.recordDays||0)||(b.frequency||0)-(a.frequency||0)||(b.order||0)-(a.order||0))
+ .filter(e=>{const k=JSON.stringify([normalizeFood(e.item.food_name),normalizeFood(e.brand),normalizeFood(e.item.quantity),...metrics.map(k=>e.item[k]??null)]);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,limit);
 }
