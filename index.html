@@ -48,13 +48,17 @@
     @keyframes msj-rail { from{transform:translateX(-105%)} to{transform:translateX(255%)} }
     #msj-boot-help { margin: 24px 0 0; font-size: 12px; line-height: 1.75; color: #6D646C; }
     #msj-boot-retry { border: 1px solid #D8CFDB; border-radius: 999px; background: #fff; color: #6E5E72; padding: 9px 20px; margin-top: 9px; font: inherit; font-size: 13px; }
+    #msj-boot-screen.msj-boot-stalled *, #msj-boot-screen.msj-boot-stalled *::before, #msj-boot-screen.msj-boot-stalled *::after { animation:none!important; }
+    #msj-boot-screen.msj-boot-stalled .msj-boot-dots { display:none; }
+    #msj-boot-help[hidden] { display:none!important; }
+    #msj-boot-help a { color:#6E5E72; }
     @media (prefers-reduced-motion: reduce) { #msj-boot-screen, #msj-boot-screen *, #msj-boot-screen *::before, #msj-boot-screen *::after { animation:none!important;transition:none!important; } .msj-boot-dots::after{width:100%;opacity:.65} }
     @media (max-height:520px){.msj-boot-logo-wrap{width:min(38vh,180px)} .msj-boot-dots{margin-top:16px} #msj-boot-help{margin-top:12px}}
 
   </style>
 </head>
 <body>
-  <div id="msj-boot-screen" role="status" aria-live="polite" aria-label="My Slim Journey 載入中">
+  <div id="msj-boot-screen" role="status" aria-live="polite" aria-label="My Diet 載入中">
     <div class="msj-boot-content">
       <div class="msj-boot-logo-wrap" aria-hidden="true">
         <div class="msj-boot-shadow"></div><span class="msj-spark s1">✦</span><span class="msj-spark s2">✧</span><span class="msj-spark s3">✦</span>
@@ -70,13 +74,14 @@
 <path d="M72 71 Q78 77 84 71" stroke="#62432B" stroke-width="2.9" fill="none"/>
 </g></svg>
       </div>
-      <div class="msj-boot-name">My Slim Journey</div>
+      <div class="msj-boot-name">My Diet</div>
       <p class="msj-boot-caption">EVERY LITTLE STEP COUNTS</p>
       <div class="msj-boot-dots" aria-hidden="true"></div>
       <p class="msj-boot-status">正在準備你的紀錄</p>
       <div id="msj-boot-help" hidden>
-        載入時間有點長，請檢查網路連線。
-        <div><button type="button" id="msj-boot-retry" onclick="location.reload()">重新整理</button></div>
+        <div id="msj-boot-reason">暫時無法完成載入。請確認網路後重新開啟。</div>
+        <div>不會清除你的帳號、紀錄或草稿。</div>
+        <div><button type="button" id="msj-boot-retry">重新連線</button></div>
       </div>
     </div>
   </div>
@@ -85,27 +90,54 @@
     (() => {
       const app = document.getElementById('app');
       const screen = document.getElementById('msj-boot-screen');
-      let timer;
-      const observer = new MutationObserver(() => {
-        // Only remove splash when a real logged-in app or login view has been rendered.
-        if (!app.querySelector('.app-header, .login-page')) return;
+      let timer, finished = false;
+      const help = document.getElementById('msj-boot-help');
+      const status = screen.querySelector('.msj-boot-status');
+      const reason = document.getElementById('msj-boot-reason');
+      function stalled(message) {
+        if (finished) return;
+        screen.classList.add('msj-boot-stalled');
+        screen.setAttribute('aria-label', 'My Diet 暫時無法載入');
+        status.textContent = '暫時無法開啟 My Diet';
+        reason.textContent = message;
+        help.hidden = false;
+      }
+      function complete() {
+        if (finished || !app.querySelector('.app-header, .login-page')) return;
+        finished = true;
         clearTimeout(timer);
         observer.disconnect();
+        window.removeEventListener('error', scriptFailure, true);
+        window.removeEventListener('unhandledrejection', initFailure);
         screen.classList.add('msj-boot-hidden');
         window.setTimeout(() => screen.remove(), 320);
-      });
+      }
+      function scriptFailure(event) {
+        if (event.target instanceof HTMLScriptElement || (event.target === window && event instanceof ErrorEvent)) {
+          stalled('啟動程式未能完成。請重新連線取得最新版本。');
+        }
+      }
+      function initFailure() { stalled('初始化未能完成。請重新連線。'); }
+      const observer = new MutationObserver(complete);
       observer.observe(app, { childList: true, subtree: true });
-      timer = window.setTimeout(() => {
-        const help = document.getElementById('msj-boot-help');
-        if (help) help.hidden = false;
-      }, 15000);
+      window.addEventListener('error', scriptFailure, true);
+      window.addEventListener('unhandledrejection', initFailure);
+      document.getElementById('msj-boot-retry').addEventListener('click', () => {
+        // Same origin, preserve existing query and hash; skip stale navigation cache.
+        // Do not delete Web Storage, IndexedDB, credentials, or drafts.
+        const next = new URL(window.location.href);
+        next.searchParams.set('_msj_retry', String(Date.now()));
+        window.location.replace(next.href);
+      });
+      timer = window.setTimeout(() => stalled('連線等待過久。請確認網路後重新連線。'), 12000);
+      complete();
     })();
   </script>
   <script type="module" src="/src/main.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(console.error);
+        navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).catch(() => {});
       });
     }
   </script>
