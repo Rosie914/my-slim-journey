@@ -1,5 +1,5 @@
 import {homeQuickMealType} from "./home-quick-route.mjs";
-import {quickMealItems,previousSameMeal,quickCombos,quickMealCalories} from "./meal-quick-picks.mjs";
+import {quickMealItems,previousSameMeal,quickCombos,quickMealCalories,quickCopyPortion} from "./meal-quick-picks.mjs";
 import {listMealTrash,readTrashEntry,prepareMealTrash,confirmMealTrash,removeMealTrash,queueTrashRestore} from "./meal-trash.mjs";
 import {mealNextSource,mealRestorePayload,createUndoStack} from "./quick-entry.mjs";
 import "./quick-entry.css";
@@ -709,7 +709,7 @@ export function initMealSuite(db, uid, config = {}) {
     const validLegacy=legacy?.version===2&&legacy.date===date&&(!type||!legacy.mealType||legacy.mealType===type)&&(legacy.text||legacy.reviewItems?.length);
     openView('menu', `<section class="ms-smart" data-smart>
       <div class="ms-smart-meals" role="group" aria-label="餐別">${Object.entries(types).map(([key,label])=>`<button type="button" data-meal="${key}" aria-pressed="false">${label}</button>`).join('')}</div>
-      <section class="msj-quick-meals" aria-label="快速加入餐點"><div class="msj-quick-meal-head"><h3>快速加入</h3><button type="button" data-yesterday class="diary-link">昨天同餐</button></div><div data-quick-meals></div></section>
+      <section class="msj-quick-meals" aria-label="快速加入餐點"><div class="msj-quick-meal-head"><h3>快速加入</h3><button type="button" data-yesterday class="diary-link">昨天同餐</button></div><label class="msj-quick-copy-portion"><span>加入份量</span><select data-copy-portion aria-label="快速餐點加入份量"><option value="0.5">半份</option><option value="1" selected>原份</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select></label><div data-quick-meals></div></section>
       <div class="msj-meal-state" role="group" aria-label="餐點狀態"><button type="button" data-eaten-choice="yes" aria-pressed="${!isPlanned}" ${future(date)?"disabled":""}>✓ 已吃</button><button type="button" data-eaten-choice="no" aria-pressed="${isPlanned}">○ 未吃／預計</button></div><p class="diary-note msj-meal-state-note" data-meal-state-note>${isPlanned?"未吃：不納入實際攝取。":"已吃：納入當日攝取。"}</p><label class="ms-smart-time">用餐時間 <input type="time" data-time value="${esc(draft.time || timeFormatter.format(new Date()))}" required></label>
       <div data-legacy-recovery class="ms-v43-recovery" ${validLegacy?'':'hidden'}><p>找到這一天的舊版未儲存草稿。</p><button type="button" data-import-legacy>恢復舊版草稿</button></div><div class="ms-smart-input"><label for="msSmartQuery">${date>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())?"預計吃什麼？":"吃了什麼？"}</label><textarea id="msSmartQuery" rows="2" maxlength="2000" placeholder="例如：6 顆水餃、兩人分一盤炒飯，我吃 1/3">${esc(draft.query || '')}</textarea>
         <div class="ms-smart-actions"><button type="button" data-search>搜尋食物</button><button type="button" data-ai>✦ 智慧辨識</button></div>
@@ -735,7 +735,7 @@ export function initMealSuite(db, uid, config = {}) {
       q('[data-save]').textContent=isPlanned?'儲存未吃餐點':'儲存飲食';
     }
     function setMeal(value) {
-      if(mealType!==value)clearMemoryReview();
+      if(mealType!==value){clearMemoryReview();q("[data-copy-portion]").value="1";}
       mealType = value;
       root.querySelectorAll('[data-meal]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.meal===value)));
       persist(); renderResults();drawQuickMeals();
@@ -792,7 +792,7 @@ export function initMealSuite(db, uid, config = {}) {
     function drawQuickMeals(){
       const host=q("[data-quick-meals]");if(!live()||!host)return;
       const previous=previousSameMeal(quickHistory,mealType,date),saved=quickCombos(combos);
-      const calorieText=items=>{const kcal=quickMealCalories(items);return kcal===null?"營養待確認":number.format(kcal)+" kcal";};
+      const calorieText=items=>{const kcal=quickMealCalories(items),factor=Number(q("[data-copy-portion]").value);return kcal===null?"營養待確認":number.format(kcal*factor)+" kcal";};
       const choices=saved.map(c=>`<button type="button" data-quick-combo="${c.index}"><b>${esc(c.name)}</b><small>${c.items.length} 項 · ${calorieText(c.items)}</small></button>`);
       if(previous)choices.unshift(`<button type="button" data-quick-previous><b>上次${esc(types[mealType])}</b><small>${esc(visibleDate(previous.date))} · ${calorieText(previous.items)}</small></button>`);
       host.innerHTML=(choices.length?`<div class="msj-quick-meal-scroll">${choices.join("")}</div>`:"")+(!quickHistoryReady?'<small class="diary-note">讀取上次餐點…</small>':quickHistoryFailed?'<small class="diary-note">上次餐點暫時無法讀取。</small>':!choices.length?'<small class="diary-note">尚無組合或之前的同餐紀錄。</small>':"");
@@ -956,7 +956,7 @@ export function initMealSuite(db, uid, config = {}) {
       updateNutritionStatus(row);
     }
     function invalidateUndo(){if(undoCorrection){undoCorrection=null;q('[data-undo-correct]').hidden=true;}}
-    function add(items) {invalidateUndo();items.forEach(item=>append(item,!item.food_name||!String(item.quantity??'').trim()||keys.slice(0,4).some(k=>item[k]==null||item[k]==='')));updateBasket();status(`已加入 ${items.length} 項食物，可繼續新增。`);}
+    function add(items,portion={}) {invalidateUndo();items.forEach(item=>append(item,!item.food_name||!String(item.quantity??'').trim()||keys.slice(0,4).some(k=>item[k]==null||item[k]===''),portion));updateBasket();status(`已加入 ${items.length} 項食物，可繼續新增。`);}
     function clearMemoryReview(){const had=!!memoryReview;memoryReview=null;root.classList.remove('msj-memory-active');const host=q('[data-memory-review]');host.hidden=true;host.replaceChildren();results.hidden=false;if(had)updateBasket();}
     function drawMemoryReview(){
       const host=q('[data-memory-review]');if(!memoryReview){clearMemoryReview();return;}
@@ -1031,7 +1031,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(wrapper)updateItem(wrapper);
       if(event.target!==input)updateBasket();
     });
-    root.addEventListener('change',event=>{if(event.target.matches('[data-memory-group]')&&memoryReview){const i=Number(event.target.dataset.memoryGroup),j=Number(event.target.value);if(memoryReview.groups[i]?.candidates[j])memoryReview.picks[i]=j;q('[data-memory-add]').disabled=!memorySelection(memoryReview.groups,memoryReview.picks).ready;return;}const wrapper=event.target.closest('.ms-smart-item');if(wrapper){updateItem(wrapper);updateBasket();}else persist();});
+    root.addEventListener('change',event=>{if(event.target.matches('[data-copy-portion]')){drawQuickMeals();return;}if(event.target.matches('[data-memory-group]')&&memoryReview){const i=Number(event.target.dataset.memoryGroup),j=Number(event.target.value);if(memoryReview.groups[i]?.candidates[j])memoryReview.picks[i]=j;q('[data-memory-add]').disabled=!memorySelection(memoryReview.groups,memoryReview.picks).ready;return;}const wrapper=event.target.closest('.ms-smart-item');if(wrapper){updateItem(wrapper);updateBasket();}else persist();});
     root.addEventListener('click',event=>{
       const button=event.target.closest('button');if(!button||saving||busy)return;
       if(button.dataset.personalFilter){personalFilter=button.dataset.personalFilter;root.querySelectorAll('[data-personal-filter]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.personalFilter===personalFilter)));renderResults();return;}
@@ -1080,7 +1080,7 @@ export function initMealSuite(db, uid, config = {}) {
         const items=quickMealItems(c?.items);if(!items)return status('此餐點暫時無法加入。');
         if(list.children.length&&!confirm('本餐已有食物。此操作會附加餐點，請確認不會重複。確定加入？'))return;
         if(list.children.length+items.length>100)return status('本餐項目過多，請先整理清單。');
-        add(items);status('已加入本餐，請確認份量及已吃／未吃，再儲存。');return;
+        const portion=button.hasAttribute('data-combo')?{}:quickCopyPortion(q('[data-copy-portion]').value);add(items,portion);status('已加入本餐，請確認份量及已吃／未吃，再儲存。');return;
       }
       if(button.hasAttribute('data-combo-delete')){if(confirm('刪除此餐點組合？'))try{writeCombos(combos.filter((_,i)=>i!==Number(button.dataset.comboDelete)));}catch(e){status('無法儲存變更');}return;}
 
@@ -1093,7 +1093,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(button.dataset.quick){const w=button.closest('.ms-smart-item'), value=button.dataset.quick;const set=(k,v)=>w.querySelector(`[data-${k}]`).value=v;if(value==='original')set('mode','original');else if(value==='double'){set('mode','multiple');set('factor',2);}else{set('mode','share');set('share-total',({half:2,third:3,quarter:4})[value]);set('share-own',1);}updateItem(w);updateBasket();return;}
       if(button.hasAttribute('data-batch')){try{const total=positive(q('[data-total]').value),own=positive(q('[data-eaten]').value);if(own>total)throw Error('食用份數不可超過總份數');if(!list.children.length)return status('請先加入食物。');if(!confirm('確認所有食物的原始營養都代表整盤或整鍋？這會取代各項原有的份量設定。'))return;for(const w of list.children){w.querySelector('[data-mode]').value='share';w.querySelector('[data-share-total]').value=total;w.querySelector('[data-share-own]').value=own;updateItem(w);}updateBasket();status('已套用等分比例；可個別調整各道菜。');}catch(e){status(e.message);}return;}
       if(button.hasAttribute('data-label')){append({food_name:input.value.trim(),quantity:'1 份',nutrition_source:'brand_label'},true,{mode:'count','base-count':'1','eat-count':'1',unit:'份'});updateBasket();status('請填包裝每份的營養標示，再選你吃了幾份；不要填整包熱量又乘份數。');return;}
-      if(button.hasAttribute('data-yesterday')){if(list.children.length&&!confirm('本餐已有食物。加入昨天同餐會附加到目前清單，請確認沒有重複。確定繼續？'))return;const chosenType=mealType;void runLocked(async()=>{const previous=shiftDay(date,-1);const {data,error}=await db.from('meals').select('meal_items(*)').eq('user_id',uid).eq('meal_type',chosenType).neq('source','planned').gte('eaten_at',midnight(previous)).lt('eaten_at',midnight(date)).order('eaten_at').order('id').limit(101);if(!live()||chosenType!==mealType)return;if(error)throw error;if((data||[]).length>100)return status('昨天同餐紀錄過多，請從歷史紀錄選擇。');const raw=(data||[]).flatMap(meal=>meal.meal_items||[]);if(!raw.length)return status('昨天這個餐別沒有紀錄。');const items=quickMealItems(raw);if(!items||list.children.length+items.length>100)return status('餐點項目過多或資料不完整，請先整理本餐。');const auth=await db.auth.getUser();if(!live()||chosenType!==mealType)return;if(auth.error||auth.data?.user?.id!==uid)return status('登入已變更，未加入餐點。');add(items);status('已加入昨天同餐，請確認本次實際份量及食用狀態。');});return;}
+      if(button.hasAttribute('data-yesterday')){if(list.children.length&&!confirm('本餐已有食物。加入昨天同餐會附加到目前清單，請確認沒有重複。確定繼續？'))return;const chosenType=mealType,portion=quickCopyPortion(q('[data-copy-portion]').value);void runLocked(async()=>{const previous=shiftDay(date,-1);const {data,error}=await db.from('meals').select('meal_items(*)').eq('user_id',uid).eq('meal_type',chosenType).neq('source','planned').gte('eaten_at',midnight(previous)).lt('eaten_at',midnight(date)).order('eaten_at').order('id').limit(101);if(!live()||chosenType!==mealType)return;if(error)throw error;if((data||[]).length>100)return status('昨天同餐紀錄過多，請從歷史紀錄選擇。');const raw=(data||[]).flatMap(meal=>meal.meal_items||[]);if(!raw.length)return status('昨天這個餐別沒有紀錄。');const items=quickMealItems(raw);if(!items||list.children.length+items.length>100)return status('餐點項目過多或資料不完整，請先整理本餐。');const auth=await db.auth.getUser();if(!live()||chosenType!==mealType)return;if(auth.error||auth.data?.user?.id!==uid)return status('登入已變更，未加入餐點。');add(items,portion);status('已加入昨天同餐，請確認本次實際份量及食用狀態。');});return;}
       if(button.hasAttribute('data-ai')){const text=input.value.trim();if(!text)return status('請先輸入飲食內容。');void runLocked(async()=>{if(personalLoading){status('正在讀取個人食物記憶…');await personalReady;if(!live())return;}clearMemoryReview();const result=localParse(text);if(result.kind==='meal_mismatch')return status(`描述是${result.meal}，請先切換至相符餐別。`);if(result.kind==='matched'&&!personalError){finishLocal(result.items);return;}if(result.kind==='ambiguous'||result.kind==='matched'||result.groups.some(g=>g.candidates.length)){memoryReview={text,mealType,groups:result.groups,picks:result.groups.map(g=>g.candidates.length===1&&!g.incompatible&&!g.requireConfirmation&&!personalError?0:null)};drawMemoryReview();return status(personalError?'部分個人紀錄未載入，請核對現有候選。尚未呼叫 AI。':'請確認品牌與實際份量，尚未呼叫 AI。');}await recognizeText(text);});return;}
       if(button.hasAttribute('data-photo-drop-pending')){
         if(selectedFiles.length<=analyzedFiles)return;
