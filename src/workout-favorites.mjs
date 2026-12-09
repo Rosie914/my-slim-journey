@@ -31,3 +31,11 @@ export function favoriteWorkoutChoices(favorites,recent,presets){
  const used=new Set(favorites.map(r=>keyName(r.name)));
  return {favorites,recent:recent.filter(r=>!used.has(keyName(r.name))),presets:presets.filter(r=>!used.has(keyName(r.name)))};
 }
+
+// Move a favorite without changing its name, duration, or existing activity logs.
+export function pinWorkoutFavorite(store,uid,name){
+ const normalized=validateWorkoutFavorite({name,minutes:1}).name,rows=readWorkoutFavorites(store,uid);
+ const index=rows.findIndex(r=>keyName(r.name)===keyName(normalized));if(index<0)throw Error('此收藏已不存在，請重新整理');
+ if(index>0){rows.unshift(rows.splice(index,1)[0]);store.setItem(workoutFavoriteKey(uid),JSON.stringify(rows));}
+ return rows;
+}

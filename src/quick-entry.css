@@ -59,3 +59,10 @@
 #app .msj-draft-state{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;color:#75677a;font-size:12px}
 #app .msj-draft-state small{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.45}
 #app .msj-draft-state button{min-height:44px;flex:none;color:#75677a;font-size:12px}
+
+#app .msj-save-review:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;background:#f5f0ea;color:#765a47;padding:8px 10px;border-radius:12px;margin-top:5px}
+#app .msj-save-review small{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.5}
+#app .msj-save-review button,#app .msj-clear-query{min-height:44px;font-size:12px;color:#715b81}
+#app .msj-save-review[hidden],#app .msj-clear-query[hidden]{display:none!important}
+#app .an-favorite-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+#app .an-favorite-actions button:disabled{opacity:.45}

@@ -1,6 +1,6 @@
 import {hasRecordDraft,allowRecordReplace} from "./record-draft-guard.mjs";
 import {confirmedRecordId,activityRefreshFeedback} from "./record-operation-guard.mjs";
-import {readWorkoutFavorites,saveWorkoutFavorite,removeWorkoutFavorite,favoriteWorkoutChoices} from "./workout-favorites.mjs";
+import {readWorkoutFavorites,saveWorkoutFavorite,removeWorkoutFavorite,favoriteWorkoutChoices,pinWorkoutFavorite} from "./workout-favorites.mjs";
 import {durationWheelMarkup,mountDurationWheel} from "./duration-wheel.mjs";
 import "./duration-wheel.css";
 import {workoutChoices} from "./quick-entry.mjs";
@@ -131,11 +131,11 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    choices=[...groups.favorites,...groups.recent,...groups.presets];
    const chips=(items,offset)=>items.map((r,i)=>`<button type="button" data-quick-workout="${offset+i}"><b>${esc(r.name)}</b><small>${r.minutes} 分鐘</small></button>`).join('');
    const head='<div class="an-favorite-head"><small>我的收藏</small>'+(favorites.length?'<button type="button" data-manage-favorites aria-expanded="'+managing+'">'+(managing?'完成':'管理')+'</button>':'')+'</div>';
-   const saved=favorites.length?(managing?'<div class="an-favorite-manage">'+favorites.map((r,i)=>`<div><span>${esc(r.name)} · ${r.minutes} 分鐘</span><button type="button" data-remove-favorite="${i}" aria-label="取消收藏 ${esc(r.name)}">移除</button></div>`).join('')+'</div>':'<div class="an-quick-grid">'+chips(groups.favorites,0)+'</div>'):'<p class="an-favorite-empty">選擇運動並設定時間後，點 ☆ 收藏。</p>';
+   const saved=favorites.length?(managing?'<div class="an-favorite-manage">'+favorites.map((r,i)=>`<div><span>${esc(r.name)} · ${r.minutes} 分鐘</span><div class="an-favorite-actions"><button type="button" data-pin-favorite="${i}" aria-label="置頂 ${esc(r.name)}" ${i===0?"disabled":""}>↑ 置頂</button><button type="button" data-remove-favorite="${i}" aria-label="取消收藏 ${esc(r.name)}">移除</button></div></div>`).join('')+'</div>':'<div class="an-quick-grid">'+chips(groups.favorites,0)+'</div>'):'<p class="an-favorite-empty">選擇運動並設定時間後，點 ☆ 收藏。</p>';
    quick.innerHTML=head+saved+(groups.recent.length?'<small>最近常做</small><div class="an-quick-grid">'+chips(groups.recent,groups.favorites.length)+'</div>':'')+(groups.presets.length?'<small>常用運動</small><div class="an-quick-grid">'+chips(groups.presets,groups.favorites.length+groups.recent.length)+'</div>':'');
   }
   let quickRequest=0;
-  async function refreshQuick(){const version=++quickRequest;try{const recent=await rows(db,'activity_logs',uid,'logged_at');if(quick.isConnected&&version===quickRequest){recentRecords=recent;drawQuick();}}catch{}}
+  async function refreshQuick(){const version=++quickRequest;try{const recent=await rows(db,'activity_logs',uid,'logged_at');if(quick.isConnected&&version===quickRequest){recentRecords=recent;drawQuick();}}catch{if(quick.isConnected&&version===quickRequest)favoriteStatus.textContent='最近運動暫時無法讀取，仍可使用收藏及預設選項。';}}
   readFavorites();drawQuick();void refreshQuick();
   $('anSaveWorkoutFavorite').onclick=()=>{
    if(saving||!quick.isConnected)return;durationWheel.commit();
@@ -145,6 +145,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   quick.onclick=e=>{
    if(saving||!quick.isConnected)return;
    if(e.target.closest('[data-manage-favorites]')){managing=!managing;drawQuick();return;}
+   const pin=e.target.closest('[data-pin-favorite]');if(pin){const row=favorites[Number(pin.dataset.pinFavorite)];if(!row||pin.disabled)return;try{favorites=pinWorkoutFavorite(localStorage,uid,row.name);drawQuick();favoriteStatus.textContent='已將此收藏移到最前面。';}catch(error){favoriteStatus.textContent=error.message||'無法調整收藏順序。';}return;}
    const remove=e.target.closest('[data-remove-favorite]');if(remove){const row=favorites[Number(remove.dataset.removeFavorite)];if(!row)return;try{favorites=removeWorkoutFavorite(localStorage,uid,row.name);if(!favorites.length)managing=false;drawQuick();favoriteStatus.textContent='已取消收藏，原運動紀錄不受影響。';}catch(error){favoriteStatus.textContent=error.message||'無法取消收藏。';}return;}
    const button=e.target.closest('[data-quick-workout]');if(!button)return;
    const choice=choices[Number(button.dataset.quickWorkout)];if(!choice)return;

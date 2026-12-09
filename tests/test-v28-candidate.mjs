@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {mealReadiness,accountReadDeadline} from '../src/candidate-ux.mjs';
+import {saveWorkoutFavorite,pinWorkoutFavorite,readWorkoutFavorites} from '../src/workout-favorites.mjs';
+import {planComparison,validateMembershipPreview} from '../src/plan-catalog.mjs';
+import {readOwnMembership} from '../src/membership-read.mjs';
+const item={food_name:'測試食物',calories:200,protein_g:20,carbs_g:0,fat_g:10};
+test('required nutrients accept measured zero but not unknown',()=>{assert.equal(mealReadiness([item]).ready,true);for(const v of [null,undefined,NaN,-1,'0'])assert.equal(mealReadiness([{...item,carbs_g:v}]).field,'carbs_g')});
+test('review first incomplete item, name and item count',()=>{assert.equal(mealReadiness([item,{...item,protein_g:null}]).index,1);assert.equal(mealReadiness([{...item,food_name:' '}]).field,'food_name');assert.equal(mealReadiness([]).ready,false);assert.equal(mealReadiness(Array(101).fill(item)).ready,false)});
+test('pin favorite keeps original duration and separate account',()=>{const data=new Map(),store={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002';saveWorkoutFavorite(store,a,{name:'快走',minutes:30});saveWorkoutFavorite(store,a,{name:'飛輪',minutes:20});assert.deepEqual(pinWorkoutFavorite(store,a,'飛輪'),[{name:'飛輪',minutes:20},{name:'快走',minutes:30}]);assert.deepEqual(readWorkoutFavorites(store,b),[]);assert.throws(()=>pinWorkoutFavorite(store,a,'不存在'));assert.equal(readWorkoutFavorites(store,a).length,2)});
+test('read deadline returns results, rejects errors and releases on timeout',async()=>{assert.equal(await accountReadDeadline(()=>42,100),42);await assert.rejects(accountReadDeadline(()=>{throw Error('offline')},100),/offline/);await assert.rejects(accountReadDeadline(()=>new Promise(()=>{}),5),/逾時/)});
+test('plan proposal does not charge or enforce features',()=>{const p=planComparison();assert.equal(p.billingEnabled,false);assert.equal(p.enforcesFeatures,false);assert.equal(p.price,null);assert.equal(p.freeDailyAi,null);assert.equal(p.premiumDailyAi,null)});
+test('unknown, expired or paid server state does not grant membership',()=>{const data={schema_version:1,access_mode:'preview',billing_enabled:false,plan:'free',premium_state:'none'};assert.equal(validateMembershipPreview(data).plan,'free');assert.throws(()=>validateMembershipPreview({...data,billing_enabled:true}));assert.throws(()=>validateMembershipPreview({...data,plan:'premium',premium_state:'active',valid_until:'2000-01-01T00:00:00Z'}));});
+test('membership read rejects a switched account after RPC',async()=>{let count=0;const db={auth:{getUser:async()=>({data:{user:{id:++count===1?'a':'b'}}})},rpc:async()=>({data:{plan:'free'}})};await assert.rejects(readOwnMembership(db,'a'),/帳號已變更/)});

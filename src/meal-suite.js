@@ -1,4 +1,5 @@
 import {homeQuickMealType} from "./home-quick-route.mjs";
+import {mealReadiness} from "./candidate-ux.mjs";
 import {resolveMealDraft,readMealDraft,saveMealDraft,clearMealDraft} from "./meal-draft-state.mjs";
 import {quickMealItems,previousSameMeal,quickCombos,quickMealCalories,quickCopyPortion} from "./meal-quick-picks.mjs";
 import {listMealTrash,readTrashEntry,prepareMealTrash,confirmMealTrash,removeMealTrash,queueTrashRestore} from "./meal-trash.mjs";
@@ -718,7 +719,7 @@ export function initMealSuite(db, uid, config = {}) {
       <section class="msj-quick-meals" aria-label="快速加入餐點"><div class="msj-quick-meal-head"><h3>快速加入</h3><button type="button" data-yesterday class="diary-link">昨天同餐</button></div><label class="msj-quick-copy-portion"><span>加入份量</span><select data-copy-portion aria-label="快速餐點加入份量"><option value="0.5">半份</option><option value="1" selected>原份</option><option value="1.5">1.5 倍</option><option value="2">2 倍</option></select></label><div data-quick-meals></div></section>
       <div class="msj-meal-state" role="group" aria-label="餐點狀態"><button type="button" data-eaten-choice="yes" aria-pressed="${!isPlanned}" ${future(date)?"disabled":""}>✓ 已吃</button><button type="button" data-eaten-choice="no" aria-pressed="${isPlanned}">○ 未吃／預計</button></div><p class="diary-note msj-meal-state-note" data-meal-state-note>${isPlanned?"未吃：不納入實際攝取。":"已吃：納入當日攝取。"}</p><label class="ms-smart-time">用餐時間 <input type="time" data-time value="${esc(draft.time || timeFormatter.format(new Date()))}" required></label>
       <div data-legacy-recovery class="ms-v43-recovery" ${validLegacy?'':'hidden'}><p>找到這一天的舊版未儲存草稿。</p><button type="button" data-import-legacy>恢復舊版草稿</button></div><div class="ms-smart-input"><label for="msSmartQuery">${date>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())?"預計吃什麼？":"吃了什麼？"}</label><textarea id="msSmartQuery" rows="2" maxlength="2000" placeholder="例如：6 顆水餃、兩人分一盤炒飯，我吃 1/3">${esc(draft.query || '')}</textarea>
-        <div class="ms-smart-actions"><button type="button" data-search>搜尋食物</button><button type="button" data-ai>✦ 智慧辨識</button></div>
+        <div class="ms-smart-actions"><button type="button" data-search>搜尋食物</button><button type="button" data-ai>✦ 智慧辨識</button></div><button type="button" class="diary-link msj-clear-query" data-clear-query hidden>清除搜尋文字</button>
         <div class="ms-smart-tools ms-v43-primary-tools"><label class="ms-smart-photo" for="msSmartPhoto"><span aria-hidden="true">▧</span> 拍照／選照片</label><input id="msSmartPhoto" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><button type="button" data-barcode class="diary-link">掃描／輸入條碼</button><label class="ms-smart-photo" for="msLabelPhoto">拍攝營養標示</label><input id="msLabelPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><label class="ms-smart-photo" for="msMenuPhoto">拍攝餐廳菜單</label><input id="msMenuPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></div><details class="ms-v43-secondary-tools"><summary>其他記錄方式</summary><div class="ms-smart-tools"><label class="ms-smart-photo" for="msBarcodePhoto">拍攝條碼照片</label><input id="msBarcodePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><button type="button" data-manual class="diary-link">手動新增</button><button type="button" data-label class="diary-link">營養標示手填</button></div></details><div data-menu-preview hidden class="ms-menu-preview"><small data-menu-file></small><button type="button" data-menu-analyze>辨識菜單</button></div>
         <p class="diary-note ms-v43-input-note">直接描述自己吃了多少，不必選擇資料來源。</p><div data-photo-context hidden><label>實際吃下的份量（選填）<input data-photo-hint maxlength="500" value="${esc(draft.photoHint||'')}" placeholder="例：炒飯吃三分之一，水餃吃4顆"></label><p class="diary-note">請選不同菜色或輪次，避免重複。照片會先在裝置轉成縮小 JPEG，再傳送辨識及保存；AI 若已估算本人份量，請保留原份。</p></div><section data-scanner hidden><video data-scan-video muted playsinline autoplay></video><button type="button" data-stop-scan class="diary-link">停止掃描</button></section><section data-barcode-photo-panel hidden><small data-barcode-filename></small><p class="diary-note" data-barcode-photo-note>優先在裝置辨識，不會自動傳送照片。</p><button type="button" data-barcode-ai hidden>使用 AI 讀取條碼數字</button><button type="button" data-barcode-confirm hidden>確認條碼並查詢商品</button></section><div data-photo-preview class="msj-photo-queue" aria-live="polite" hidden></div><button type="button" data-photo-analyze hidden>辨識照片</button><button type="button" data-photo-drop-pending class="diary-link" hidden>取消尚未辨識的照片</button><p data-ai-usage class="diary-note"></p><details data-ai-diagnostics hidden><summary>最近辨識問題</summary><div data-ai-issue-list></div></details>
       </div>
@@ -726,7 +727,7 @@ export function initMealSuite(db, uid, config = {}) {
       <section data-memory-review class="ms-memory-review" aria-label="確認食物記憶" hidden></section><section data-menu-results aria-label="菜單辨識結果" hidden></section><div class="ms-v73-filter" role="group" aria-label="篩選個人食物"><button type="button" data-personal-filter="all" aria-pressed="true">全部</button><button type="button" data-personal-filter="favorite" aria-pressed="false">常吃</button><button type="button" data-personal-filter="meal" aria-pressed="false">同餐別</button><button type="button" data-personal-filter="frequent" aria-pressed="false">常記錄</button><button type="button" data-jump-basket class="ms-v73-jump" disabled>本餐 0 項 ↓</button></div><section data-smart-results aria-label="食物搜尋結果"></section>
       <div class="ms-smart-manage"><button type="button" data-manage class="diary-link">管理常吃食物</button></div>
       <details class="ms-smart-combos"><summary>管理常吃餐點組合</summary><div data-combos></div><button type="button" data-combo-save class="diary-link">將本餐存成組合</button><button type="button" data-combo-sync class="diary-link">啟用雲端同步</button><small data-combo-status>可選擇同步至帳號；未啟用前僅保留於此裝置。</small></details><section data-smart-basket><div class="ms-v43-basket-head"><h3 tabindex="-1" data-basket-title>本餐清單</h3><small>實際吃下的份量</small></div><p data-empty class="diary-note">點選食物右側的 ＋，可以連續新增。</p><div data-smart-items></div><button type="button" data-undo-remove class="msj-undo-remove" hidden>↶ 還原移除的食物</button><details class="msj-review-summary" data-basket-review hidden><summary data-basket-review-title>營養核對</summary><p class="diary-note">以下只提醒可能的份量、標示或估算差異，不會自動修改紀錄。</p><div data-basket-review-list></div></details><details data-split><summary>整餐／整鍋等分（批次設定）</summary><p class="diary-note">僅適用本餐清單每道菜的原始份量都是整盤或整鍋。套用會取代每項比例，不會再次相乘；單點飲料等請個別改回原份量。</p><div class="ms-grid"><label>整份共幾份<input type="number" data-total min="0.01" step="any" value="1"></label><label>我吃幾份<input type="number" data-eaten min="0.01" step="any" value="1"></label></div><button type="button" data-batch class="diary-link">套用到目前所有食物</button></details><details class="ms-v43-correction" data-correction-panel><summary>✦ 一句話修正 AI</summary><p class="diary-note">只修正你指定的食物；先依目前實際食用量送出，不會再次分攤。</p><textarea data-correction rows="2" maxlength="450" placeholder="例如：雞腿去皮、飯只吃兩口">${esc(draft.correction||'')}</textarea><div class="ms-v43-correction-actions"><button type="button" data-correct>套用修正</button><button type="button" data-undo-correct hidden>還原上一步</button></div></details></section>
-      <footer class="ms-smart-footer"><div><small data-count>本餐 0 項</small><strong data-calories>0 kcal</strong><small data-macros></small></div><div class="ms-v3-save"><button type="button" data-offline class="diary-link">保留離線草稿</button><button type="button" data-save disabled>儲存飲食</button></div></footer><div class="msj-draft-state"><small data-draft-status role="status" aria-live="polite"></small><button type="button" data-discard-draft class="diary-link">捨棄草稿</button></div>
+      <footer class="ms-smart-footer"><div><small data-count>本餐 0 項</small><strong data-calories>0 kcal</strong><small data-macros></small></div><div class="ms-v3-save"><button type="button" data-offline class="diary-link">保留離線草稿</button><button type="button" data-save disabled>儲存飲食</button></div></footer><div class="msj-save-review" data-save-review hidden><small data-save-hint role="status"></small><button type="button" data-review-missing class="diary-link">前往補齊</button></div><div class="msj-draft-state"><small data-draft-status role="status" aria-live="polite"></small><button type="button" data-discard-draft class="diary-link">捨棄草稿</button></div>
     </section>`);
     const root = body.querySelector('[data-smart]');
     const q = sel => root.querySelector(sel);
@@ -781,8 +782,9 @@ export function initMealSuite(db, uid, config = {}) {
       if(!live())return;
       const data=draftData(),sessionOk=saveMealDraft(sessionStore,draftKey,data);
       const durableOk=pinnedDraft&&saveMealDraft(localStore,offlineKey,data,{requireSame:true});
-      const message=durableOk?'離線草稿已更新 · 可關閉 App':pinnedDraft?'離線草稿未能更新，請保留此頁並重新保留草稿。':sessionOk?'草稿已暫存於本次工作階段':'草稿暫存失敗，請先儲存或保留離線草稿。';
+      const message=durableOk?(data.hadPhoto?'離線草稿已更新 · 照片須重新選擇':'離線草稿已更新 · 保留於此裝置'):pinnedDraft?'離線草稿未能更新，請保留此頁並重新保留草稿。':sessionOk?'草稿已暫存於本次工作階段':'草稿暫存失敗，請先儲存或保留離線草稿。';
       const host=q('[data-draft-status]');if(host&&host.textContent!==message)host.textContent=message;
+      q('[data-clear-query]').hidden=!input.value.trim();
     }
     // Cloud sync is opt-in, never a whole-list overwrite. Deletes leave tombstones.
     const comboCloudKey=`msj:combo-cloud:v1:${uid}`;
@@ -922,6 +924,8 @@ export function initMealSuite(db, uid, config = {}) {
     }
 
     function portioned(strict=false) { return [...list.children].map(wrapper=>actual(wrapper,strict)); }
+    let saveReview={ready:false,index:-1,field:null,message:''};
+    function showSaveReview(result){saveReview=result;const panel=q('[data-save-review]');panel.hidden=result.ready||!list.children.length;q('[data-save-hint]').textContent=result.message;q('[data-review-missing]').hidden=result.index<0;q('[data-review-missing]').disabled=saving;}
     function updateBasket() {
       drawMealState();
       const count = list.children.length;
@@ -937,8 +941,9 @@ export function initMealSuite(db, uid, config = {}) {
         const kcal=sum('calories');
         q('[data-calories]').textContent=kcal==null?'熱量待補':`${number.format(kcal)} kcal`;
         q('[data-macros]').textContent=count?['protein_g','carbs_g','fat_g'].map((key,i)=>`${['蛋白質','碳水','脂肪'][i]} ${sum(key)==null?'—':number.format(sum(key))+'g'}`).join(' · '):'';
-        q('[data-save]').disabled=saving||!count||!!memoryReview;
-      } catch(error) {q('[data-basket-review]').hidden=true;q('[data-calories]').textContent='請確認份量';q('[data-macros]').textContent='';q('[data-save]').disabled=true;}
+        const readiness=mealReadiness(items);showSaveReview(readiness);
+        q('[data-save]').disabled=saving||!readiness.ready||!!memoryReview;
+      } catch(error) {q('[data-basket-review]').hidden=true;q('[data-calories]').textContent='請確認份量';q('[data-macros]').textContent='';q('[data-save]').disabled=true;const index=[...list.children].findIndex(w=>{try{actual(w);return false;}catch{return true;}});showSaveReview({ready:false,index,field:null,message:'請確認食物份量及營養基準'});}
       persist();
     }
     function append(item, expanded=false, saved={}) {
@@ -1047,6 +1052,8 @@ export function initMealSuite(db, uid, config = {}) {
     root.addEventListener('click',event=>{
       const button=event.target.closest('button');if(!button||saving||busy)return;
       if(button.dataset.personalFilter){personalFilter=button.dataset.personalFilter;root.querySelectorAll('[data-personal-filter]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.personalFilter===personalFilter)));renderResults();return;}
+      if(button.hasAttribute('data-clear-query')){input.value='';input.oninput();input.focus();return;}
+      if(button.hasAttribute('data-review-missing')){const w=list.children[saveReview.index];if(w){if(saveReview.field){w.querySelector('details').open=true;w.querySelector(`[data-n="${saveReview.field}"]`)?.focus({preventScroll:true});}else w.querySelector('[data-mode]')?.focus({preventScroll:true});w.scrollIntoView({block:'nearest',behavior:'auto'});}return;}
       if(button.hasAttribute('data-jump-basket')){const title=q('[data-basket-title]');title.focus({preventScroll:true});title.scrollIntoView({block:'start',behavior:'auto'});return;}
       if(button.hasAttribute('data-memory-cancel')){clearMemoryReview();return status('已取消確認，原描述仍保留。');}
       if(button.hasAttribute('data-memory-add')){if(!memoryReview||memoryReview.text!==input.value.trim()||memoryReview.mealType!==mealType)return clearMemoryReview();const plan=memorySelection(memoryReview.groups,memoryReview.picks);if(!plan.ready)return status('請先確認各項食物，或改用 AI 辨識整餐。');finishLocal(plan.items,plan.remaining);return;}
@@ -1140,9 +1147,7 @@ export function initMealSuite(db, uid, config = {}) {
         if(!time.value||!/^\d{2}:\d{2}$/.test(time.value))throw Error('請填寫用餐時間。');
         if(input.value.trim()&&!confirm('輸入框仍有尚未加入本餐的描述或搜尋文字。本次只會儲存清單中的食物，確定繼續？'))return;
         if(selectedFiles.length>analyzedFiles&&!confirm('仍有未辨識照片。本次只會儲存清單中的食物及第一張已成功辨識的照片（如有），確定繼續？'))return;
-        const items=portioned(true);if(!items.length)throw Error('請先新增食物。');
-        if(items.length>100)throw Error('每餐最多 100 項食物。');
-        if(items.some(item=>keys.slice(0,4).some(key=>item[key]==null)))throw Error('請補齊熱量、蛋白質、碳水及脂肪；未知值不可當成 0。可先保留草稿。');
+        const items=portioned(true),readiness=mealReadiness(items);if(!readiness.ready)throw Error(readiness.message);
         let path=null;const online=navigator.onLine!==false;
         const source=photoAttached?'ai_photo':items.some(item=>item.nutrition_source==='ai_estimate')?'ai_text':'manual';
         if(photoAttached&&photoFile){
