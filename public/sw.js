@@ -1,6 +1,6 @@
 // Cache only the app shell and Vite's versioned static assets, never account/API data.
 const CACHE_PREFIX = 'my-slim-journey-shell-';
-const CACHE = CACHE_PREFIX + 'v61-rc1';
+const CACHE = CACHE_PREFIX + 'v70-rc1';
 const SHELL = ['/', '/manifest.webmanifest', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png'];
 const isAsset = path => /^\/assets\/[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{6,}\.(?:js|css|png|webp|svg|woff2?)$/.test(path);
 self.addEventListener('install', event => {
