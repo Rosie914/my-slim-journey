@@ -6,7 +6,7 @@ const exact=Object.freeze([
  ['msj-meal-draft-v2:','drafts'],['msj:ai-diagnostics:v1:','diagnostics'],['msj-ai-issues-v1:','diagnostics'],['msj:ai-quality:v1:','diagnostics'],['msj:workout-favorites:v1:','workoutFavorites']
 ]);
 const prefixes=Object.freeze([
- ['msj:meal-draft:v1:','drafts'],['msj:offline-meal:v1:','drafts'],['msj:meal-outbox:v1:','pendingWrites'],['msj:ai-local:','diagnostics'],
+ ['msj:meal-draft:v1:','drafts'],['msj:offline-meal:v1:','drafts'],['msj:meal-outbox:v1:','pendingWrites'],['msj:ai-local:','diagnostics'],['msj:meal-trash:v1:','mealTrash'],
  ['msj:health-preview:v91:','healthPreferences'],['msj:health-cloud:v92:','healthPreferences'],['msj:health-cloud:v100:','healthPreferences'],['msj:health-later:','healthPreferences']
 ]);
 export function localDeletionCategory(key,uid){
@@ -21,7 +21,7 @@ function keys(store){
 }
 export function localDeletionInventory(uid,stores){
  if(typeof uid!=='string'||!UUID.test(uid)||!Array.isArray(stores)||stores.length!==2||new Set(stores).size!==2)throw Error('Invalid local inventory');
- const counts={drafts:0,pendingWrites:0,combinations:0,diagnostics:0,healthPreferences:0,workoutFavorites:0};
+ const counts={drafts:0,pendingWrites:0,combinations:0,diagnostics:0,healthPreferences:0,workoutFavorites:0,mealTrash:0};
  for(const store of stores)for(const key of keys(store)){const group=localDeletionCategory(key,uid);if(group)counts[group]++;}
  return counts;
 }

@@ -4,7 +4,7 @@ export async function testLocalDeletion(assert,api){
  const {localDeletionCategory:category,localDeletionInventory:inventory,createLocalDeletionCandidate:create,deletionStatusText:status}=api;
  const A='26000000-0000-4000-8000-000000000001',B='26000000-0000-4000-8000-000000000002',J='26000000-0000-4000-8000-000000000011';
  const exact=['msj:meal-combos:v1:','msj:combo-state:v1:','msj:combo-cloud:v1:','msj-meal-draft-v2:','msj:ai-diagnostics:v1:','msj-ai-issues-v1:','msj:ai-quality:v1:','msj:workout-favorites:v1:'];
- const prefix=['msj:meal-draft:v1:','msj:offline-meal:v1:','msj:meal-outbox:v1:','msj:ai-local:','msj:health-preview:v91:','msj:health-cloud:v92:','msj:health-cloud:v100:','msj:health-later:'];
+ const prefix=['msj:meal-draft:v1:','msj:offline-meal:v1:','msj:meal-outbox:v1:','msj:ai-local:','msj:health-preview:v91:','msj:health-cloud:v92:','msj:health-cloud:v100:','msj:health-later:','msj:meal-trash:v1:'];
  const forUser=u=>[...exact.map(p=>p+u),...prefix.map(p=>p+u+':fixture')];
  const a=forUser(A),b=forUser(B),shared=['msj-current-tab','sb-project-auth-token','unrecognized:'+A,'msj:meal-outbox:v1:'+A+'extra:fixture','msj-meal-draft-v2:'+A+'extra'];
  let errorKey=null,guest=true,verified=true,stop=true,verificationUid=A,verificationJob=J,ignoreRemoval=false;
@@ -14,7 +14,7 @@ export async function testLocalDeletion(assert,api){
  for(const k of [...b,...shared])assert.equal(category(k,A),null);
  assert.equal(category(a[0],'not-a-uuid'),null);
  assert.equal(category('msj:meal-outbox:v1:'+A+':',A),null);
- assert.deepEqual(inventory(A,stores),{drafts:5,pendingWrites:2,combinations:3,diagnostics:5,healthPreferences:8,workoutFavorites:1});
+ assert.deepEqual(inventory(A,stores),{drafts:5,pendingWrites:2,combinations:3,diagnostics:5,healthPreferences:8,workoutFavorites:1,mealTrash:2});
  const config={mode:'offline_mock',stores,verifyCompletion:async()=>({uid:verificationUid,jobId:verificationJob,status:verified?'verified':'pending',cloudDeleted:verified}),quiesce:async()=>stop,confirmGuest:async()=>guest};
  assert.throws(()=>create({...config,mode:'live'}));
  const c=create(config),request={uid:A,jobId:J,receipt:'synthetic-receipt'};

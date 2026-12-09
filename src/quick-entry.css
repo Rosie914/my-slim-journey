@@ -31,3 +31,13 @@
 #app .an-favorite-status:empty{display:none}
 #app .an-favorite-manage>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px;background:#fff;border-bottom:1px solid #eee6ed;color:#655768;font-size:13px;overflow-wrap:anywhere}
 #app .an-save-favorite{grid-column:1/-1;min-height:44px;border:1px solid #e1d5e5;border-radius:12px;color:#715b81;background:#f8f3f8;font-size:13px;font-weight:650}
+
+#app .diary-trash{margin-top:12px;border-top:1px solid #eee6eb;padding-top:8px;color:#655768}
+#app .diary-trash>summary{min-height:44px;line-height:44px;font-size:13px;font-weight:600;cursor:pointer}
+#app .diary-trash-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #eee6eb}
+#app .diary-trash-row>div:first-child{flex:1 1 140px;min-width:0;overflow-wrap:anywhere}
+#app .diary-trash-row b,#app .diary-trash-row small{display:block;font-size:13px;line-height:1.5}
+#app .diary-trash-row small{color:#817585;font-size:11px}
+#app .diary-trash-actions{display:flex;gap:5px;flex-wrap:wrap}
+#app .diary-trash-actions button{min-height:44px;border:1px solid #e1d5e5;background:#f4eef6;color:#675273;border-radius:10px;padding:6px 10px;font-size:12px}
+#app .diary-trash-actions button:last-child{background:transparent;color:#817585}

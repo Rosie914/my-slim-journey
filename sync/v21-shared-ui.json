@@ -1,12 +1,12 @@
 {
   "sourceRepository": "Rosie914/my-diet-native",
-  "sourceCommit": "81255a6d5a782a8489888cf56f6bb1fd16113e09",
+  "sourceCommit": "bb40a930ddcc55d14e7c077e56a8433c6b68b078",
   "webBase": "439e4c7f3e1f1df6d4952beb23d77111dae389c3",
   "files": {
     "src/analytics.js": "b7506b99976b4376d7abeb773489ed2cf2475812",
-    "src/meal-suite.js": "71a30430e7e53b235ffc7121f809af367770c0d9",
+    "src/meal-suite.js": "4c5bacf7139214f87dad534e6155c08074216f9b",
     "src/quick-entry.mjs": "7ad317fc69e2e9a4712649ef1529af42ed3b2643",
-    "src/quick-entry.css": "204e6eefdf7694c6248a43b8ce4d091152f2fa9f",
+    "src/quick-entry.css": "fb47ebbee13b04128e2cd4288c3a2f2d8c196c70",
     "src/duration-wheel.mjs": "c365723df4487ac962f6020c244f917663327b83",
     "src/duration-wheel.css": "a7470d96fcf619532853a35a70f6204bd8bdd5a4",
     "src/diary-nutrition-charts.js": "5c89aab83243254be80c4945b5df00bd37f76079",
@@ -16,7 +16,8 @@
     "src/ai-request.mjs": "fe206406d1edcb86f316bf369696966100271d8d",
     "src/meal-suite.css": "a34f1bbf3c262cdbd948b1c436740f4ec7c668c1",
     "src/workout-favorites.mjs": "bffc0417470f3505f9c37c3d75420e2feebf31e7",
-    "src/privacy.mjs": "74fa5430baa7893bef1a733a570817117ccb1eb6",
-    "src/local-deletion.mjs": "c24f5addf616d977d65fb534112770e8529b0ad5"
+    "src/privacy.mjs": "c2240b365f4f4c006ecf6cbb398ee6a49f8fca18",
+    "src/local-deletion.mjs": "3529ffb5eded383182b039a55403729030baed08",
+    "src/meal-trash.mjs": "790335bba24d566ac25dac15074080415daaef62"
   }
 }

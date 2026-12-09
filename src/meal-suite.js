@@ -1,3 +1,4 @@
+import {listMealTrash,readTrashEntry,prepareMealTrash,confirmMealTrash,removeMealTrash,queueTrashRestore} from "./meal-trash.mjs";
 import {mealNextSource,mealRestorePayload,createUndoStack} from "./quick-entry.mjs";
 import "./quick-entry.css";
 import { prepareAIPhoto } from "./photo-prep.mjs";
@@ -313,10 +314,11 @@ export function renderMealSuite() {
     </section>
     <section class="card diary-overview">
       <div class="diary-title"><h2 id="diarySummaryTitle">當日飲食</h2><button type="button" id="diaryAdd">＋ 智慧記錄</button></div>
-      <p id="diaryMessage" class="diary-note" role="status" hidden></p><div id="diaryRestore" class="diary-restore" hidden></div>
+      <p id="diaryMessage" class="diary-note" role="status" hidden></p>
       <div id="diaryCopy" hidden></div>
       <div id="diarySummary"></div>
       <div id="diaryMeals"></div>
+      <details id="diaryRestore" class="diary-trash"><summary>最近刪除</summary><div data-trash-list></div></details>
       <details><summary>複製餐點</summary>
         <button type="button" id="diaryCopyRecent" class="diary-link">複製最近一餐</button>
         <button type="button" id="diaryCopyYesterday" class="diary-link" hidden>選取前一天餐點</button>
@@ -382,8 +384,17 @@ export function initMealSuite(db, uid, config = {}) {
   let month = selected.slice(0, 7);
   let calendarOpen = true;
   let markers = new Map(), meals = [], clipboard = null;
-  const removedMeals=createUndoStack(5);
-  function drawRestore(){const host=get("diaryRestore");const entry=removedMeals.peek();host.hidden=!entry;host.innerHTML=entry?`<span>已移除餐點 · ${esc(visibleDate(entry.date))}${entry.hadPhoto?"（還原食物與營養，不含照片）":""}</span><button type="button" data-restore-meal>還原最近刪除</button>`:"";}
+  function drawRestore(){
+    const host=get("diaryRestore"),list=host.querySelector("[data-trash-list]");
+    try{
+      const entries=listMealTrash(localStorage,uid);
+      host.querySelector("summary").textContent=entries.length?`最近刪除（${entries.length}）`:"最近刪除";
+      list.innerHTML='<p class="diary-note">僅此裝置 · 最多 20 筆 · 還原原日期、份量及營養，不含照片。</p>'+(entries.length?entries.map(entry=>{
+        const p=entry.payload,date=dateFormatter.format(new Date(p.eaten_at)),names=p.items.map(i=>i.food_name).join("、");
+        return `<div class="diary-trash-row"><div><b>${esc(names.slice(0,140))}</b><small>${esc(visibleDate(date))} · ${esc(types[p.meal_type]||p.meal_type)} · ${p.source==="planned"?"未吃":"已吃"}${entry.state==="pending"?" · 刪除待確認":""}</small></div><div class="diary-trash-actions"><button type="button" data-trash-action="${entry.state==="confirmed"?"restore":"verify"}" data-trash-id="${esc(entry.originalId)}">${entry.state==="confirmed"?"還原":"核對"}</button><button type="button" data-trash-action="discard" data-trash-id="${esc(entry.originalId)}">移除備份</button></div></div>`;
+      }).join(""):'<p class="diary-note">沒有最近刪除的餐點。</p>');
+    }catch{list.textContent="無法讀取最近刪除資料，原有備份未變更。";}
+  }
   let photoPreviewUrl = null;
   const queuePreviewUrls=new Set();
   function clearQueuePreview(){for(const url of queuePreviewUrls)URL.revokeObjectURL(url);queuePreviewUrls.clear();}
@@ -1708,31 +1719,45 @@ export function initMealSuite(db, uid, config = {}) {
       get("diaryCopy").scrollIntoView({ block: "nearest" });
       return;
     }
-    if (button.dataset.mealAction !== "delete" || !confirm(meal.photo_path?"確定刪除這筆餐點？可在本頁還原食物與營養，但照片無法還原。":"確定刪除這筆餐點？可在本頁還原。")) return;
+    if (button.dataset.mealAction !== "delete" || !confirm(meal.photo_path?"確定刪除這筆餐點？本機最近刪除可還原食物與營養，但照片無法還原。":"確定刪除這筆餐點？可在此裝置的最近刪除還原。")) return;
     busy = true;
     button.disabled = true;
     try {
+      const auth=await db.auth.getUser();if(auth.error||auth.data?.user?.id!==uid||!diary.isConnected)throw Error("請以原帳號操作。");
       const payload=mealRestorePayload(meal),restoreId=crypto.randomUUID();
+      prepareMealTrash(localStorage,uid,{originalId:meal.id,restoreId,payload,hadPhoto:!!meal.photo_path});drawRestore();
       const { data,error } = await db.from("meals").delete().eq("id", meal.id).eq("user_id", uid).select("id").maybeSingle();
       if (error||data?.id!==meal.id) throw Error("刪除未確認，請重新整理。");
       meals=meals.filter(row=>row.id!==meal.id);
-      removedMeals.push({payload,restoreId,date:dateFormatter.format(new Date(meal.eaten_at)),hadPhoto:!!meal.photo_path});drawRestore();
+      confirmMealTrash(localStorage,uid,meal.id,restoreId);drawRestore();
       if (meal.photo_path) await db.storage.from("meal-photos").remove([meal.photo_path]).catch(() => {});
-      refresh("已刪除餐點。");
-    } catch (error) { showMessage(error.message || "刪除失敗。"); }
+      refresh("已刪除餐點，可在最近刪除還原。");
+    } catch (error) { drawRestore();void loadDay();showMessage(error.message || "刪除未確認，請到最近刪除核對。"); }
     finally { busy = false; button.disabled = false; }
   };
   get("diaryRestore").onclick=async event=>{
-    if(!event.target.closest("[data-restore-meal]")||busy)return;
-    const entry=removedMeals.peek();if(!entry)return;
-    busy=true;
+    const button=event.target.closest("[data-trash-action]");if(!button||busy)return;
+    busy=true;button.disabled=true;
     try{
       const auth=await db.auth.getUser();if(auth.error||auth.data?.user?.id!==uid||!diary.isConnected)throw Error("請以原帳號操作。");
-      enqueueMeal(entry.restoreId,[entry.payload]);removedMeals.pop();drawRestore();
-      showMessage("餐點已排入還原同步；完成後會出現在原日期。");
-      void flushMealOutbox();
+      const id=button.dataset.trashId,entry=readTrashEntry(localStorage,uid,id);if(!entry)throw Error("備份已變更，請重新整理。");
+      if(button.dataset.trashAction==="discard"){
+        if(!confirm("永久移除此裝置的還原備份？不會刪除任何仍存在的雲端餐點。"))return;
+        removeMealTrash(localStorage,uid,id,entry.restoreId);showMessage("已移除本機備份。");return;
+      }
+      const {data,error}=await db.from("meals").select("id").eq("id",id).eq("user_id",uid).maybeSingle();
+      if(error)throw Error("無法核對原餐點，請確認網路後重試。");
+      if(data?.id===id){showMessage("原餐點仍存在，不需要還原。可移除本機備份後重新操作。");return;}
+      if(data!==null)throw Error("無法確認原餐點狀態。");
+      if(button.dataset.trashAction==="verify"){
+        confirmMealTrash(localStorage,uid,id,entry.restoreId);showMessage("已核對原餐點不在當前帳號清單，可選擇還原。");return;
+      }
+      if(button.dataset.trashAction!=="restore")return;
+      const latest=await db.auth.getUser();if(latest.error||latest.data?.user?.id!==uid||!diary.isConnected)throw Error("登入已變更，未還原餐點。");
+      queueTrashRestore(localStorage,uid,id,enqueueMeal);
+      showMessage("餐點已排入還原同步；完成後會出現在原日期。");void flushMealOutbox();
     }catch(error){showMessage(error.message||"還原未確認，請重試。");}
-    finally{busy=false;}
+    finally{busy=false;button.disabled=false;drawRestore();}
   };
   get("diarySummary").onclick = event => {
     const button = event.target.closest("[data-fill-meal]");
@@ -1770,7 +1795,7 @@ export function initMealSuite(db, uid, config = {}) {
   const disposeSwipe=installHomeSwipe({root:diary,isHome:()=>diary.isConnected&&!busy&&!dialog.open,changeDay:offset=>selectDate(shiftDay(selected,offset))});
   const detachObserver=new MutationObserver(()=>{if(!diary.isConnected){clearPhotoPreview();disposeSwipe();detachObserver.disconnect();}});
   detachObserver.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
-  drawCalendar();
+  drawCalendar();drawRestore();
   void loadDay();
   void loadMarkers();
 }
