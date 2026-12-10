@@ -67,13 +67,15 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,isCurrent}){
   if(!live()||busy||row.button.disabled||native||!stageOnly)return;
   if(!confirm('確認將此登入方式連動到目前會員？請確定目前帳號包含你原有的紀錄。'))return;
   busy=true;for(const item of rows.values())if(item.button)item.button.disabled=true;
+  let redirecting=false;
   status.textContent='正在確認原會員身分…';
   try{
    const result=await startIdentityLink({auth:db.auth,uid,provider,redirectTo:location.origin+location.pathname,isCurrent:live,store:sessionStorage});
    if(live())status.textContent=msg[result]||msg.link_failed;
-   if(result==='redirect_started')return;
+   if(result==='redirect_started'){redirecting=true;return;}
   }catch{if(live())status.textContent=msg.link_failed;}
-  finally{busy=false;if(live())void load().catch(()=>{if(live())status.textContent=msg.read_failed;});}
+  finally{if(!redirecting){busy=false;if(live())void load().catch(()=>{if(live())status.textContent=msg.read_failed;});}}
  };}
+ window.addEventListener('pageshow',event=>{if(event.persisted&&live()){busy=false;try{pending=JSON.parse(sessionStorage.getItem('msj-identity-pending-v1')||'null');}catch{}void load().catch(()=>{if(live())status.textContent=msg.read_failed;});}},{once:true});
  void load().catch(()=>{if(live())status.textContent=msg.read_failed;});
 }
