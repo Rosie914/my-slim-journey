@@ -1,13 +1,13 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V21.1–V30.0 selected changed shared source",
+  "scope": "V21.1–V31.1 selected changed shared source",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
     "src/analytics.js": "e7823aa5a6d0e11cc4955f75f6f95d4ce956346f",
     "src/record-draft-guard.mjs": "a28c09228cb7ac369ca64fd3772ebfd0b091af9b",
     "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
-    "src/main.js": "2da2f04aa81246f2414bdbc2ce8d2b74fdb3afcb",
+    "src/main.js": "2bd638d6f531cea0a22508bd85b0b6b538b9db1b",
     "src/web-oauth.mjs": "eb0956becd71f994213027a8779c65682e2fe8f7",
     "src/meal-suite.js": "3260dd7370e278beb2a141d0830270246aee8d25",
     "src/meal-quick-picks.mjs": "1c68fe7e98f771af22a23ec7e2f7b931affed77f",
@@ -25,7 +25,8 @@
     "src/coach-plan-guard.mjs": "a74d4e833e7fbbfb2250b3194c95470717031a33",
     "src/journey-next.js": "9010ddc94837594dd3ba7a16a2d39b180f0b5661",
     "src/coach-long-trend.mjs": "0a86ae03815ec8b33c78b9798a2a2899d669682a",
-    "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045"
+    "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045",
+    "src/identity-links.mjs": "7d15fdad8697c7de5f539c35b425cbdad03184e8"
   },
-  "candidateVersion": "30.0"
+  "candidateVersion": "31.1"
 }
