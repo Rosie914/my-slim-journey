@@ -1,6 +1,6 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V40.4 fixed origin identity linking QA",
+  "scope": "V40.4.1 identity link control recovery",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
@@ -26,9 +26,9 @@
     "src/journey-next.js": "9010ddc94837594dd3ba7a16a2d39b180f0b5661",
     "src/coach-long-trend.mjs": "8b4e565903e74a4825cd71293822e727500b1771",
     "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045",
-    "src/identity-links.mjs": "da36f13397d154d0f03bff5777be318ffdf648d3",
+    "src/identity-links.mjs": "d679eb6a377e8f5d37e5977ec4f6db9cd8c4e019",
     "src/release-status.mjs": "8fac816059f9d3b2851f1c824f036f1fc2d663ef",
     "src/account-environment.mjs": "90420488c111bfe24fcc079fe938d256a1af18a0"
   },
-  "candidateVersion": "40.4"
+  "candidateVersion": "40.4.1"
 }
