@@ -1,3 +1,4 @@
+import { mountIdentityLinks } from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
 import {homeQuickMealType,canOpenHomeMeal,canOpenHomeActivity} from "./home-quick-route.mjs";
 import {summarizeDailyMap} from "./activity-dedupe.js";
@@ -1213,8 +1214,9 @@ async function showApp() {
   if (currentTab === "settings") {
     const account = app.querySelector(".app-account");
     if (account) {
+      if (pageReady) mountIdentityLinks(account,{db:supabase,uid:renderUserId,native:isNativeIOS(),projectUrl:import.meta.env.VITE_SUPABASE_URL,isCurrent:renderIsCurrent});
       const groups = [
-        ["帳號與會員", [".account-security", "#msjMembership"]],
+        ["帳號與會員", [".account-security", "#msjIdentityLinks", "#msjMembership"]],
         ["健康同步與裝置", ["#healthSyncPanel", ".health-import", "#msjNativeStatus"]],
         ["隱私與資料", ["#msjPrivacy", "#msjAiConsent"]],
         ["使用量與診斷", ["#msjAiOps"]]
