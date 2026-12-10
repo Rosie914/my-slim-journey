@@ -1,3 +1,4 @@
+import {accountEnvironment} from "./account-environment.mjs";
 import {mountReleaseStatus} from "./release-status.mjs";
 import { mountIdentityLinks } from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
@@ -420,6 +421,7 @@ function showLogin() {
     <div class="login-page">
       <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/diet-mascot.svg" alt="" width="108" height="80"></div>
       <h1>My Diet</h1>
+      ${accountEnvironment(import.meta.env.VITE_SUPABASE_URL)==="staging"?'<p class="login-environment">獨立測試版 · 不共用正式帳號及歷史紀錄</p><a class="msj-product-link" href="https://my-slim-journey.vercel.app/">使用原本帳號與紀錄</a>':""}
 
       <div class="social-login" aria-label="快速登入">
         <button type="button" class="social-button" data-provider="google">
@@ -1214,7 +1216,7 @@ async function showApp() {
   if (currentTab === "settings") {
     const account = app.querySelector(".app-account");
     if (account) {
-      if (pageReady) mountIdentityLinks(account,{db:supabase,uid:renderUserId,native:isNativeIOS(),projectUrl:import.meta.env.VITE_SUPABASE_URL,isCurrent:renderIsCurrent});
+      if (pageReady) mountIdentityLinks(account,{db:supabase,uid:renderUserId,native:isNativeIOS(),projectUrl:import.meta.env.VITE_SUPABASE_URL,publicKey:import.meta.env.VITE_SUPABASE_ANON_KEY,productionEnabled:import.meta.env.VITE_MSJ_PRODUCTION_IDENTITY_LINKING==="YES",isCurrent:renderIsCurrent});
       const groups = [
         ["帳號與會員", [".account-security", "#msjIdentityLinks", "#msjMembership"]],
         ["健康同步與裝置", ["#healthSyncPanel", ".health-import", "#msjNativeStatus"]],

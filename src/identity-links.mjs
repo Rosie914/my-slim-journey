@@ -1,3 +1,4 @@
+import {accountEnvironment,canLinkOnWeb,readProviderAvailability} from "./account-environment.mjs";
 // V31.2: identity linking never changes record ownership. Staging writes only.
 export function classifyIdentities(user){
  if(!user||typeof user.id!=='string'||!Array.isArray(user.identities))return null;
@@ -37,9 +38,10 @@ export async function startIdentityLink({auth,uid,provider,redirectTo,isCurrent,
  }catch{store.removeItem('msj-identity-pending-v1');return 'link_failed';}
 }
 
-export function mountIdentityLinks(root,{db,uid,native,projectUrl,isCurrent}){
+export function mountIdentityLinks(root,{db,uid,native,projectUrl,publicKey,productionEnabled=false,isCurrent}){
  if(!root||!root.isConnected)return;
- const stageOnly=projectUrl==='https://fgnsogxpljsgyjwvkysb.supabase.co';
+ const env=accountEnvironment(projectUrl),stageOnly=env==='staging';
+ const linkingAllowed=canLinkOnWeb({projectUrl,origin:location.origin,native,productionEnabled});
  const panel=document.createElement('details');panel.id='msjIdentityLinks';panel.className='account-security';panel.open=true;
  const summary=document.createElement('summary');summary.textContent='登入方式與帳號連動';panel.append(summary);
  const intro=document.createElement('p');intro.textContent='先登入保有原始紀錄的會員，再新增登入方式。連動成功後使用同一會員資料，不搬移或覆蓋紀錄。';panel.append(intro);
@@ -51,11 +53,11 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,isCurrent}){
   let button=null;if(provider!=='email'){button=document.createElement('button');button.type='button';button.textContent='連動';button.disabled=true;row.append(button);}
   rows.set(provider,{state,button});panel.append(row);
  }
- const help=document.createElement('p');help.textContent=native?'原生測試版先顯示連動狀態；請在連到相同資料庫的網頁版登入原帳號後完成連動。':stageOnly?'測試環境：需啟用 Supabase Allow manual linking；Apple 另需完成 Provider 設定。若社群帳號已屬於另一會員，請勿刪除原帳號。':'目前正式環境僅顯示登入方式；待測試通過後再開放連動。';
+ const help=document.createElement('p');help.textContent=native?'原生測試版先顯示連動狀態；請在連到相同資料庫的網頁版登入原帳號後完成連動。':stageOnly?'測試環境：需啟用 Supabase Allow manual linking；Apple 另需完成 Provider 設定。若社群帳號已屬於另一會員，請勿刪除原帳號。':linkingAllowed?'從原會員連動 Google 或 Apple；不會合併不同會員。':'目前僅顯示登入方式；正式連動須完成驗收後開放。';
  panel.append(status,help);
  const recordButton=document.createElement('button');recordButton.type='button';recordButton.textContent='核對目前帳號的紀錄數';
  const records=document.createElement('p');records.setAttribute('role','status');records.setAttribute('aria-live','polite');
- const environment=document.createElement('p');environment.textContent=stageOnly?'目前是獨立測試資料庫，不包含原本正式帳號的歷史紀錄。':'請確認這裡是你原本使用的正式帳號。';
+ const environment=document.createElement('p');environment.textContent=stageOnly?'目前是獨立測試資料庫，不包含原本正式帳號的歷史紀錄。':env==='production'?'正式會員資料庫：使用原有會員身分。':'無法辨識目前資料庫，連動已停用。';
  panel.append(environment,recordButton,records);root.append(panel);
  const live=()=>panel.isConnected&&isCurrent();
  recordButton.onclick=async()=>{if(!live()||recordButton.disabled)return;recordButton.disabled=true;records.textContent='核對中…';try{const counts=await countOwnedRecords({db,uid,isCurrent:live});if(!live())return;if(!counts){records.textContent='無法確認目前會員，請重新登入。';return;}records.textContent=[['meals','飲食'],['weight_logs','體重體脂'],['activity_logs','活動'],['goal_stages','目標階段']].map(([k,label])=>label+'：'+(counts[k]===null?'無法讀取':counts[k]+' 筆')).join('｜')+'。僅供核對，不代表其他帳號沒有資料。';}catch{if(live())records.textContent='暫時無法核對紀錄。';}finally{if(live())recordButton.disabled=false;}};
@@ -65,16 +67,19 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,isCurrent}){
   const {data,error}=await db.auth.getUser();if(!live())return;
   const user=data?.user, methods=classifyIdentities(user);
   if(error||user?.id!==uid||!methods){status.textContent=msg.read_failed;for(const row of rows.values()){row.state.textContent='無法確認';if(row.button)row.button.disabled=true;}return;}
-  for(const [provider,row] of rows){row.state.textContent=methods[provider]?'已連動':'尚未連動';if(row.button){row.button.hidden=methods[provider];row.button.disabled=busy||native||!stageOnly||methods[provider]||!user.email_confirmed_at;}}
+  for(const [provider,row] of rows){row.state.textContent=methods[provider]?'已連動':'尚未連動';if(row.button){row.button.hidden=methods[provider];row.button.disabled=busy||!linkingAllowed||methods[provider]||!user.email_confirmed_at;}}
   if(pending){const result=linkResult(user,pending);if(result!=='expired'){const failure=result==='unconfirmed'?linkCallbackFailure(location.href):null;status.textContent=msg[failure||result]||msg.unconfirmed;}try{sessionStorage.removeItem('msj-identity-pending-v1');}catch{}pending=null;}
  }
  for(const [provider,row] of rows){if(!row.button)continue;row.button.onclick=async()=>{
-  if(!live()||busy||row.button.disabled||native||!stageOnly)return;
+  if(!live()||busy||row.button.disabled||!linkingAllowed)return;
   if(!confirm('確認將此登入方式連動到目前會員？請確定目前帳號包含你原有的紀錄。'))return;
   busy=true;for(const item of rows.values())if(item.button)item.button.disabled=true;
   let redirecting=false;
   status.textContent='正在確認原會員身分…';
   try{
+   const availability=await readProviderAvailability({projectUrl,key:publicKey,provider});
+   if(!live())return;
+   if(availability!=='enabled'){status.textContent=availability==='disabled'?msg.provider_disabled:'無法確認登入服務，請稍後重試。';return;}
    const result=await startIdentityLink({auth:db.auth,uid,provider,redirectTo:location.origin+location.pathname,isCurrent:live,store:sessionStorage});
    if(live())status.textContent=msg[result]||msg.link_failed;
    if(result==='redirect_started'){redirecting=true;return;}
