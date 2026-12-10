@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {existsSync} from 'node:fs';
+const path=existsSync(new URL('../web-source/src/release-status.mjs',import.meta.url))?'../web-source/src/release-status.mjs':'../src/release-status.mjs';
+const {shortcutStatus,queueSummary,releaseGate,sameQueuedSnapshot}=await import(path);
+test('health freshness',()=>{const n=Date.parse('2026-12-10T12:00:00Z');assert.equal(shortcutStatus(null,n).state,'unknown');assert.equal(shortcutStatus([],n).state,'not_configured');assert.equal(shortcutStatus([{revoked_at:null,last_sync_at:null}],n).state,'not_synced');assert.equal(shortcutStatus([{revoked_at:null,last_sync_at:'2026-12-10T00:00:00Z'}],n).state,'recent');assert.equal(shortcutStatus([{revoked_at:null,last_sync_at:'2026-12-08T00:00:00Z'}],n).state,'stale');assert.equal(shortcutStatus([{revoked_at:'2026-12-10',last_sync_at:'2026-12-10'}],n).state,'not_configured');});
+test('unknown queue is not empty',()=>{assert.equal(queueSummary({available:false},true).label,'無法確認佇列');assert.equal(queueSummary({available:true,jobs:[],unreadable:1},true).label,'有待檢查資料');});
+test('release is not approved without evidence',()=>{assert.equal(releaseGate({webBuild:true}).ready,false);assert.equal(releaseGate({}).pending.length,11);});
+test('preserve changed queue item',()=>{const j={id:'1',owner:'a',createdAt:10,meals:[{x:1}]};assert.equal(sameQueuedSnapshot(j,{...j}),true);assert.equal(sameQueuedSnapshot(j,{...j,owner:'b'}),false);assert.equal(sameQueuedSnapshot(j,{...j,meals:[{x:2}]}),false);});

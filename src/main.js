@@ -1,3 +1,4 @@
+import {mountReleaseStatus} from "./release-status.mjs";
 import { mountIdentityLinks } from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
 import {homeQuickMealType,canOpenHomeMeal,canOpenHomeActivity} from "./home-quick-route.mjs";
@@ -1231,6 +1232,7 @@ async function showApp() {
       }
       mountInstallGuide(account, {native:isNativeIOS()});
       mountReleaseInfo(account, {native:isNativeIOS()});
+      if(pageReady)mountReleaseStatus(account,{db:supabase,uid:renderUserId,native:isNativeIOS(),projectUrl:import.meta.env.VITE_SUPABASE_URL,isCurrent:renderIsCurrent});
       const logout = account.querySelector("#logout");
       if (logout) account.append(logout);
     }

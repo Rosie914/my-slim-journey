@@ -4,6 +4,8 @@ const activeRequests=new WeakMap();
 // A single deadline covers the provider request AND the SDK error body.
 // No automatic resend: a canceled or timed-out request may already have billed tokens.
 export async function invokeAiWithDeadline(db, name, body, { timeoutMs = 26000, isCurrent = () => true, uid = null, uncertainHoldMs = 60000, now = Date.now } = {}) {
+  if(!isCurrent())throw Object.assign(new Error("已離開此頁面，未送出辨識。"),{code:"view_changed"});
+  if(globalThis.navigator?.onLine===false)throw Object.assign(new Error("目前離線，未送出 AI 請求；原有輸入已保留。"),{code:"network"});
   const key=uid??"anonymous";
   let pending=activeRequests.get(db);
   if(!pending){pending=new Map();activeRequests.set(db,pending);}

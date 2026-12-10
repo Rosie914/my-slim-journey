@@ -1,3 +1,4 @@
+import {sameQueuedSnapshot} from "./release-status.mjs";
 import {homeQuickMealType} from "./home-quick-route.mjs";
 import {mealReadiness,accountReadDeadline} from "./candidate-ux.mjs";
 import {inspectMealQueue,queueMessage,requireQueueOwner} from "./meal-sync-state.mjs";
@@ -600,7 +601,10 @@ export function initMealSuite(db, uid, config = {}) {
         if(!diary.isConnected)return;
         const {data,error}=await db.rpc('save_meal_once',{p_owner:uid,p_request_id:job.id,p_meals:job.meals});
         if(error||data?.ok!==true)throw Error('同步未確認；已保留原始餐點，請連線後重試。若持續失敗，請確認網路與登入狀態。');
-        localStorage.removeItem(mealOutboxPrefix+job.id);
+        const key=mealOutboxPrefix+job.id;
+        const raw=localStorage.getItem(key);let latest=null;try{latest=JSON.parse(raw||"null");}catch{}
+        if(sameQueuedSnapshot(job,latest))localStorage.removeItem(key);
+        else if(raw!==null)throw Error("本機待同步餐點已變更，保留新版紀錄供核對。");
         count++;
       }
       if(count&&diary.isConnected) refresh(`已同步 ${count} 筆餐點。`);
@@ -618,6 +622,8 @@ export function initMealSuite(db, uid, config = {}) {
   window.addEventListener('focus',retryMealSyncOnReturn);
   const showOffline=()=>{if(diary.isConnected)drawMealSync();};
   window.addEventListener('offline',showOffline);
+  const syncObserver=new MutationObserver(()=>{if(diary.isConnected)return;window.removeEventListener('online',retryMealSyncOnReturn);window.removeEventListener('focus',retryMealSyncOnReturn);window.removeEventListener('offline',showOffline);syncObserver.disconnect();});
+  syncObserver.observe(document.body,{childList:true,subtree:true});
   get('diarySync').querySelector('[data-sync-retry]').onclick=()=>void flushMealOutbox();
   // Only runs while the app's diary is open; not a background service.
   queueMicrotask(retryMealSyncOnReturn);
