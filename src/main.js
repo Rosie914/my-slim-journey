@@ -420,7 +420,6 @@ function showLogin() {
     <div class="login-page">
       <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/diet-mascot.svg" alt="" width="108" height="80"></div>
       <h1>My Diet</h1>
-      <p>每天一點點，走向更好的自己。</p>
 
       <div class="social-login" aria-label="快速登入">
         <button type="button" class="social-button" data-provider="google">
