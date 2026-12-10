@@ -265,26 +265,9 @@ function mountDiaryDayNavigation(diary) {
     if (button) jump(Number(button.dataset.dayChange));
   });
 
-  // Horizontal swipe across the meal overview switches days. Vertical scroll
-  // and native controls remain untouched; this is intentionally passive.
-  if (!overview) return;
-  let start=null;
-  overview.addEventListener('touchstart',event=>{
-    const interactive=event.target?.closest?.('button,a,input,textarea,select,summary,label,[contenteditable="true"]');
-    start=event.touches.length===1 && !interactive
-      ? {x:event.touches[0].clientX,y:event.touches[0].clientY,time:Date.now()} : null;
-  },{passive:true});
-  overview.addEventListener('touchcancel',()=>{start=null;},{passive:true});
-  overview.addEventListener('touchend',event=>{
-    if (!start || event.changedTouches.length!==1) {start=null;return;}
-    const dx=event.changedTouches[0].clientX-start.x;
-    const dy=event.changedTouches[0].clientY-start.y;
-    const duration=Date.now()-start.time;
-    start=null;
-    if (duration<1100 && Math.abs(dx)>=55 && Math.abs(dx)>1.6*Math.abs(dy)) {
-      jump(dx<0 ? 1 : -1);
-    }
-  },{passive:true});
+  // Date swipes are owned exclusively by meal-suite.js via installHomeSwipe.
+  // Keep the date arrow controls above; do not register a second touch handler.
+
 }
 
 /**

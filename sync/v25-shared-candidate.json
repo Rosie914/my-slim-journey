@@ -1,6 +1,6 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V40.4.1 identity link control recovery",
+  "scope": "V40.4.2 single-owner diary swipe",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
@@ -21,14 +21,15 @@
     "src/plan-catalog.mjs": "3de2ed6d28c3d49369d3cbd1fc9cdaa1207112c8",
     "src/membership.css": "79feabdbdd214c05e07787960f530b95cf262d95",
     "src/meal-sync-state.mjs": "1c86875974798db6f7b7557532352a371c2f8bc5",
-    "src/home-swipe.js": "7c2c769c9f02108979e35c10ce6d8412bf00b511",
+    "src/home-swipe.js": "bda701b2ce874a9c8342b7674d2100f6a0d64366",
     "src/coach-plan-guard.mjs": "a74d4e833e7fbbfb2250b3194c95470717031a33",
     "src/journey-next.js": "9010ddc94837594dd3ba7a16a2d39b180f0b5661",
     "src/coach-long-trend.mjs": "8b4e565903e74a4825cd71293822e727500b1771",
     "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045",
     "src/identity-links.mjs": "d679eb6a377e8f5d37e5977ec4f6db9cd8c4e019",
     "src/release-status.mjs": "8fac816059f9d3b2851f1c824f036f1fc2d663ef",
-    "src/account-environment.mjs": "90420488c111bfe24fcc079fe938d256a1af18a0"
+    "src/account-environment.mjs": "90420488c111bfe24fcc079fe938d256a1af18a0",
+    "src/diary-nutrition-charts.js": "4e573887110a789f0ca29a61aa01985d9cb87b8c"
   },
-  "candidateVersion": "40.4.1"
+  "candidateVersion": "40.4.2"
 }

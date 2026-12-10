@@ -17,8 +17,11 @@ export function swipeDayOffset(dx,dy,ms,intent,minDistance=55){
  * work over cards, full-card overlay buttons, graphs, headings, and whitespace.
  * It intentionally leaves native editing controls and modal interactions alone.
  */
+const installedSwipeRoots = new WeakMap();
+const consumedSwipeEnds = new WeakSet();
 export function installHomeSwipe({root, isHome, changeDay, minDistance = 55}) {
   if (!root || typeof isHome !== 'function' || typeof changeDay !== 'function') return () => {};
+  installedSwipeRoots.get(root)?.();
   let start = null;
   let suppressUntil = 0;
   let suppressClickOwner = null;
@@ -64,6 +67,8 @@ export function installHomeSwipe({root, isHome, changeDay, minDistance = 55}) {
     // A swipe that began over a full-card overlay must not also open that card.
     suppressUntil = performance.now() + 500;
     suppressClickOwner = owner || null;
+    if(consumedSwipeEnds.has(event))return;
+    consumedSwipeEnds.add(event);
     changeDay(offset);
   }
 
@@ -82,11 +87,15 @@ export function installHomeSwipe({root, isHome, changeDay, minDistance = 55}) {
   document.addEventListener('touchend', onEnd, {capture:true, passive:true});
   document.addEventListener('touchcancel', onCancel, {capture:true, passive:true});
   document.addEventListener('click', onClick, true);
-  return () => {
+  const dispose = () => {
+    start=null;
+    if(installedSwipeRoots.get(root)===dispose)installedSwipeRoots.delete(root);
     document.removeEventListener('touchstart', onStart, true);
     document.removeEventListener('touchmove',onMove,true);
     document.removeEventListener('touchend', onEnd, true);
     document.removeEventListener('touchcancel', onCancel, true);
     document.removeEventListener('click', onClick, true);
   };
+  installedSwipeRoots.set(root,dispose);
+  return dispose;
 }
