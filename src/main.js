@@ -1404,31 +1404,38 @@ async function showApp() {
   const healthSyncStatus = document.querySelector("#healthSyncStatus");
   const createHealthSyncButton = document.querySelector("#createHealthSyncToken");
   if (healthSyncList && healthSyncStatus && createHealthSyncButton) {
+    const healthOwner=renderUserId;
+    const healthLive=()=>renderIsCurrent()&&healthSyncList.isConnected;
+    const verifyHealthOwner=async()=>{if(!healthLive())throw Error("帳號或頁面已變更");const r=await supabase.auth.getUser();if(!healthLive()||r.error||r.data?.user?.id!==healthOwner)throw Error("帳號或頁面已變更");};
     const loadHealthSyncTokens = async () => {
+      await verifyHealthOwner();
       const { data, error } = await supabase.from("health_sync_tokens")
         .select("id,label,created_at,last_used_at,last_sync_at,last_sync_error,revoked_at")
-        .eq("user_id", currentUser.id).order("created_at", { ascending: false });
+        .eq("user_id", healthOwner).order("created_at", { ascending: false });
       if (error) throw error;
+      await verifyHealthOwner();
       healthSyncList.innerHTML = data?.length ? data.map(token => `
         <div class="health-sync-token"><p><strong>${token.revoked_at ? "已撤銷" : "可使用"}</strong> · 建立於 ${escapeHTML(new Date(token.created_at).toLocaleString("zh-TW"))}<br><span>${token.last_used_at ? `最近連線：${escapeHTML(new Date(token.last_used_at).toLocaleString("zh-TW"))}` : "捷徑尚未連線"}<br>${token.last_sync_at ? `最近成功同步：${escapeHTML(new Date(token.last_sync_at).toLocaleString("zh-TW"))}` : "尚無成功同步紀錄"}</span>${token.last_sync_error ? `<br><span class="health-sync-error">同步失敗：${escapeHTML(token.last_sync_error)}</span>` : ""}</p>
         ${token.revoked_at ? "" : `<button type="button" class="revoke-health-token" data-token-id="${escapeHTML(token.id)}">撤銷金鑰</button>`}</div>`).join("") : "<p>尚未建立同步金鑰。</p>";
       healthSyncList.querySelectorAll(".revoke-health-token").forEach(button => {
         button.onclick = async () => {
           button.disabled = true;
-          const { error: revokeError } = await supabase.from("health_sync_tokens")
+          try { await verifyHealthOwner(); } catch { if(healthLive())button.disabled=false;return; }
+          const { data: revoked, error: revokeError } = await supabase.from("health_sync_tokens")
             .update({ revoked_at: new Date().toISOString() })
-            .eq("id", button.dataset.tokenId).eq("user_id", currentUser.id).is("revoked_at", null);
-          if (revokeError) {
+            .eq("id", button.dataset.tokenId).eq("user_id", healthOwner).is("revoked_at", null).select("id").maybeSingle();
+          if(!healthLive())return;
+          if (revokeError || !revoked) {
             button.disabled = false;
-            healthSyncStatus.textContent = `撤銷失敗：${revokeError.message}`;
+            healthSyncStatus.textContent = `撤銷失敗：${revokeError?.message || "未確認撤銷，請重新整理"}`;
             return;
           }
           healthSyncStatus.textContent = "金鑰已撤銷，使用它的捷徑將無法再同步。";
-          await loadHealthSyncTokens();
+          await loadHealthSyncTokens().catch(()=>{if(healthLive())healthSyncStatus.textContent="撤銷已確認，清單更新失敗，請重新整理。";});
         };
       });
     };
-    loadHealthSyncTokens().catch(error => { healthSyncList.innerHTML = `<p>讀取同步狀態失敗：${escapeHTML(error.message)}</p>`; });
+    loadHealthSyncTokens().catch(error => { if(!healthLive())return;healthSyncList.innerHTML = `<p>讀取同步狀態失敗：${escapeHTML(error.message)}</p>`; });
     createHealthSyncButton.onclick = async () => {
       createHealthSyncButton.disabled = true;
       healthSyncStatus.textContent = "正在建立安全金鑰…";
@@ -1437,17 +1444,21 @@ async function showApp() {
         const token = `msj_${Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("")}`;
         const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
         const tokenHash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, "0")).join("");
+        await verifyHealthOwner();
         const { error } = await supabase.from("health_sync_tokens").insert({
-          user_id: currentUser.id, token_hash: tokenHash, label: "Apple 捷徑"
+          user_id: healthOwner, token_hash: tokenHash, label: "Apple 捷徑"
         });
         if (error) throw error;
+        await verifyHealthOwner();
         healthSyncStatus.innerHTML = `金鑰只會顯示這一次，請立即複製到捷徑：<br><code class="health-sync-secret">${escapeHTML(token)}</code> <button id="copyHealthSyncToken" type="button">複製金鑰</button>`;
         document.querySelector("#copyHealthSyncToken").onclick = async () => {
-          await navigator.clipboard.writeText(token);
+          try { await verifyHealthOwner();await navigator.clipboard.writeText(token); } catch { if(healthLive())alert("複製未完成，請手動複製目前金鑰。");return; }
+          if(!healthLive())return;
           healthSyncStatus.textContent = "已複製。請貼到捷徑的 Authorization 標頭：Bearer 金鑰。";
         };
         await loadHealthSyncTokens();
       } catch (error) {
+        if(!healthLive())return;
         healthSyncStatus.textContent = `建立失敗：${error.message || "請稍後重試。"}`;
       } finally {
         createHealthSyncButton.disabled = false;
