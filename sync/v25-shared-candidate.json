@@ -1,6 +1,6 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V21.1–V31.1 selected changed shared source",
+  "scope": "V21.1–V31.2 selected changed shared source",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
@@ -26,7 +26,7 @@
     "src/journey-next.js": "9010ddc94837594dd3ba7a16a2d39b180f0b5661",
     "src/coach-long-trend.mjs": "0a86ae03815ec8b33c78b9798a2a2899d669682a",
     "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045",
-    "src/identity-links.mjs": "1815c1f8c4e0847f4099ef61b471ea9ce62e5f49"
+    "src/identity-links.mjs": "67d0b82ca4603a5bfad80a63e39811711f0225b6"
   },
-  "candidateVersion": "31.1"
+  "candidateVersion": "31.2"
 }
