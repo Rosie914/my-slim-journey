@@ -7,7 +7,7 @@ export function accountEnvironment(projectUrl){
 export function canLinkOnWeb({projectUrl,origin,native=false,productionEnabled=false}={}){
  if(native)return false;
  const env=accountEnvironment(projectUrl);
- return env==='staging'?typeof origin==='string'&&origin.startsWith('https://')&&origin!=='https://my-slim-journey.vercel.app':env==='production'&&productionEnabled===true&&origin==='https://my-slim-journey.vercel.app';
+ return env==='staging'?typeof origin==='string'&&origin.startsWith('https://')&&origin!=='https://my-slim-journey.vercel.app':env==='production'&&productionEnabled===true&&productionLinkOrigin(origin);
 }
 
 export function providerAvailability(settings,provider){
@@ -35,4 +35,10 @@ export function emailLoginMessage(error,environment){
  if(code==='email_not_confirmed')return '請先完成 Email 驗證。';
  if(code==='over_request_rate_limit'||error?.status===429)return '登入次數過多，請稍後再試。';
  return '登入未完成，請確認網路後重試。';
+}
+
+export function productionLinkOrigin(origin){return origin==='https://my-slim-journey.vercel.app'||origin==='https://my-slim-journey-git-qa-production-member-v403-nora-tseng.vercel.app';}
+
+export function pendingIdentityForUser(pending,uid,now=Date.now()){
+ return !!pending&&typeof uid==='string'&&pending.uid===uid&&['google','apple'].includes(pending.provider)&&Number.isFinite(pending.at)&&now>=pending.at&&now-pending.at<=15*60*1000;
 }

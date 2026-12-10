@@ -1,4 +1,4 @@
-import {accountEnvironment,validateMemberPreview,emailLoginMessage} from "./account-environment.mjs";
+import {accountEnvironment,validateMemberPreview,emailLoginMessage,pendingIdentityForUser} from "./account-environment.mjs";
 import {mountReleaseStatus} from "./release-status.mjs";
 import { mountIdentityLinks } from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
@@ -510,7 +510,7 @@ function showLogin() {
   if(memberPreview){
     providerButtons.forEach(button=>{button.disabled=true;});
     for(const selector of ["#signup","#forgotPassword"])loginPage.querySelector(selector).disabled=true;
-    loginPage.querySelector("#message").textContent="請使用原本 Email 帳號；社群登入尚待正式授權。註冊或重設密碼請使用原本網站。";
+    loginPage.querySelector("#message").textContent="請先以原本 Email 登入，再至設定 → 帳號與會員連動 Google 或 Apple。社群直接登入尚待驗收。";
     if(!isNativeIOS()){const a=document.createElement("a");a.href="https://my-slim-journey.vercel.app/";a.className="msj-product-link";a.textContent="原本 Slim Journey";loginPage.querySelector("#message").after(a);}
   }
   document.querySelector("#loginForm").onsubmit = async event => {
@@ -1894,6 +1894,7 @@ function applySessionUser(nextUser, nextSessionId = null) {
   }
   currentUser = nextUser;
   authSessionId = nextSessionId;
+  if(nextId&&!isNativeIOS()){try{const pending=JSON.parse(sessionStorage.getItem('msj-identity-pending-v1')||'null');if(pendingIdentityForUser(pending,nextId)){currentTab='settings';saveCurrentTab('settings');}}catch{}}
 }
 async function refresh() {
   const revision = authRevision;

@@ -1,5 +1,5 @@
 import {accountEnvironment,canLinkOnWeb,readProviderAvailability} from "./account-environment.mjs";
-// V31.2: identity linking never changes record ownership. Staging writes only.
+// V40.4: identity linking never changes record ownership. Explicit production origin opt-in.
 export function classifyIdentities(user){
  if(!user||typeof user.id!=='string'||!Array.isArray(user.identities))return null;
  const providers=new Set(user.identities.filter(x=>x?.user_id===user.id).map(x=>x.provider));
@@ -46,15 +46,16 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,publicKey,prod
  const summary=document.createElement('summary');summary.textContent='登入方式與帳號連動';panel.append(summary);
  const intro=document.createElement('p');intro.textContent='先登入保有原始紀錄的會員，再新增登入方式。連動成功後使用同一會員資料，不搬移或覆蓋紀錄。';panel.append(intro);
  const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
- const rows=new Map();let busy=false;
+ const rows=new Map();let busy=false;let providerStates={google:'unknown',apple:'unknown'};
  for(const [provider,label] of [['email','Email 原始登入'],['google','Google / Gmail'],['apple','Apple 帳號 / iCloud']]){
   const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;flex-wrap:wrap';
   const title=document.createElement('span');title.textContent=label;const state=document.createElement('span');state.textContent='讀取中';state.style.fontSize='0.86em';row.append(title,state);
   let button=null;if(provider!=='email'){button=document.createElement('button');button.type='button';button.textContent='連動';button.disabled=true;row.append(button);}
   rows.set(provider,{state,button});panel.append(row);
  }
- const help=document.createElement('p');help.textContent=native?'原生測試版先顯示連動狀態；請在連到相同資料庫的網頁版登入原帳號後完成連動。':stageOnly?'測試環境：需啟用 Supabase Allow manual linking；Apple 另需完成 Provider 設定。若社群帳號已屬於另一會員，請勿刪除原帳號。':linkingAllowed?'從原會員連動 Google 或 Apple；不會合併不同會員。':'目前僅顯示登入方式；正式連動須完成驗收後開放。';
+ const help=document.createElement('p');help.textContent=native?'原生版先顯示連動狀態；請在使用同一正式資料庫的網頁版完成連動。':stageOnly?'測試環境：需啟用 Supabase Allow manual linking；Apple 另需完成 Provider 設定。若社群帳號已屬於另一會員，請勿刪除原帳號。':linkingAllowed?'從原會員連動 Google 或 Apple；不會合併不同會員。':'目前僅顯示登入方式；正式連動須完成驗收後開放。';
  panel.append(status,help);
+ if(native&&env==='production'){const a=document.createElement('a');a.href='https://my-slim-journey-git-qa-production-member-v403-nora-tseng.vercel.app/';a.textContent='前往網頁會員連動';panel.append(a);}
  const recordButton=document.createElement('button');recordButton.type='button';recordButton.textContent='核對目前帳號的紀錄數';
  const records=document.createElement('p');records.setAttribute('role','status');records.setAttribute('aria-live','polite');
  const environment=document.createElement('p');environment.textContent=stageOnly?'目前是獨立測試資料庫，不包含原本正式帳號的歷史紀錄。':env==='production'?'正式會員資料庫：使用原有會員身分。':'無法辨識目前資料庫，連動已停用。';
@@ -67,7 +68,8 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,publicKey,prod
   const {data,error}=await db.auth.getUser();if(!live())return;
   const user=data?.user, methods=classifyIdentities(user);
   if(error||user?.id!==uid||!methods){status.textContent=msg.read_failed;for(const row of rows.values()){row.state.textContent='無法確認';if(row.button)row.button.disabled=true;}return;}
-  for(const [provider,row] of rows){row.state.textContent=methods[provider]?'已連動':'尚未連動';if(row.button){row.button.hidden=methods[provider];row.button.disabled=busy||!linkingAllowed||methods[provider]||!user.email_confirmed_at;}}
+  if(linkingAllowed){const values=await Promise.all(['google','apple'].map(provider=>readProviderAvailability({projectUrl,key:publicKey,provider})));if(!live())return;providerStates={google:values[0],apple:values[1]};}
+  for(const [provider,row] of rows){row.state.textContent=methods[provider]?'已連動':provider==='email'?'尚未連動':!linkingAllowed?'尚未開放':providerStates[provider]==='enabled'?'可連動':providerStates[provider]==='disabled'?'登入服務尚未開通':'暫無法確認登入服務';if(row.button){row.button.hidden=methods[provider];row.button.disabled=busy||!linkingAllowed||methods[provider]||!user.email_confirmed_at||providerStates[provider]!=='enabled';}}
   if(pending){const result=linkResult(user,pending);if(result!=='expired'){const failure=result==='unconfirmed'?linkCallbackFailure(location.href):null;status.textContent=msg[failure||result]||msg.unconfirmed;}try{sessionStorage.removeItem('msj-identity-pending-v1');}catch{}pending=null;}
  }
  for(const [provider,row] of rows){if(!row.button)continue;row.button.onclick=async()=>{

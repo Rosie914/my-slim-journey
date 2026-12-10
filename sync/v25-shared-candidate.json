@@ -1,13 +1,13 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V40.3 production member connection candidate",
+  "scope": "V40.4 fixed origin identity linking QA",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
     "src/analytics.js": "e7823aa5a6d0e11cc4955f75f6f95d4ce956346f",
     "src/record-draft-guard.mjs": "a28c09228cb7ac369ca64fd3772ebfd0b091af9b",
     "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
-    "src/main.js": "02a555b056cc9c976517c6e13931348eb5b1e274",
+    "src/main.js": "51cd3d7fdd0f86820122ecbb13531a7b067c65a4",
     "src/web-oauth.mjs": "eb0956becd71f994213027a8779c65682e2fe8f7",
     "src/meal-suite.js": "68602a8df0e04805429acf0de621bb0aaa250cac",
     "src/meal-quick-picks.mjs": "1c68fe7e98f771af22a23ec7e2f7b931affed77f",
@@ -26,9 +26,9 @@
     "src/journey-next.js": "9010ddc94837594dd3ba7a16a2d39b180f0b5661",
     "src/coach-long-trend.mjs": "8b4e565903e74a4825cd71293822e727500b1771",
     "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045",
-    "src/identity-links.mjs": "7018b80c3affe61d452b8bb80bf09c0766e71d05",
+    "src/identity-links.mjs": "da36f13397d154d0f03bff5777be318ffdf648d3",
     "src/release-status.mjs": "8fac816059f9d3b2851f1c824f036f1fc2d663ef",
-    "src/account-environment.mjs": "e5d06f72aca24e0043dda0aa799524f022e835cc"
+    "src/account-environment.mjs": "90420488c111bfe24fcc079fe938d256a1af18a0"
   },
-  "candidateVersion": "40.3"
+  "candidateVersion": "40.4"
 }
