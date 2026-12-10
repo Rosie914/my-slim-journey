@@ -1,0 +1,3 @@
+# V40.2 production Email verification branch
+This branch replaces the web entry with a narrow read-only account QA page, not the full My Diet app. It uses only the approved production URL and a publishable key supplied through branch-scoped Vercel environment variables. No service role, no provider secret, no account creation, no password persistence, no OAuth, no AI, no record mutation, no service worker. Only user-initiated password authentication and logout create/change auth sessions. RLS remains the server security boundary.
+Do not promote this branch to production or use it as the native release. Keep dev/v21.1-shared and main unchanged. Next: verify the owner can authenticate and compare counts, then review full app production build separately.
