@@ -1,4 +1,4 @@
-import {accountEnvironment} from "./account-environment.mjs";
+import {accountEnvironment,validateMemberPreview,emailLoginMessage} from "./account-environment.mjs";
 import {mountReleaseStatus} from "./release-status.mjs";
 import { mountIdentityLinks } from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
@@ -52,6 +52,10 @@ async function consentQuery(build) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try { return await build(controller.signal); } finally { clearTimeout(timer); }
+}
+const memberPreview=import.meta.env.VITE_MSJ_PRODUCTION_MEMBER_PREVIEW==="YES";
+if(!validateMemberPreview({mode:import.meta.env.VITE_MSJ_PRODUCTION_MEMBER_PREVIEW,url:import.meta.env.VITE_SUPABASE_URL,key:import.meta.env.VITE_SUPABASE_ANON_KEY})){
+ document.querySelector("#msj-boot-screen")?.remove();document.querySelector("#app").textContent="正式會員版連線設定不一致，已停止啟動。";throw Error("Member preview configuration mismatch");
 }
 const msjConsent = createConsentGuard({
   projectUrl: import.meta.env.VITE_SUPABASE_URL,
@@ -421,7 +425,7 @@ function showLogin() {
     <div class="login-page">
       <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/diet-mascot.svg" alt="" width="108" height="80"></div>
       <h1>My Diet</h1>
-      ${accountEnvironment(import.meta.env.VITE_SUPABASE_URL)==="staging"?'<p class="login-environment">獨立測試版 · 不共用正式帳號及歷史紀錄</p><a class="msj-product-link" href="https://my-slim-journey.vercel.app/">使用原本帳號與紀錄</a>':""}
+      ${memberPreview?'<p class="login-environment">正式會員版 · 與原本 My Slim Journey 共用紀錄</p>':accountEnvironment(import.meta.env.VITE_SUPABASE_URL)==="staging"?'<p class="login-environment">獨立測試版 · 不共用正式帳號及歷史紀錄</p><a class="msj-product-link" href="https://my-slim-journey.vercel.app/">使用原本帳號與紀錄</a>':""}
 
       <div class="social-login" aria-label="快速登入">
         <button type="button" class="social-button" data-provider="google">
@@ -503,6 +507,12 @@ function showLogin() {
     }
   }
 
+  if(memberPreview){
+    providerButtons.forEach(button=>{button.disabled=true;});
+    for(const selector of ["#signup","#forgotPassword"])loginPage.querySelector(selector).disabled=true;
+    loginPage.querySelector("#message").textContent="請使用原本 Email 帳號；社群登入尚待正式授權。註冊或重設密碼請使用原本網站。";
+    if(!isNativeIOS()){const a=document.createElement("a");a.href="https://my-slim-journey.vercel.app/";a.className="msj-product-link";a.textContent="原本 Slim Journey";loginPage.querySelector("#message").after(a);}
+  }
   document.querySelector("#loginForm").onsubmit = async event => {
     event.preventDefault();
     const form = new FormData(event.target);
@@ -512,14 +522,14 @@ function showLogin() {
 
     try {
       const { error } = await supabase.auth.signInWithPassword({
-        email: form.get("email"),
+        email: String(form.get("email")??"").trim(),
         password: form.get("password")
       });
       if (error) throw error;
       await refresh();
     } catch (error) {
       const message = document.querySelector("#message");
-      if (message && submit.isConnected) message.textContent = error.message || "登入失敗，請檢查網路後重試。";
+      if (message && submit.isConnected) message.textContent = emailLoginMessage(error,accountEnvironment(import.meta.env.VITE_SUPABASE_URL));
       submit.textContent = "登入";
     } finally { finish(); }
   };
@@ -1374,7 +1384,7 @@ async function showApp() {
 
   const logout = document.querySelector("#logout");
   if (logout) logout.onclick = async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({scope:"local"});
     if (error) return showMessage(error.message);
     diarySelection = null;
     settingsReturnTab = "home";

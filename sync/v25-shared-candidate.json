@@ -1,13 +1,13 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V40.1 shared membership integration candidate",
+  "scope": "V40.3 production member connection candidate",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
     "src/analytics.js": "e7823aa5a6d0e11cc4955f75f6f95d4ce956346f",
     "src/record-draft-guard.mjs": "a28c09228cb7ac369ca64fd3772ebfd0b091af9b",
     "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
-    "src/main.js": "ac8f2d1ce4010d7d98c3bb67837f04b096fc52e6",
+    "src/main.js": "02a555b056cc9c976517c6e13931348eb5b1e274",
     "src/web-oauth.mjs": "eb0956becd71f994213027a8779c65682e2fe8f7",
     "src/meal-suite.js": "68602a8df0e04805429acf0de621bb0aaa250cac",
     "src/meal-quick-picks.mjs": "1c68fe7e98f771af22a23ec7e2f7b931affed77f",
@@ -28,7 +28,7 @@
     "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045",
     "src/identity-links.mjs": "7018b80c3affe61d452b8bb80bf09c0766e71d05",
     "src/release-status.mjs": "8fac816059f9d3b2851f1c824f036f1fc2d663ef",
-    "src/account-environment.mjs": "1fc2420315e8785526a2e7a0d748efd541a35e0f"
+    "src/account-environment.mjs": "e5d06f72aca24e0043dda0aa799524f022e835cc"
   },
-  "candidateVersion": "40.1"
+  "candidateVersion": "40.3"
 }

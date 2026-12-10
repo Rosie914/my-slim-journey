@@ -23,3 +23,16 @@ export async function readProviderAvailability({projectUrl,key,provider,fetcher=
   return providerAvailability(await response.json(),provider);
  }catch{return 'unknown';}
 }
+
+export function validateMemberPreview({mode,url,key}={}) {
+ if(mode!=='YES')return true;
+ return url==='https://dbqpodxesnhuyfabhind.supabase.co'&&typeof key==='string'&&/^sb_publishable_[A-Za-z0-9_-]{10,}$/.test(key);
+}
+
+export function emailLoginMessage(error,environment){
+ const code=error?.code;
+ if(code==='invalid_credentials')return environment==='staging'?'測試帳號或密碼不符。原本 Slim Journey 會員請使用正式會員版。':'帳號或密碼不符，請確認原本的 Email 與密碼。';
+ if(code==='email_not_confirmed')return '請先完成 Email 驗證。';
+ if(code==='over_request_rate_limit'||error?.status===429)return '登入次數過多，請稍後再試。';
+ return '登入未完成，請確認網路後重試。';
+}
