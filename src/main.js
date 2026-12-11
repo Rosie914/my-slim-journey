@@ -1,4 +1,5 @@
-import {accountEnvironment,validateMemberPreview,emailLoginMessage,pendingIdentityForUser} from "./account-environment.mjs";
+import "./identity-links.css";
+import {accountEnvironment,validateMemberPreview,emailLoginMessage,pendingIdentityForUser,memberSocialLoginAllowed,readMemberSocialSettings} from "./account-environment.mjs";
 import {mountReleaseStatus} from "./release-status.mjs";
 import { mountIdentityLinks } from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
@@ -480,6 +481,13 @@ function showLogin() {
       message.textContent = "正在開啟登入頁面…";
       let restore;
       try {
+        if(memberPreview){
+          const settings=await readMemberSocialSettings(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY);
+          if(!loginPage.isConnected||!memberSocialLoginAllowed({projectUrl:import.meta.env.VITE_SUPABASE_URL,origin:location.origin,native:isNativeIOS(),provider:button.dataset.provider,releaseEnabled:import.meta.env.VITE_MSJ_MEMBER_SOCIAL_LOGIN==="YES",settings})){
+            if(loginPage.isConnected)message.textContent="既有會員社群登入尚未開放，請使用原本 Email。";
+            finish();return;
+          }
+        }
         const redirectTo = `${window.location.origin}${window.location.pathname}`;
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: button.dataset.provider,
@@ -510,7 +518,14 @@ function showLogin() {
   if(memberPreview){
     providerButtons.forEach(button=>{button.disabled=true;});
     for(const selector of ["#signup","#forgotPassword"])loginPage.querySelector(selector).disabled=true;
-    loginPage.querySelector("#message").textContent="請先以原本 Email 登入，再至設定 → 帳號與會員連動 Google 或 Apple。社群直接登入尚待驗收。";
+    loginPage.querySelector("#message").textContent="請先以原本 Email 登入，再至設定 → 帳號與會員連動 Google 或 Apple。";
+    if(!isNativeIOS()&&import.meta.env.VITE_MSJ_MEMBER_SOCIAL_LOGIN==="YES"){
+      void readMemberSocialSettings(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY).then(settings=>{
+        if(!loginPage.isConnected||authBusy)return;
+        for(const button of providerButtons)button.disabled=!memberSocialLoginAllowed({projectUrl:import.meta.env.VITE_SUPABASE_URL,origin:location.origin,provider:button.dataset.provider,releaseEnabled:true,settings});
+        if(providerButtons.some(b=>!b.disabled))loginPage.querySelector("#message").textContent="已連動的會員可以使用 Google 或 Apple 登入。";
+      });
+    }
     if(!isNativeIOS()){const a=document.createElement("a");a.href="https://my-slim-journey.vercel.app/";a.className="msj-product-link";a.textContent="原本 Slim Journey";loginPage.querySelector("#message").after(a);}
   }
   document.querySelector("#loginForm").onsubmit = async event => {

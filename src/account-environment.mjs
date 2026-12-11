@@ -42,3 +42,11 @@ export function productionLinkOrigin(origin){return origin==='https://my-slim-jo
 export function pendingIdentityForUser(pending,uid,now=Date.now()){
  return !!pending&&typeof uid==='string'&&pending.uid===uid&&['google','apple'].includes(pending.provider)&&Number.isFinite(pending.at)&&now>=pending.at&&now-pending.at<=15*60*1000;
 }
+
+export function memberSocialLoginAllowed({projectUrl,origin,native=false,provider,releaseEnabled=false,settings}){
+ return !native&&releaseEnabled===true&&projectUrl==='https://dbqpodxesnhuyfabhind.supabase.co'&&['https://my-slim-journey.vercel.app','https://my-slim-journey-git-qa-production-member-v403-nora-tseng.vercel.app'].includes(origin)&&['google','apple'].includes(provider)&&settings?.disable_signup===true&&settings?.external?.[provider]===true;
+}
+export async function readMemberSocialSettings(projectUrl,key,fetcher=fetch){
+ if(accountEnvironment(projectUrl)!=='production'||!key)return null;
+ try{const r=await fetcher(projectUrl+'/auth/v1/settings',{headers:{apikey:key},credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});return r.ok?await r.json():null;}catch{return null;}
+}

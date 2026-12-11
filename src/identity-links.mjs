@@ -39,21 +39,21 @@ export async function startIdentityLink({auth,uid,provider,redirectTo,isCurrent,
 }
 
 export function mountIdentityLinks(root,{db,uid,native,projectUrl,publicKey,productionEnabled=false,isCurrent}){
- if(!root||!root.isConnected)return;
+ if(!root||!root.isConnected||root.querySelector('#msjIdentityLinks'))return;
  const env=accountEnvironment(projectUrl),stageOnly=env==='staging';
  const linkingAllowed=canLinkOnWeb({projectUrl,origin:location.origin,native,productionEnabled});
- const panel=document.createElement('details');panel.id='msjIdentityLinks';panel.className='account-security';panel.open=true;
+ const panel=document.createElement('details');panel.id='msjIdentityLinks';panel.className='account-security msj-identity-panel';panel.open=true;
  const summary=document.createElement('summary');summary.textContent='登入方式與帳號連動';panel.append(summary);
- const intro=document.createElement('p');intro.textContent='先登入保有原始紀錄的會員，再新增登入方式。連動成功後使用同一會員資料，不搬移或覆蓋紀錄。';panel.append(intro);
+ const intro=document.createElement('p');intro.textContent='連動其他登入方式，保留同一份歷史紀錄。';panel.append(intro);
  const status=document.createElement('p');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  const rows=new Map();let busy=false;let loadSeq=0;let providerStates={google:'unknown',apple:'unknown'};
  for(const [provider,label] of [['email','Email 原始登入'],['google','Google / Gmail'],['apple','Apple 帳號 / iCloud']]){
-  const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;flex-wrap:wrap';
-  const title=document.createElement('span');title.textContent=label;const state=document.createElement('span');state.textContent='讀取中';state.style.fontSize='0.86em';row.append(title,state);
-  let button=null;if(provider!=='email'){button=document.createElement('button');button.type='button';button.textContent='連動';button.disabled=true;row.append(button);}
+  const row=document.createElement('div');row.className='msj-identity-row';
+  const info=document.createElement('div');info.className='msj-identity-info';const title=document.createElement('strong');title.textContent=label;const state=document.createElement('small');state.textContent='讀取中';info.append(title,state);row.append(info);
+  let button=null;if(provider!=='email'){button=document.createElement('button');button.type='button';button.className='msj-identity-action';button.textContent='連動';button.disabled=true;row.append(button);}
   rows.set(provider,{state,button});panel.append(row);
  }
- const help=document.createElement('p');help.textContent=native?'原生版先顯示連動狀態；請在使用同一正式資料庫的網頁版完成連動。':stageOnly?'測試環境：需啟用 Supabase Allow manual linking；Apple 另需完成 Provider 設定。若社群帳號已屬於另一會員，請勿刪除原帳號。':linkingAllowed?'從原會員連動 Google 或 Apple；不會合併不同會員。':'目前僅顯示登入方式；正式連動須完成驗收後開放。';
+ const help=document.createElement('p');help.textContent=native?'原生版先顯示連動狀態；請在使用同一正式資料庫的網頁版完成連動。':stageOnly?'測試環境：需啟用 Supabase Allow manual linking；Apple 另需完成 Provider 設定。若社群帳號已屬於另一會員，請勿刪除原帳號。':linkingAllowed?'若帳號已屬於其他會員，不會自動合併。':'目前僅顯示登入方式；正式連動須完成驗收後開放。';
  const retry=document.createElement('button');retry.type='button';retry.textContent='重新檢查登入設定';panel.append(status,help,retry);
  if(!linkingAllowed&&!native&&env==='production'){const a=document.createElement('a');a.href='https://my-slim-journey-git-qa-production-member-v403-nora-tseng.vercel.app/';a.textContent='開啟正式會員連動網址';panel.append(a);}
  if(native&&env==='production'){const a=document.createElement('a');a.href='https://my-slim-journey-git-qa-production-member-v403-nora-tseng.vercel.app/';a.textContent='前往網頁會員連動';panel.append(a);}
@@ -63,7 +63,7 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,publicKey,prod
  panel.append(environment,recordButton,records);root.append(panel);
  const live=()=>panel.isConnected&&isCurrent();
  recordButton.onclick=async()=>{if(!live()||recordButton.disabled)return;recordButton.disabled=true;records.textContent='核對中…';try{const counts=await countOwnedRecords({db,uid,isCurrent:live});if(!live())return;if(!counts){records.textContent='無法確認目前會員，請重新登入。';return;}records.textContent=[['meals','飲食'],['weight_logs','體重體脂'],['activity_logs','活動'],['goal_stages','目標階段']].map(([k,label])=>label+'：'+(counts[k]===null?'無法讀取':counts[k]+' 筆')).join('｜')+'。僅供核對，不代表其他帳號沒有資料。';}catch{if(live())records.textContent='暫時無法核對紀錄。';}finally{if(live())recordButton.disabled=false;}};
- const msg={manual_disabled:'尚未開啟手動帳號連動，原有紀錄不受影響。',provider_disabled:'此登入服務尚未設定，請保留原 Email 登入。',cancelled:'已取消授權，未確認任何變更。',account_changed:'目前會員與原帳號不一致。請登出並用原 Email 登入，請勿刪除帳號。',already_linked:'此登入方式已連動。',verify_email:'請先驗證原帳號的 Email。',identity_in_use:'此社群帳號已屬於其他會員。尚未合併或刪除任何紀錄。',link_failed:'連動未完成。請確認 Provider 與手動連動設定，或稍後重試。',read_failed:'暫時無法確認會員，請重新整理。',redirect_started:'正在前往授權頁面…',unconfirmed:'尚未確認連動成功，請重新整理或再次連動。',linked:'已確認連動成功，會員 ID 不變。'};
+ const msg={redirect_mismatch:'授權回呼網址不符，請由開發者確認 Google Cloud 與 Supabase 設定。',provider_configuration:'登入服務設定尚未完整，請保留原 Email 帳號。',manual_disabled:'尚未開啟手動帳號連動，原有紀錄不受影響。',provider_disabled:'此登入服務尚未設定，請保留原 Email 登入。',cancelled:'已取消授權，未確認任何變更。',account_changed:'目前會員與原帳號不一致。請登出並用原 Email 登入，請勿刪除帳號。',already_linked:'此登入方式已連動。',verify_email:'請先驗證原帳號的 Email。',identity_in_use:'此社群帳號已屬於其他會員。尚未合併或刪除任何紀錄。',link_failed:'連動未完成。請確認 Provider 與手動連動設定，或稍後重試。',read_failed:'暫時無法確認會員，請重新整理。',redirect_started:'正在前往授權頁面…',unconfirmed:'尚未確認連動成功，請重新整理或再次連動。',linked:'已確認連動成功，會員 ID 不變。'};
  let pending=null;try{pending=JSON.parse(sessionStorage.getItem('msj-identity-pending-v1')||'null');}catch{}
  async function load(){
   const seq=++loadSeq;
@@ -102,6 +102,8 @@ export function classifyLinkFailure(code){
  if(code==='manual_linking_disabled'||code==='identity_linking_disabled')return 'manual_disabled';
  if(code==='provider_disabled'||code==='oauth_provider_not_supported'||code==='provider_not_enabled')return 'provider_disabled';
  if(code==='access_denied'||code==='user_cancelled')return 'cancelled';
+ if(code==='redirect_uri_mismatch')return 'redirect_mismatch';
+ if(code==='validation_failed')return 'provider_configuration';
  return 'link_failed';
 }
 
