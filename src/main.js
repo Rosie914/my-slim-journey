@@ -1,3 +1,7 @@
+import {accountEnvironment,memberSocialLoginAllowed,readMemberSocialSettings,pendingIdentityForUser} from "./account-environment.mjs";
+import {mountIdentityLinks} from "./identity-links.mjs";
+import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
+import "./identity-links.css";
 import {summarizeDailyMap} from "./activity-dedupe.js";
 import { healthReadStatus, renderHealthReadStatus } from "./daily-insight-v80.mjs";
 import { installHomeSwipe } from "./home-swipe.js";
@@ -416,7 +420,6 @@ function showLogin() {
     <div class="login-page">
       <div class="login-brand msj-mascot-brand" aria-hidden="true"><img src="/diet-mascot.svg" alt="" width="108" height="80"></div>
       <h1>My Diet</h1>
-      <p>每天一點點，走向更好的自己。</p>
 
       <div class="social-login" aria-label="快速登入">
         <button type="button" class="social-button" data-provider="google">
@@ -470,18 +473,31 @@ function showLogin() {
       providerButtons.forEach(item => { item.disabled = true; });
       message.textContent = "正在開啟登入頁面…";
       try {
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: button.dataset.provider,
-          options: { redirectTo: `${window.location.origin}${window.location.pathname}` }
-        });
-        if (error) throw error;
+        if(accountEnvironment(import.meta.env.VITE_SUPABASE_URL)==="production"){
+          const settings=await readMemberSocialSettings(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY);
+          if(!loginPage.isConnected||!memberSocialLoginAllowed({projectUrl:import.meta.env.VITE_SUPABASE_URL,origin:location.origin,native:isNativeIOS(),provider:button.dataset.provider,releaseEnabled:import.meta.env.VITE_MSJ_MEMBER_SOCIAL_LOGIN==="YES",settings})){if(loginPage.isConnected)message.textContent="請先使用原本 Email 登入，再連動社群帳號。";finish();return;}
+        }
+        const redirectTo=location.origin+location.pathname;
+        const { data,error } = await supabase.auth.signInWithOAuth({provider:button.dataset.provider,options:{redirectTo,skipBrowserRedirect:true}});
+        if(error)throw error;
+        if(!loginPage.isConnected){finish();return;}
+        const url=webOAuthDestination(data?.url,import.meta.env.VITE_SUPABASE_URL,button.dataset.provider,redirectTo);
+        const onReturn=event=>{if(!event.persisted)return;window.removeEventListener("pageshow",onReturn);finish();if(loginPage.isConnected)message.textContent="已返回登入頁面，可再次登入。";};
+        window.addEventListener("pageshow",onReturn);
+        location.assign(url);
       } catch (error) {
-        message.textContent = `無法使用此登入方式：${error.message || "請稍後重試。"}`;
+        if(loginPage.isConnected)message.textContent="社群登入未完成，請改用 Email 或稍後重試。";
         finish();
       }
     };
   });
 
+  if(!isNativeIOS()&&accountEnvironment(import.meta.env.VITE_SUPABASE_URL)==="production"){
+    providerButtons.forEach(button=>button.disabled=true);
+    loginPage.querySelector("#message").textContent="請先使用原本 Email 登入，再至設定連動 Google 或 Apple。";
+    if(import.meta.env.VITE_MSJ_MEMBER_SOCIAL_LOGIN==="YES")void readMemberSocialSettings(import.meta.env.VITE_SUPABASE_URL,import.meta.env.VITE_SUPABASE_ANON_KEY).then(settings=>{if(!loginPage.isConnected||authBusy)return;for(const button of providerButtons)button.disabled=!memberSocialLoginAllowed({projectUrl:import.meta.env.VITE_SUPABASE_URL,origin:location.origin,provider:button.dataset.provider,releaseEnabled:true,settings});if(providerButtons.some(b=>!b.disabled))loginPage.querySelector("#message").textContent="已連動會員可使用社群登入。";});
+  }
+  if(!isNativeIOS()){const failed=webOAuthError(location.href);if(failed){loginPage.querySelector("#message").textContent=failed.message;try{history.replaceState(history.state,"",failed.cleanUrl);}catch{}}}
   document.querySelector("#loginForm").onsubmit = async event => {
     event.preventDefault();
     const form = new FormData(event.target);
@@ -491,7 +507,7 @@ function showLogin() {
 
     try {
       const { error } = await supabase.auth.signInWithPassword({
-        email: form.get("email"),
+        email: String(form.get("email")??"").trim(),
         password: form.get("password")
       });
       if (error) throw error;
@@ -1195,8 +1211,9 @@ async function showApp() {
   if (currentTab === "settings") {
     const account = app.querySelector(".app-account");
     if (account) {
+      if(pageReady)mountIdentityLinks(account,{db:supabase,uid:renderUserId,native:isNativeIOS(),projectUrl:import.meta.env.VITE_SUPABASE_URL,publicKey:import.meta.env.VITE_SUPABASE_ANON_KEY,productionEnabled:import.meta.env.VITE_MSJ_PRODUCTION_IDENTITY_LINKING==="YES",isCurrent:renderIsCurrent});
       const groups = [
-        ["帳號與會員", [".account-security", "#msjMembership"]],
+        ["帳號與會員", [".account-security", "#msjIdentityLinks", "#msjMembership"]],
         ["健康同步與裝置", ["#healthSyncPanel", ".health-import", "#msjNativeStatus"]],
         ["隱私與資料", ["#msjPrivacy", "#msjAiConsent"]],
         ["使用量與診斷", ["#msjAiOps"]]
@@ -1337,7 +1354,7 @@ async function showApp() {
 
   const logout = document.querySelector("#logout");
   if (logout) logout.onclick = async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut({scope:"local"});
     if (error) return showMessage(error.message);
     diarySelection = null;
     settingsReturnTab = "home";
@@ -1836,6 +1853,7 @@ function applySessionUser(nextUser, nextSessionId = null) {
   }
   currentUser = nextUser;
   authSessionId = nextSessionId;
+  if(nextId&&!isNativeIOS()){try{const pending=JSON.parse(sessionStorage.getItem("msj-identity-pending-v1")||"null");if(pendingIdentityForUser(pending,nextId)){currentTab="settings";saveCurrentTab("settings");}}catch{}}
 }
 async function refresh() {
   const revision = authRevision;
