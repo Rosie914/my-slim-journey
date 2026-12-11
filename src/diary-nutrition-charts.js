@@ -193,80 +193,11 @@ function mountDiaryDayNavigation(diary) {
   nav.insertBefore(label, nav.lastElementChild);
   toolbar.prepend(nav);
 
-  const overview=diary.querySelector('.diary-overview');
-  const mealsHost=diary.querySelector('#diaryMeals');
-  let releasePendingScroll=null;
-
-  function jump(offset) {
-    // Do not change the day while editing or selecting meals for copying.
-    if (diary.querySelector('dialog[open], #diaryCopy:not([hidden])')) return;
-    const current=chosenDate(diary);
-    const target=shiftDate(current,offset);
-    if (!target || !/^\d{4}-\d{2}-\d{2}$/.test(target) || target===current || !overview || !mealsHost) return;
-    if (typeof calendar.onclick !== 'function') return;
-
-    // Keep the diary the same height while its native loader briefly replaces
-    // the meal list with a small loading message. Without this, iOS Safari
-    // clamps scrollY upward before the new meal entries arrive.
-    if (releasePendingScroll) releasePendingScroll(false);
-    const previousY=window.scrollY;
-    const previousX=window.scrollX;
-    const previousHeight=Math.ceil(overview.getBoundingClientRect().height);
-    overview.style.minHeight=`${Math.max(previousHeight,parseFloat(overview.style.minHeight)||0)}px`;
-
-    // Reuse the original calendar's date-selection handler *without opening*
-    // the hidden calendar. Its handler owns all date state, marker queries,
-    // stale-request protection, and the meal data loading flow. A detached
-    // button is enough for the delegated handler, even across month boundaries.
-    const dateButton=document.createElement('button');
-    dateButton.dataset.date=target;
-    // Native diary handler focuses the month toggle after selection. Doing so
-    // during a swipe forcibly scrolls the iPhone to the top. Suppress only
-    // that programmatic focus during this one delegated call.
-    const originalFocus=toggle.focus;
-    toggle.focus=function() {};
-    try {
-      calendar.onclick({target:dateButton});
-    } finally {
-      delete toggle.focus;
-    }
-
-    window.scrollTo(previousX,previousY);
-    let released=false;
-    let timer=null;
-    const observer=new MutationObserver(() => {
-      if (chosenDate(diary)!==target) return;
-      if (mealsHost.textContent.includes('載入餐點中')) return;
-      // Allow read-only nutrient chart decoration to finish this paint.
-      requestAnimationFrame(() => requestAnimationFrame(() => finish(true)));
-    });
-    const finish=restore => {
-      if (released) return;
-      released=true;
-      observer.disconnect();
-      clearTimeout(timer);
-      if (restore && diary.isConnected) {
-        if (chosenDate(diary)===target) window.scrollTo(previousX,previousY);
-        overview.style.minHeight='';
-        // On a much shorter day Safari may clamp to the nearest scrollable
-        // position; it should never jump to the calendar merely from focus.
-      }
-      if (releasePendingScroll===finish) releasePendingScroll=null;
-    };
-    releasePendingScroll=finish;
-    observer.observe(mealsHost,{childList:true});
-    timer=setTimeout(()=>finish(true),3000);
-    if (!mealsHost.textContent.includes('載入餐點中')) {
-      requestAnimationFrame(() => requestAnimationFrame(() => finish(true)));
-    }
-  }
   nav.addEventListener('click',event=>{
     const button=event.target.closest('[data-day-change]');
-    if (button) jump(Number(button.dataset.dayChange));
+    if(button)diary.dispatchEvent(new CustomEvent('msj:diary-day-step',{detail:Number(button.dataset.dayChange)}));
   });
-
-  // Date swipes are owned exclusively by meal-suite.js via installHomeSwipe.
-  // Keep the date arrow controls above; do not register a second touch handler.
+  // Date state and scroll restoration are owned by meal-suite.js.
 
 }
 

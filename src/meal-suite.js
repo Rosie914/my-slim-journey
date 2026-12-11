@@ -1,3 +1,4 @@
+import {createDiaryScrollGuard} from "./diary-day-scroll.mjs";
 import { prepareAIPhoto } from "./photo-prep.mjs";
 import { reviewNutrition, reviewBasket, reviewText } from "./nutrition-review.mjs";
 import { installHomeSwipe } from "./home-swipe.js";
@@ -467,8 +468,9 @@ export function initMealSuite(db, uid, config = {}) {
     }
     showMessage("");
     drawCalendar();
-    void loadDay();
+    const loading=loadDay();
     drawCopy();
+    return loading;
   }
 
   function moveMonth(offset) {
@@ -1733,8 +1735,15 @@ export function initMealSuite(db, uid, config = {}) {
   get("diaryClose").onclick = () => { if (!busy) dialog.close(); };
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => { if (!dialog.open) { clearPhotoPreview(); body.replaceChildren(); } };
-  const disposeSwipe=installHomeSwipe({root:diary,isHome:()=>diary.isConnected&&!busy&&!dialog.open,changeDay:offset=>selectDate(shiftDay(selected,offset))});
-  const detachObserver=new MutationObserver(()=>{if(!diary.isConnected){disposeSwipe();detachObserver.disconnect();}});
+  const scrollGuard=createDiaryScrollGuard({overview:diary.querySelector('.diary-overview'),isCurrent:()=>diary.isConnected});
+  function stepDay(offset){
+    if(![-1,1].includes(offset)||busy||dialog.open||diary.querySelector('#diaryCopy:not([hidden])'))return;
+    return scrollGuard.run(()=>selectDate(shiftDay(selected,offset)));
+  }
+  const onDayStep=event=>stepDay(event.detail);
+  diary.addEventListener('msj:diary-day-step',onDayStep);
+  const disposeSwipe=installHomeSwipe({root:diary,isHome:()=>diary.isConnected&&!busy&&!dialog.open,changeDay:stepDay});
+  const detachObserver=new MutationObserver(()=>{if(!diary.isConnected){scrollGuard.cancel();diary.removeEventListener('msj:diary-day-step',onDayStep);disposeSwipe();detachObserver.disconnect();}});
   detachObserver.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
   drawCalendar();
   void loadDay();
