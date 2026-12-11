@@ -72,7 +72,7 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,publicKey,prod
   if(error||user?.id!==uid||!methods){status.textContent=msg.read_failed;for(const row of rows.values()){row.state.textContent='無法確認';if(row.button)row.button.disabled=true;}return;}
   if(linkingAllowed){const values=await Promise.all(['google','apple'].map(provider=>readProviderAvailability({projectUrl,key:publicKey,provider})));if(!live()||seq!==loadSeq)return;providerStates={google:values[0],apple:values[1]};}
   for(const [provider,row] of rows){if(!row.button){row.state.textContent=methods[provider]?'已連動':'尚未連動';continue;}const ui=linkControl({linked:methods[provider],allowed:linkingAllowed,confirmed:!!user.email_confirmed_at,availability:providerStates[provider],busy});row.state.textContent=ui.label;row.button.textContent=ui.button;row.button.hidden=ui.hidden;row.button.disabled=ui.disabled;}
-  if(pending){const result=linkResult(user,pending);if(result!=='expired'){const failure=result==='unconfirmed'?linkCallbackFailure(location.href):null;status.textContent=msg[failure||result]||msg.unconfirmed;}try{sessionStorage.removeItem('msj-identity-pending-v1');}catch{}pending=null;}
+  if(pending){const result=linkResult(user,pending),failure=result==='unconfirmed'?linkCallbackFailure(location.href):null;const decision=pendingLinkDecision(result,failure);if(decision.message)status.textContent=msg[decision.message]||msg.unconfirmed;if(decision.clear){try{sessionStorage.removeItem('msj-identity-pending-v1');}catch{}pending=null;}}
  }
  for(const [provider,row] of rows){if(!row.button)continue;row.button.onclick=async()=>{
   if(!live()||busy||row.button.disabled||!linkingAllowed)return;
@@ -93,7 +93,9 @@ export function mountIdentityLinks(root,{db,uid,native,projectUrl,publicKey,prod
   finally{if(!redirecting){busy=false;retry.disabled=false;if(live())void load().catch(()=>{if(live())status.textContent=msg.read_failed;});}}
  };}
  retry.onclick=async()=>{if(!live()||busy||retry.disabled)return;retry.disabled=true;status.textContent='正在重新確認會員與登入服務…';try{await load();if(live()&&status.textContent==='正在重新確認會員與登入服務…')status.textContent='檢查完成，請依各登入方式的狀態操作。';}catch{if(live())status.textContent=msg.read_failed;}finally{if(live())retry.disabled=false;}};
- window.addEventListener('pageshow',event=>{if(event.persisted&&live()){busy=false;retry.disabled=false;try{pending=JSON.parse(sessionStorage.getItem('msj-identity-pending-v1')||'null');}catch{}void load().catch(()=>{if(live())status.textContent=msg.read_failed;});}},{once:true});
+ const onPageShow=event=>{if(event.persisted&&live()){busy=false;retry.disabled=false;try{pending=JSON.parse(sessionStorage.getItem('msj-identity-pending-v1')||'null');}catch{}void load().catch(()=>{if(live())status.textContent=msg.read_failed;});}};
+ window.addEventListener('pageshow',onPageShow);
+ const detach=new MutationObserver(()=>{if(!panel.isConnected){window.removeEventListener('pageshow',onPageShow);detach.disconnect();}});detach.observe(root.ownerDocument.body,{childList:true,subtree:true});
  void load().catch(()=>{if(live())status.textContent=msg.read_failed;});
 }
 
@@ -141,4 +143,10 @@ export function linkControl({linked,allowed,confirmed,availability,busy}){
  if(!allowed)return {label:'此網址尚未開放連動',button:'連動',hidden:false,disabled:true};
  if(!confirmed)return {label:'請先完成 Email 驗證',button:'連動',hidden:false,disabled:true};
  return {label:availability==='enabled'?'可連動':availability==='disabled'?'服務尚未確認開通':'待確認登入服務',button:availability==='enabled'?'連動':'檢查並連動',hidden:false,disabled:!!busy};
+}
+
+export function pendingLinkDecision(result,callbackFailure){
+ if(result==='expired')return {clear:true,message:null};
+ if(result==='unconfirmed'&&!callbackFailure)return {clear:false,message:'unconfirmed'};
+ return {clear:true,message:callbackFailure||result};
 }
