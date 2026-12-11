@@ -1,6 +1,6 @@
 {
   "version": "25.0-candidate-source",
-  "scope": "V40.4.2 single-owner diary swipe",
+  "scope": "V40.4.3 unified diary day navigation and scroll guard",
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
@@ -9,7 +9,7 @@
     "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
     "src/main.js": "51cd3d7fdd0f86820122ecbb13531a7b067c65a4",
     "src/web-oauth.mjs": "eb0956becd71f994213027a8779c65682e2fe8f7",
-    "src/meal-suite.js": "68602a8df0e04805429acf0de621bb0aaa250cac",
+    "src/meal-suite.js": "2fb866a10b1e98c1ea924296d128c16a18eb9b00",
     "src/meal-quick-picks.mjs": "1c68fe7e98f771af22a23ec7e2f7b931affed77f",
     "src/quick-entry.css": "23b330ba760921bde3384eab5015a333865d700b",
     "src/ai-request.mjs": "7bc937da6bc4ef49b7b2773a09eab744b0d6af34",
@@ -29,7 +29,8 @@
     "src/identity-links.mjs": "d679eb6a377e8f5d37e5977ec4f6db9cd8c4e019",
     "src/release-status.mjs": "8fac816059f9d3b2851f1c824f036f1fc2d663ef",
     "src/account-environment.mjs": "90420488c111bfe24fcc079fe938d256a1af18a0",
-    "src/diary-nutrition-charts.js": "4e573887110a789f0ca29a61aa01985d9cb87b8c"
+    "src/diary-nutrition-charts.js": "b71955c0b23b05c56fdcce4b73f0bcaf0ad4076a",
+    "src/diary-day-scroll.mjs": "c1abd93ca6b28e1dbc532b75a0b41e0bab387115"
   },
-  "candidateVersion": "40.4.2"
+  "candidateVersion": "40.4.3"
 }
