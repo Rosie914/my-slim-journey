@@ -98,9 +98,20 @@ function selectChartPoint(node) {
   graph.querySelectorAll('[data-chart-point]').forEach(p=>p.setAttribute('aria-pressed',String(p===node)));
   label.textContent=node.getAttribute('data-chart-point')||'';
 }
+// Mobile browsers can retarget a tap to an adjacent narrow SVG button.
+// Resolve the original coordinates, but wait for a click to exclude scrolling.
+let chartTap = null;
+document.addEventListener('pointerdown', event => {
+  chartTap = null;
+  if (event.pointerType !== 'touch' || !event.target.closest?.('.msj-trend-graph')) return;
+  chartTap = document.elementFromPoint(event.clientX,event.clientY)?.closest('[data-chart-point]');
+}, {passive:true});
+document.addEventListener('pointercancel', () => { chartTap = null; });
 document.addEventListener('click',event=>{
   const node=event.target.closest?.('[data-chart-point]');
-  if(node)selectChartPoint(node);
+  const tap=chartTap;
+  chartTap=null;
+  if(node)selectChartPoint(event.detail && tap && tap.ownerSVGElement===node.ownerSVGElement ? tap : node);
 });
 document.addEventListener('keydown',event=>{
   if(event.key!=='Enter'&&event.key!==' ')return;
