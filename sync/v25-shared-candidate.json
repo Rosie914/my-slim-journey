@@ -7,7 +7,7 @@
     "src/analytics.js": "e7823aa5a6d0e11cc4955f75f6f95d4ce956346f",
     "src/record-draft-guard.mjs": "a28c09228cb7ac369ca64fd3772ebfd0b091af9b",
     "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
-    "src/main.js": "10327f3b927486c770b5fe20332c0bc8f2686a84",
+    "src/main.js": "704a1389bae9004319df582a1c349fdc4959c7d5",
     "src/trend-charts.js": "8bc570d39c2597f45f619f49d78ec892fba49a7c",
     "src/trend-charts.css": "ee1ba41a66322e6a5b7d238371c4d3400337dcef",
     "src/web-oauth.mjs": "eb0956becd71f994213027a8779c65682e2fe8f7",
@@ -27,13 +27,14 @@
     "src/coach-plan-guard.mjs": "a74d4e833e7fbbfb2250b3194c95470717031a33",
     "src/journey-next.js": "9010ddc94837594dd3ba7a16a2d39b180f0b5661",
     "src/coach-long-trend.mjs": "8b4e565903e74a4825cd71293822e727500b1771",
-    "src/coach-deficit.js": "7117da3df3b51016ee3535e6e502dff8c7a7a045",
+    "src/coach-deficit.js": "096904d2b22c78ee8292e690305e2a674e29d8c9",
     "src/identity-links.mjs": "fb242cb69598cb25346c33885c14ada0da4313aa",
     "src/release-status.mjs": "8fac816059f9d3b2851f1c824f036f1fc2d663ef",
     "src/account-environment.mjs": "736b8f0b11954fe5485ad301eb00605fd89350f0",
     "src/diary-nutrition-charts.js": "b71955c0b23b05c56fdcce4b73f0bcaf0ad4076a",
     "src/diary-day-scroll.mjs": "c1abd93ca6b28e1dbc532b75a0b41e0bab387115",
-    "src/identity-links.css": "2d462ef79248fd5a6318e42725b30735d43b4a66"
+    "src/identity-links.css": "2d462ef79248fd5a6318e42725b30735d43b4a66",
+    "src/nutrition.js": "32a39cef0abedfba74b3cd6b378e665ca6ef6f77"
   },
   "candidateVersion": "40.5.1"
 }

@@ -413,6 +413,8 @@ async function loadLatestWeight(uid) {
     .from("weight_logs")
     .select("weight_kg, logged_at")
     .eq("user_id", uid)
+    .gt("weight_kg", 0)
+    .lt("logged_at", shiftHomeDate(homeDate.format(new Date()), 1) + "T00:00:00+08:00")
     .order("logged_at", { ascending: false })
     .limit(1);
 
@@ -722,7 +724,7 @@ async function loadWeightAsOfDate(userId, date) {
   const end = new Date(shiftHomeDate(date, 1) + "T00:00:00+08:00").toISOString();
   const { data, error } = await supabase.from("weight_logs")
     .select("weight_kg,logged_at").eq("user_id", userId)
-    .lt("logged_at", end).not("weight_kg", "is", null)
+    .lt("logged_at", end).gt("weight_kg", 0)
     .order("logged_at", { ascending: false }).limit(1);
   if (error) throw error;
   const value = Number(data?.[0]?.weight_kg);

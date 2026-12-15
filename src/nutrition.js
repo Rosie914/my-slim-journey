@@ -22,7 +22,8 @@ const ageOf = (birth, today) => {
 
 export function calculateNutrition(profile, currentWeight, today = day()) {
  const height = num(profile?.height_cm);
- const latest = num(currentWeight) ?? num(profile?.start_weight_kg);
+ const measured = num(currentWeight);
+ const latest = measured > 0 ? measured : num(profile?.start_weight_kg);
  const age = ageOf(profile?.birth_date, today);
  const sex = profile?.sex;
  const missing = [];
@@ -50,7 +51,8 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const goalMode = profile?.goal_mode || "lose";
  const targetWeight = num(active?.target_weight_kg);
  const daysRemaining = active ? Math.round((date(active.target_date) - date(today)) / DAY_MS) : null;
- const desiredChange = targetWeight === null ? 0 : weight - targetWeight;
+ // The stage gap follows the latest measurement. Only metabolic estimates use the smoothed weight.
+ const desiredChange = targetWeight === null ? 0 : latest - targetWeight;
  const requiredWeekly = daysRemaining === null ? 0 : Math.max(0, desiredChange * 7 / Math.max(1, daysRemaining));
  // User's stage weight + deadline is the REAL progress target, without a 0.38/0.5 kg/week cap.
  // This is an energy-equivalence tracking benchmark, NOT a calorie intake or workout prescription.
@@ -117,7 +119,7 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
   ready: true, age, sex, height, bmr, tdee, calorieTarget, protein, carbs, fat, macroCalories,
   goalMode, goalLabel: ({ lose: "減脂", maintain: "維持體重", gain: "增肌" })[goalMode] || "自訂",
   activityLabel: LABELS[profile?.activity_level] || LABELS.sedentary,
-  targetDate: active?.target_date ?? null, daysRemaining, currentWeight: weight, targetWeight,
+  targetDate: active?.target_date ?? null, daysRemaining, currentWeight: latest, metabolicWeight: weight, usingStartWeight: !(measured > 0), targetWeight,
   targetBodyFat: num(profile?.target_body_fat_pct), stageName: active?.stage_name ?? null,
   weeklyChange, requiredWeekly, requiredDailyDeficit, executionDeficit, observedChange, energyDifference,
   plannedExtraActivity, plannedDeficit, activityFactor, rateLimit, plannedRate, appliedRate: rate,
@@ -143,12 +145,12 @@ export function renderNutritionBasis(goal) {
       ? `依 TDEE ${goal.tdee} kcal 加約 150 kcal 作為增肌參考`
       : `無進行中的減脂階段時，依 TDEE ${goal.tdee} kcal 作為維持參考`;
  return `<div class="nutrition-basis">
-  <p class="nutrition-basis-intro">${targetSource} · 使用${trend} ${goal.currentWeight.toFixed(2)} kg。</p>
+  <p class="nutrition-basis-intro">${targetSource} · 代謝估算使用${trend} ${goal.metabolicWeight.toFixed(2)} kg。</p>
   <div class="nutrition-basis-grid">
-   <div><span>基礎代謝 BMR</span><b>${goal.bmr} kcal</b><small>10 × ${goal.currentWeight.toFixed(2)} + 6.25 × ${goal.height} − 5 × ${goal.age} ${goal.sex === "male" ? "+ 5" : "− 161"}</small></div>
+   <div><span>基礎代謝 BMR</span><b>${goal.bmr} kcal</b><small>10 × ${goal.metabolicWeight.toFixed(2)} + 6.25 × ${goal.height} − 5 × ${goal.age} ${goal.sex === "male" ? "+ 5" : "− 161"}</small></div>
    <div><span>日常總消耗 TDEE</span><b>${goal.tdee} kcal</b><small>${goal.bmr} × 活動係數 ${goal.activityFactor}</small></div>
    <div><span>階段期限目標</span><b>${stagePace}</b><small>${goal.targetWeight === null ? "先設定階段目標" : `目標 ${goal.targetWeight} kg · ${goal.targetDate} · 剩 ${goal.daysRemaining} 天`}</small></div>
-   <div><span>期限所需赤字（追蹤基準）</span><b>${goal.plannedDeficit} kcal／日</b><small>依體重差與剩餘日數計算，不受 0.38 kg／週上限影響</small></div>
+   <div><span>期限所需赤字（追蹤基準）</span><b>${goal.plannedDeficit} kcal／日</b><small>${goal.plannedDeficit > 0 ? `（${goal.currentWeight} − ${goal.targetWeight}）× 7,700 ÷ ${goal.daysRemaining} 天` : "依最新體重與階段期限計算"}</small></div>
    <div><span>每日攝取參考</span><b>${goal.calorieTarget} kcal</b><small>${intakeEquation}</small></div>
    <div><span>飲食＋選擇性活動估算</span><b>${Math.round(goal.executionDeficit)} kcal／日</b><small>與期限目標分開，不代表實際達成；實際用 Apple TOTAL 減飲食</small></div>
   </div>
