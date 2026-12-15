@@ -61,7 +61,12 @@ function goalDeadlineComparison(goal) {
     execution: Math.max(0, Math.round(Number(goal?.executionDeficit) || 0)) };
 }
 
-function renderDeficitPlan(goal) {
+function renderDeficitPlan(goal, loggedAt) {
+  const recorded = Date.parse(loggedAt);
+  const measuredDate = Number.isFinite(recorded)
+    ? new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Taipei',month:'2-digit',day:'2-digit'}).format(recorded)
+    : '';
+  const basis = goal.usingStartWeight ? '起始體重' : ('最新量測 ' + measuredDate).trim();
   const target = goalDeadlineComparison(goal);
   const daily = goal.goalMode === "lose" ? Math.max(0, Math.round(goal.plannedDeficit)) : 0;
   const optional = Math.max(0, Math.round(goal.plannedExtraActivity || 0));
@@ -75,7 +80,7 @@ function renderDeficitPlan(goal) {
     ? `<section class="msj-goal-deadline-panel" aria-label="依設定的體重與日期追蹤熱量赤字">
          <div class="msj-goal-deadline-head"><div><span>你的階段目標</span><strong>${escape(goal.targetWeight)} kg · ${escape(goal.targetDate)}</strong></div>
            <small>剩 ${goal.daysRemaining} 天 · 約差 ${target.weightGap.toFixed(2)} kg</small></div>
-         <p class="msj-goal-deadline-message">每日／每週赤字依你設定的期限追蹤，不套用固定週速上限。</p>
+         <p class="msj-goal-deadline-message">${basis} · ${goal.currentWeight} kg<br>期限換算值僅供追蹤，無須刻意補足赤字。</p>
          ${daily > target.execution + 50 ? `<p class="msj-goal-deadline-caution">目前飲食與選擇性活動安排估算約 ${fmt(target.execution)} kcal／日，與期限追蹤值不同。實際成果請看下方紀錄。</p>` : ''}
        </section>`
     : goal.targetWeight != null && goal.targetDate
@@ -150,7 +155,7 @@ export async function mountCoachDeficit(db, uid, profile, latestWeight, referenc
   }
 
   // Render the target FIRST. Reading meal logs must not erase the target on failure.
-  section.innerHTML = planHeader(date) + renderDeficitPlan(goal)
+  section.innerHTML = planHeader(date) + renderDeficitPlan(goal, latestWeight?.logged_at)
     + '<div class="coach-deficit-records" aria-live="polite"><p class="coach-deficit-loading">正在讀取每日飲食與運動紀錄…</p></div>';
   const records = section.querySelector(".coach-deficit-records");
   const todayDate=taiwanDate();
