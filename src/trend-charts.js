@@ -10,34 +10,70 @@ const shiftTwDay = (date, days) => {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0,10);
 };
-export function trendLineChart(points, {unit = '', target = null, color = '#b58bc4', label = '變化趨勢', height = 160} = {}) {
-  const clean = points.map(p => ({ date: String(p.date), value: p.value == null || !Number.isFinite(Number(p.value)) ? null : Number(p.value) }));
-  const known = clean.filter(p => p.value !== null);
-  if (!known.length) return `<p class="msj-trend-empty">尚無可顯示的${label}紀錄</p>`;
-  const nums = known.map(p => p.value);
-  if (Number.isFinite(Number(target)) && target !== null) nums.push(Number(target));
-  const lo = Math.min(...nums), hi = Math.max(...nums), pad = Math.max((hi-lo)*.16, unit === '%' ? .35 : unit === 'kg' ? .3 : 20);
-  const min = Math.max(0, lo-pad), max = hi+pad, range = Math.max(.001,max-min);
-  const W=340, L=35, R=13, T=15, B=29, bottom=height-B, chartH=bottom-T;
-  const x = i => L+(W-L-R)*(clean.length === 1 ? .5 : i/(clean.length-1));
-  const y = v => bottom-(v-min)/range*chartH;
-  const fmt = v => Number(v).toLocaleString('zh-TW',{maximumFractionDigits:1});
+export function trendLineChart(points, {unit = '', target = null, color = '#b58bc4', label = '變化趨勢', height = 160, panel = false} = {}) {
   const safe = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const lines=[];let segment=[];
-  for(let i=0;i<clean.length;i++){
-    if(clean[i].value===null){if(segment.length)lines.push(segment);segment=[];}
-    else segment.push(`${x(i).toFixed(1)},${y(clean[i].value).toFixed(1)}`);
-  }
-  if(segment.length)lines.push(segment);
-  const targetLine=target!=null&&Number.isFinite(Number(target))?`<line x1="${L}" x2="${W-R}" y1="${y(Number(target))}" y2="${y(Number(target))}" stroke="#b6a6b8" stroke-dasharray="5 4" stroke-width="1.5"/>`:'';
-  return `<div class="msj-trend-graph"><svg viewBox="0 0 ${W} ${height}" role="img" aria-label="${safe(label)}折線圖，${known.length} 筆有效資料" preserveAspectRatio="xMidYMid meet">
-    <line x1="${L}" x2="${W-R}" y1="${bottom}" y2="${bottom}" stroke="#e8e0e8"/>
-    <text x="${L-5}" y="${T+3}" text-anchor="end" class="msj-chart-axis">${fmt(max)}</text><text x="${L-5}" y="${bottom}" text-anchor="end" class="msj-chart-axis">${fmt(min)}</text>
-    ${targetLine}
-    ${lines.map(a=>a.length>1?`<polyline points="${a.join(' ')}" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`:'').join('')}
-    ${clean.map((p,i)=>p.value===null?'':`<g class="msj-chart-point"><circle cx="${x(i)}" cy="${y(p.value)}" r="5" fill="white" stroke="${color}" stroke-width="2.3" aria-hidden="true" pointer-events="none"/><circle cx="${x(i)}" cy="${y(p.value)}" r="16" fill="transparent" stroke="transparent" tabindex="0" role="button" aria-pressed="false" aria-label="${safe(p.date)}：${fmt(p.value)} ${safe(unit)}" data-chart-point="${safe(p.date)}：${fmt(p.value)} ${safe(unit)}"><title>${safe(p.date)}：${fmt(p.value)} ${safe(unit)}</title></circle></g>`).join('')}
-    <text x="${L}" y="${height-5}" class="msj-chart-axis">${safe(clean[0].date.slice(5).replace('-','/'))}</text><text x="${W-R}" y="${height-5}" text-anchor="end" class="msj-chart-axis">${safe(clean.at(-1).date.slice(5).replace('-','/'))}</text>
-  </svg><p class="msj-trend-selected" aria-live="polite">點選圖表圓點，查看日期與數值</p></div>`;
+  const known = points.flatMap(({date,value},i) =>
+    value == null || !Number.isFinite(Number(value)) ? [] : [{i,date:String(date),value:Number(value)}]);
+  const hasTarget = target != null && Number.isFinite(Number(target));
+  const values = known.map(p => p.value);
+  const low = Math.min(...values), high = Math.max(...values);
+  const pad = Math.max((high-low)*.16, unit === '%' ? .35 : unit === 'kg' ? .3 : 20);
+  // Keep distant goals in the header so the recorded changes remain legible.
+  const showLine = hasTarget && (!panel || (target >= low-pad && target <= high+pad));
+  const goal = hasTarget ? `<span class="msj-trend-goal ${showLine?'in-range':''}">目標 ${Number(target).toFixed(1)}${safe(unit)}</span>` : '';
+  const title = panel ? `<div class="msj-trend-metric"><h3>${safe(label)}</h3><small>${known.length} 天有紀錄${goal}</small></div>` : '';
+  if (!known.length) return title + `<p class="msj-trend-empty">尚無可顯示的${safe(label)}紀錄</p>`;
+  if (showLine) values.push(Number(target));
+  const min = Math.max(0, Math.floor((Math.min(...values)-pad)*10)/10);
+  const max = Math.ceil((Math.max(...values)+pad)*10)/10;
+  const W=340, L=37, R=12, T=13, bottom=height-30;
+  const x = i => L+(W-L-R)*(points.length === 1 ? .5 : i/(points.length-1));
+  const y = v => bottom-(v-min)/(max-min)*(bottom-T);
+  const fmt = v => Number(v).toLocaleString('zh-TW',{maximumFractionDigits:1});
+  const day = date => safe(String(date).slice(5).replace('-','/'));
+  const readout = p => {
+    const number = p.value.toLocaleString('zh-TW',{minimumFractionDigits:1,maximumFractionDigits:1})
+      + (unit === '%' ? '' : ' ') + safe(unit);
+    return panel ? number + '&#10;' + day(p.date) : day(p.date) + ' · ' + number;
+  };
+  const latest = known.at(-1);
+  const selected = `<p class="msj-trend-selected" aria-live="polite">${readout(latest)}</p>`;
+  const grid = [max, Math.round((max+min)*5)/10, min].map(v => `
+    <line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#eee9ed"/>
+    <text x="${L-8}" y="${y(v)+4}" text-anchor="end" class="msj-chart-axis">${fmt(v)}</text>`).join('');
+  const targetLine = showLine ? `<line x1="${L}" x2="${W-R}" y1="${y(target)}" y2="${y(target)}" stroke="#aa96ac" stroke-dasharray="5 5" stroke-width="1.4"/>` : '';
+  const ticks = points.length >= 7 ? [0, Math.floor((points.length-1)/2), points.length-1] :
+    points.length === 1 ? [0] : [0, points.length-1];
+  const dates = ticks.map(i => `<text x="${x(i)}" y="${height-6}" text-anchor="${points.length===1?'middle':i===0?'start':i===points.length-1?'end':'middle'}" class="msj-chart-axis">${day(points[i].date)}</text>`).join('');
+  // Start a new subpath after every unmeasured day.
+  const path = known.map(({i,value},k) =>
+    (known[k-1]?.i === i-1 ? 'L' : 'M') + x(i).toFixed(2) + ' ' + y(value).toFixed(2)).join(' ');
+  const marks = known.map((p,k) => {
+    const prev = known[k-1], next = known[k+1];
+    const cx = x(p.i), cy = y(p.value);
+    // Split adjacent hit areas at their midpoint. Leave long gaps inactive.
+    const left = prev ? Math.min(22,(cx-x(prev.i))/2) : 22;
+    const right = next ? Math.min(22,(x(next.i)-cx)/2) : 22;
+    const isolated = prev?.i !== p.i-1 && next?.i !== p.i+1;
+    const radius = isolated ? 2.9 : points.length <= 7 ? 2.7 : points.length <= 40 ? 2 : 0;
+    const description = `${safe(p.date)}：${fmt(p.value)} ${safe(unit)}`;
+    return `<g class="msj-chart-point" transform="translate(${cx} ${cy})">
+      <rect x="${-left}" y="${T-cy-8}" width="${left+right}" height="${bottom-T+16}" fill="transparent"
+        tabindex="0" role="button" aria-pressed="${p===latest}" aria-label="${description}" data-chart-point="${readout(p)}"><title>${description}</title></rect>
+      <circle class="msj-chart-dot" r="${radius}" fill="${safe(color)}" aria-hidden="true" pointer-events="none"/>
+      <g class="msj-chart-highlight" aria-hidden="true" pointer-events="none">
+        <circle r="8" fill="${safe(color)}" opacity=".17"/>
+        <circle r="4.5" fill="${safe(color)}" stroke="#fff" stroke-width="1.6"/>
+      </g>
+    </g>`;
+  }).join('');
+  return `<div class="msj-trend-graph">
+    ${panel ? `<div class="msj-trend-summary">${title}${selected}</div>` : ''}
+    <svg viewBox="0 0 ${W} ${height}" role="group" aria-label="${safe(label)}折線圖，${known.length} 筆有效資料" preserveAspectRatio="xMidYMid meet">
+      ${grid}${targetLine}
+      <path d="${path}" fill="none" stroke="${safe(color)}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      ${marks}${dates}
+    </svg>${panel ? '' : selected}</div>`;
 }
 
 export function goalProgress(start,current,target,unit,lowerIsBetter=true){
@@ -55,7 +91,7 @@ export async function mountWeightTrends(db,uid,profile){
   const existing=document.getElementById('msjWeightTrendPanel');
   if(existing)existing.remove();
   const panel=document.createElement('section');panel.id='msjWeightTrendPanel';panel.className='card msj-trends-panel';
-  panel.innerHTML='<div class="msj-trend-heading"><h2>體重與體脂趨勢</h2><span>實際紀錄 · 未測量不補值</span></div><div class="msj-trend-period" role="group" aria-label="趨勢期間"><button type="button" data-period="7" aria-pressed="false">7 天</button><button type="button" data-period="30" class="active" aria-pressed="true">30 天</button><button type="button" data-period="90" aria-pressed="false">90 天</button></div><div id="msjWeightTrendContent">正在載入…</div>';
+  panel.innerHTML='<div class="msj-trend-heading"><h2>體重與體脂趨勢</h2><span>未量測日留白</span></div><div class="msj-trend-period" role="group" aria-label="趨勢期間"><button type="button" data-period="7" aria-pressed="false">7 天</button><button type="button" data-period="30" class="active" aria-pressed="true">30 天</button><button type="button" data-period="90" aria-pressed="false">90 天</button></div><div id="msjWeightTrendContent">正在載入…</div><p class="msj-trend-hint">輕點圖表查看當天紀錄</p>';
   const legacyCard=anchor.closest('section.card');
   legacyCard?.before(panel);
   if(legacyCard)legacyCard.hidden=true;
@@ -81,8 +117,9 @@ export async function mountWeightTrends(db,uid,profile){
     const weights=dates.map(date=>({date,value:byDay.get(date)?.weight??null}));
     const fats=dates.map(date=>({date,value:byDay.get(date)?.fat??null}));
     const targetFat=profile?.target_body_fat_pct==null?null:Number(profile.target_body_fat_pct);
-    const weightCount=weights.filter(p=>p.value!=null).length, fatCount=fats.filter(p=>p.value!=null).length;
-    content.innerHTML=`<div class="msj-trend-section"><h3>體重 <small>kg · ${weightCount} 天有紀錄</small></h3>${trendLineChart(weights,{unit:'kg',label:'體重',color:'#a795c6'})}</div><div class="msj-trend-section"><h3>體脂 <small>% · ${fatCount} 天有紀錄</small></h3>${trendLineChart(fats,{unit:'%',label:'體脂',color:'#d5a2b8',target:targetFat})}${targetFat!=null?`<p class="msj-trend-foot">目標體脂 ${targetFat.toFixed(1)}% · 虛線為目標</p>`:''}</div>`;
+    content.innerHTML = `
+      <div class="msj-trend-section">${trendLineChart(weights,{unit:'kg',label:'體重',color:'#847193',panel:true})}</div>
+      <div class="msj-trend-section">${trendLineChart(fats,{unit:'%',label:'體脂',color:'#b37c8e',target:targetFat,panel:true})}</div>`;
   }
   panel.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{period=Number(b.dataset.period);panel.querySelectorAll('[data-period]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b));});draw();});
   draw();
