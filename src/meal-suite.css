@@ -281,3 +281,38 @@
 
 /* Avoid the sticky save footer covering candidate-confirmation controls. */
 #app .ms-smart.msj-memory-active .ms-smart-footer{position:static}
+
+/* Compact meal entry */
+#diaryDialog:has([data-smart]) { padding-block:0; scroll-padding-block:65px calc(82px + env(safe-area-inset-bottom)); overscroll-behavior:contain }
+#diaryDialog:has([data-smart]) .diary-dialog-head { top:0; z-index:4; padding:8px 0; background:#fffdfc }
+#diaryDialog:has([data-smart]) .diary-dialog-head > div { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px }
+#diaryDialog [data-smart] { gap:9px; padding:0; grid-template-columns:minmax(0,1fr) }
+#diaryDialog .ms-smart-time input { min-width:0; max-width:55%; padding:6px 9px; min-height:40px }
+#diaryDialog .ms-smart-input { padding:0; border:0; background:none; grid-template-columns:minmax(0,1fr) }
+#diaryDialog #msSmartQuery { min-height:58px; height:60px; font-size:16px; padding:9px 11px }
+#diaryDialog .ms-smart-actions button, #diaryDialog .ms-smart-tools :is(button,label) { padding:6px; min-height:44px; margin:0; font-size:14px; border-radius:12px }
+#diaryDialog .ms-v43-primary-tools :is(button,label) { background:#faf8f7; border:1px solid #e6dfe5; color:#605267 }
+#diaryDialog .ms-v43-secondary-tools { padding:0; border:none; background:none }
+#diaryDialog .ms-v43-secondary-tools summary { justify-content:center; font-size:13px; min-height:38px }
+#diaryDialog .ms-v43-secondary-tools summary::after { content:'⌄'; margin-left:8px }
+#diaryDialog .ms-v43-secondary-tools[open] summary::after { transform:rotate(180deg) }
+#diaryDialog [data-smart-basket] { padding:8px 10px }
+#diaryDialog [data-more-food] { width:auto; padding:6px 10px }
+#diaryDialog .ms-smart-item .ms-item { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:8px; padding:9px; margin:6px 0 }
+#diaryDialog .ms-smart-item .ms-item > * { grid-column:1/-1; margin:0; min-width:0 }
+#diaryDialog .ms-smart-item .ms-item > .ms-row:first-child { display:none }
+#diaryDialog .ms-smart-item .ms-item > label { grid-column:auto }
+#diaryDialog .ms-smart-item .ms-item > .ms-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+#diaryDialog .ms-smart-item .ms-item label { margin:0; font-size:13px }
+#diaryDialog .ms-smart-item .ms-item input { box-sizing:border-box; width:100%; min-width:0; margin:4px 0 0; padding:8px; min-height:42px; font-size:16px }
+#diaryDialog .ms-smart-item .ms-nutrition-status { grid-row:3; padding:5px; font-size:12px }
+#diaryDialog .ms-smart-footer { margin:0 -16px; padding:8px 16px max(8px, env(safe-area-inset-bottom)); background:#fffdfc; gap:6px; z-index:3 }
+#diaryDialog .ms-smart-footer strong { font-size:18px }
+#diaryDialog .ms-smart-footer .ms-v3-save { flex:0 0 auto; display:flex; gap:6px }
+#diaryDialog .ms-smart-footer .ms-v3-save button { margin:0; min-height:44px; padding:8px 10px; font-size:14px; width:auto }
+#diaryDialog .ms-smart-footer .ms-v3-save [data-offline] { font-size:12px; background:#f3eff3; color:#66576b }
+#diaryDialog [data-macros] { display:block; padding:8px 0; font-size:12px; color:#675a69 }
+#diaryDialog .msj-meal-state { display:flex; gap:6px }
+#diaryDialog .msj-meal-state button { flex:1; margin:0; background:#f3efed; color:#625b57; min-height:40px }
+#diaryDialog .msj-meal-state button[aria-pressed=true] { background:#eae4ee; color:#53455c; font-weight:650 }
+#diaryDialog .msj-meal-state-note { margin:0; font-size:12px }
