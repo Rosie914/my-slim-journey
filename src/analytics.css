@@ -40,7 +40,7 @@
 .an-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; }
 .an-form label { min-width: 0; }
 .an-form label:nth-child(1), .an-form label:nth-child(2), .an-form label:nth-child(6) { grid-column: 1 / -1; }
-.an-weight-form label:nth-child(3) { grid-column: 1 / -1; }
+
 .an-form input { width: 100%; }
 .an-form > button { align-self: end; min-height: 42px; }
 .an-form .an-secondary { color: #654b60; background: #f3ebf1; }
@@ -163,3 +163,21 @@
     grid-column: 1 / -1;
   }
 }
+
+#anWeightEditor .measure-heading {
+ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px;
+ margin:0 0 14px; background:none; position:static; padding:0;
+}
+#anWeightDayTitle { margin:0; font-size:20px }
+#measureDate { color:#705f74; font-size:13px; font-weight:600; background:#f2edf3; padding:5px 10px; border-radius:20px }
+#anWeightForm { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 10px; margin:0 }
+#anWeightForm label:nth-child(n) { display:block; grid-column:auto; margin:0; font-size:14px; font-weight:600; color:#504752 }
+#anWeightForm small { font-size:12px; font-weight:400; color:#786b77 }
+#anWeightForm label span { display:flex; align-items:center; margin-top:6px; border:1px solid #ddd5df; border-radius:13px; background:white; padding:0 11px; gap:3px }
+#anWeightForm label span:focus-within { border-color:#806987; box-shadow:0 0 0 3px #80698718 }
+#anWeightForm label input { flex:1; min-width:0; width:0; height:50px; background:none; border:0; box-shadow:none; outline:none; padding:0; margin:0; font-size:21px; font-weight:600; color:#514354; appearance:textfield }
+#anWeightForm input::-webkit-inner-spin-button { appearance:none }
+#anWeightForm label b { color:#796b7c; font-size:14px; font-weight:500 }
+#anWeightForm > button, #anWeightStatus { grid-column:1/-1; margin:0 }
+#anWeightForm > button { min-height:44px; border-radius:13px; font-weight:600 }
+#anWeightStatus:empty, #anWeightForm [hidden] { display:none }

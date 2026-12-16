@@ -4,7 +4,7 @@
   "releaseApproved": false,
   "branch": "dev/v21.1-shared",
   "files": {
-    "src/analytics.js": "e7823aa5a6d0e11cc4955f75f6f95d4ce956346f",
+    "src/analytics.js": "d1783ddd1a3a015f28d5611159dd57cdbe250b29",
     "src/record-draft-guard.mjs": "a28c09228cb7ac369ca64fd3772ebfd0b091af9b",
     "src/record-operation-guard.mjs": "63a2b1c4a11db5553c5b321a5193a239979c65d2",
     "src/main.js": "704a1389bae9004319df582a1c349fdc4959c7d5",
