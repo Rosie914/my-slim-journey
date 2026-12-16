@@ -17,7 +17,13 @@ async function rows(db,table,uid,column,from,to){
  }throw Error('紀錄過多，請縮短查詢日期範圍');
 }
 export function renderAnalytics(tab){
- if(tab==='weight')return `<section class="card an-activity-calendar-card"><div class="an-calendar-toolbar"><button type="button" id="anWeightPrevious" aria-label="上一個月">‹</button><button type="button" id="anWeightMonth" aria-expanded="true" aria-controls="anWeightCalendar"></button><button type="button" id="anWeightNext" aria-label="下一個月">›</button></div><div id="anWeightCalendar" class="an-calendar-grid" aria-label="選擇體重紀錄日期"></div><div class="an-calendar-footer"><span id="anWeightSelected" aria-live="polite"></span><button type="button" id="anWeightToday">回到今天</button></div><p class="muted an-calendar-legend">● 有體重紀錄</p></section><section class="card an-day-card an-weight-day-card"><div class="an-section-head"><div><p class="an-eyebrow">每日紀錄</p><h2 id="anWeightDayTitle">當日體重</h2></div><details id="anWeightEditor" class="an-activity-editor"><summary>＋ 新增</summary><form id="anWeightForm" class="an-form an-weight-form"><label>體重（kg）<input name="weight_kg" type="number" min="25" max="250" step="0.1" required></label><label>日期<input name="logged_at" type="date" required readonly></label><label>體脂率（%，選填）<input name="body_fat_pct" type="number" min="0.1" max="99.9" step="0.1"></label><label>備註（選填）<input name="notes" maxlength="300" placeholder="例如：起床、上完廁所後"></label><button type="submit">儲存體重</button><button type="button" id="anWeightCancel" class="an-secondary" hidden>取消修改</button><p id="anWeightStatus" class="muted" role="status"></p></form></details></div><div id="anWeightStats" class="an-weight-summary"></div><div id="anWeightHistory" class="an-record-list"></div></section><section class="card"><details id="anWeightTrend"><summary>查看體重折線趨勢</summary><div class="an-section-head"><h3>最近紀錄</h3><span id="anWeightCount" class="muted"></span></div><div id="anWeightChart" class="an-chart-wrap"><p class="muted">讀取中…</p></div></details><p class="muted">單日體重波動不代表脂肪增減，請搭配長期趨勢觀察。</p></section>`;
+ if(tab==='weight')return `<section class="card an-activity-calendar-card"><div class="an-calendar-toolbar"><button type="button" id="anWeightPrevious" aria-label="上一個月">‹</button><button type="button" id="anWeightMonth" aria-expanded="true" aria-controls="anWeightCalendar"></button><button type="button" id="anWeightNext" aria-label="下一個月">›</button></div><div id="anWeightCalendar" class="an-calendar-grid" aria-label="選擇體重紀錄日期"></div><div class="an-calendar-footer"><span id="anWeightSelected" aria-live="polite"></span><button type="button" id="anWeightToday">回到今天</button></div><p class="muted an-calendar-legend">● 有體重紀錄</p></section><section class="card an-day-card an-weight-day-card"><div id="anWeightEditor">
+ <header class="measure-heading"><h2 id="anWeightDayTitle">體重紀錄</h2><time id="measureDate"></time></header>
+ <form id="anWeightForm" class="an-form an-weight-form">
+  <input name="logged_at" type="hidden">
+  <label>體重<span><input name="weight_kg" type="number" inputmode="decimal" min="25" max="250" step="0.1" required placeholder="—"><b>kg</b></span></label>
+  <label>體脂率 <small>選填</small><span><input name="body_fat_pct" type="number" inputmode="decimal" min="0.1" max="99.9" step="0.1" placeholder="—"><b>%</b></span></label>
+  <button type="submit">儲存體重</button><button type="button" id="anWeightCancel" class="an-secondary" hidden>取消修改</button><p id="anWeightStatus" class="muted" role="status"></p></form></div><div id="anWeightStats" class="an-weight-summary"></div><div id="anWeightHistory" class="an-record-list"></div></section><section class="card"><details id="anWeightTrend"><summary>查看體重折線趨勢</summary><div class="an-section-head"><h3>最近紀錄</h3><span id="anWeightCount" class="muted"></span></div><div id="anWeightChart" class="an-chart-wrap"><p class="muted">讀取中…</p></div></details><p class="muted">單日體重波動不代表脂肪增減，請搭配長期趨勢觀察。</p></section>`;
  if(tab==='activity')return `<section class="card an-activity-calendar-card"><div class="an-calendar-toolbar"><button type="button" id="anActivityPrevious" aria-label="上一個月">‹</button><button type="button" id="anActivityMonth" aria-expanded="true" aria-controls="anActivityCalendar"></button><button type="button" id="anActivityNext" aria-label="下一個月">›</button></div><div id="anActivityCalendar" class="an-calendar-grid" aria-label="選擇運動日期"></div><div class="an-calendar-footer"><span id="anActivitySelected" aria-live="polite"></span><button type="button" id="anActivityToday">回到今天</button></div><p id="anActivityLoadStatus" class="muted an-activity-load-status" role="status"></p><p class="muted an-calendar-legend">● 有活動紀錄</p><p id="anActivitySyncStatus" class="muted an-activity-sync-status" role="status">讀取 Apple 健康同步狀態…</p></section><section class="card an-day-card an-activity-day-card"><div class="an-section-head"><div><p class="an-eyebrow">每日活動</p><h2 id="anActivityDayTitle">當日運動</h2></div><div class="an-head-actions"><button type="button" id="anActivityRefresh" class="an-refresh-button" aria-label="重新讀取 Apple 健康資料"><span aria-hidden="true">↻</span> 更新</button><details id="anActivityEditor" class="an-activity-editor"><summary>＋ 新增</summary><form id="anActivityForm" class="an-form"><label>活動類型<input name="activity_type" required maxlength="80" placeholder="例如：快走、飛輪、重量訓練"></label><label>日期<input name="logged_at" type="date" required readonly></label><label>時間（分鐘）<input name="duration_minutes" type="number" min="1" max="1440" value="30" required></label><label>消耗熱量（kcal，選填）<input name="calories_burned" type="number" min="0" step="1"></label><label>步數（選填）<input name="steps" type="number" min="0" step="1"></label><label>備註（選填）<input name="notes" maxlength="300" placeholder="例如：輕鬆強度"></label><button type="submit">儲存活動</button><button type="button" id="anActivityCancel" class="an-secondary" hidden>取消修改</button><p id="anActivityStatus" class="muted" role="status"></p></form></details></div></div><div id="anActivityStats" class="an-activity-day-stats"></div><p id="anActivityDataNotice" class="muted an-activity-data-notice" role="status"></p><div id="anActivityHistory" class="an-record-list"></div></section><section class="card an-activity-week-card" aria-labelledby="anActivityWeekTitle"><div class="an-section-head"><div><h2 id="anActivityWeekTitle">本週運動</h2><p id="anActivityWeekRange" class="muted"></p></div></div><div id="anActivityWeekStats" class="an-stats an-activity-week-stats"></div><div id="anActivityWeekDays" class="an-activity-week-days" aria-live="polite"></div><p id="anActivityWeekNotice" class="muted an-activity-data-notice" role="status"></p><p class="muted an-activity-week-note">Apple 健康全天活動熱量含日常活動與運動；「單次運動消耗」來自個別運動紀錄，兩者分開統計避免重複混算。</p></section>`;
  if(tab==='reports')return `<section class="card msj-period-card"><h2>週月回顧</h2><div class="msj-period-tabs" role="group" aria-label="報表期間"><button type="button" data-report-mode="week" aria-pressed="true">週報</button><button type="button" data-report-mode="month" aria-pressed="false">月報</button></div><label>選擇日期<input id="anWeekStart" type="date" value="${localDate()}"></label><div id="anReport" class="an-report" aria-live="polite"><p class="muted">讀取中…</p></div></section>`;
  if(tab==='coach')return `<section class="card"><h2>Journey Coach</h2><p class="muted">根據你已儲存的紀錄整理趨勢，不會把單日體重或熱量當成診斷。</p><div id="anCoach" class="an-coach"><p class="muted">正在整理近期紀錄…</p></div></section>`;
@@ -35,17 +41,23 @@ function activityCalendar(month,selected,today,records,recordLabel='有運動紀
 export async function initAnalytics(db,uid,tab,profile={},config={}){
  const initialDate=/^\d{4}-\d{2}-\d{2}$/.test(config.selectedDate||"")?config.selectedDate:localDate();
  if(tab==='weight'){
+  function syncWeightDate(){
+   form.elements.logged_at.value=selected;
+   $('measureDate').dateTime=selected;
+   $('measureDate').textContent=selected.replaceAll('-','/');
+   $('anWeightDayTitle').textContent=selected===today?'今日體重':'體重紀錄';
+  }
   const calendar=$('anWeightCalendar'),monthButton=$('anWeightMonth'),selectedLabel=$('anWeightSelected');
-  const form=$('anWeightForm'),editor=$('anWeightEditor'),history=$('anWeightHistory'),stats=$('anWeightStats'),status=$('anWeightStatus'),today=localDate();
+  const form=$('anWeightForm'),history=$('anWeightHistory'),stats=$('anWeightStats'),status=$('anWeightStatus'),today=localDate();
   let selected=initialDate,month=initialDate.slice(0,7),calendarOpen=true,list=[],request=0,saving=false;
   const dateLabel=value=>`${Number(value.slice(5,7))} 月 ${Number(value.slice(8,10))} 日`;
   const timeLabel=value=>new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value));
   function drawDay(){
    const entries=list.filter(item=>localDate(item.logged_at)===selected);
-   stats.innerHTML=entries.length?`<div class="an-weight-value"><span>最新體重</span><strong>${fmt(entries[0].weight_kg)}<small>kg</small></strong><p>${esc(entries[0].notes||'尚未填寫備註')}</p></div><span class="an-count-chip">${entries.length} 筆紀錄</span>`:`<div class="an-empty-state"><span aria-hidden="true">◇</span><b>這一天還沒有體重紀錄</b><small>新增一筆，開始觀察長期趨勢</small></div>`;
+   stats.innerHTML=entries.length?`<div class="an-weight-value"><span>最新體重</span><strong>${fmt(entries[0].weight_kg)}<small>kg</small></strong></div><span class="an-count-chip">${entries.length} 筆紀錄</span>`:`<div class="an-empty-state"><span aria-hidden="true">◇</span><b>這一天還沒有體重紀錄</b><small>新增一筆，開始觀察長期趨勢</small></div>`;
    const fat=entries.find(row=>row.body_fat_pct!=null)?.body_fat_pct;
    stats.insertAdjacentHTML('beforeend',`<p class="an-fat-summary">當日體脂率　<strong>${fat==null?'未記錄':fmt(fat)+'%'}</strong>　｜　目標　${profile?.target_body_fat_pct==null?'尚未設定':fmt(profile.target_body_fat_pct)+'%'}</p>`);
-   $('anWeightDayTitle').textContent=selected===today?'今日體重':`${dateLabel(selected)}體重`;
+   $('anWeightDayTitle').textContent=selected===today?'今日體重':'體重紀錄';
    history.innerHTML=entries.length?`<h3 class="an-list-title">當日紀錄</h3>${entries.map(item=>`<div class="an-record-row an-weight-record"><div class="an-record-icon" aria-hidden="true">kg</div><div class="an-record-copy"><b>${fmt(item.weight_kg)} kg</b><small>${item.body_fat_pct==null?"":`體脂 ${fmt(item.body_fat_pct)}% · `}${timeLabel(item.logged_at)}${item.notes?` · ${esc(item.notes)}`:''}</small></div><div class="an-activity-actions"><button type="button" class="an-edit-weight" data-id="${esc(item.id)}">編輯</button><button type="button" class="an-delete-weight" data-id="${esc(item.id)}" aria-label="刪除 ${fmt(item.weight_kg)} 公斤紀錄">刪除</button></div></div>`).join('')}`:'';
   }
   function drawCalendar(){
@@ -70,34 +82,34 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   async function selectDate(value,collapse=true,focusDate=false){
    if(saving)return;
    if(form.dataset.editId&&value!==selected){if(!confirm('離開這一天將取消尚未儲存的修改，確定切換？'))return;$('anWeightCancel').click();}
-   selected=value;form.elements.logged_at.value=selected;status.textContent='';
+   selected=value;syncWeightDate();status.textContent='';
    const nextMonth=value.slice(0,7);
    if(nextMonth!==month){month=nextMonth;list=[];calendarOpen=true;await loadMonth(focusDate?value:null);return}
    calendarOpen=collapse?false:calendarOpen;drawCalendar();
    if(focusDate)calendar.querySelector(`[data-date="${selected}"]`)?.focus();else if(!calendarOpen)monthButton.focus();
   }
-  function changeMonth(offset){if(saving)return;if(form.dataset.editId){if(!confirm('切換月份將取消尚未儲存的修改，確定切換？'))return;$('anWeightCancel').click();}month=shiftMonth(month,offset);list=[];if(selected.slice(0,7)!==month)selected=`${month}-01`;form.elements.logged_at.value=selected;calendarOpen=true;void loadMonth(selected)}
+  function changeMonth(offset){if(saving)return;if(form.dataset.editId){if(!confirm('切換月份將取消尚未儲存的修改，確定切換？'))return;$('anWeightCancel').click();}month=shiftMonth(month,offset);list=[];if(selected.slice(0,7)!==month)selected=`${month}-01`;syncWeightDate();calendarOpen=true;void loadMonth(selected)}
   monthButton.onclick=()=>{calendarOpen=!calendarOpen;drawCalendar()};
   $('anWeightPrevious').onclick=()=>changeMonth(-1);$('anWeightNext').onclick=()=>changeMonth(1);
   $('anWeightToday').onclick=()=>void selectDate(today,false);
   calendar.onclick=event=>{const day=event.target.closest('[data-date]');if(day)void selectDate(day.dataset.date,true)};
   calendar.onkeydown=event=>{const day=event.target.closest('[data-date]');if(!day)return;const weekday=new Date(`${day.dataset.date}T00:00:00Z`).getUTCDay();const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7,Home:-weekday,End:6-weekday};if(!(event.key in offsets))return;event.preventDefault();void selectDate(shiftDay(day.dataset.date,offsets[event.key]),false,true)};
-  form.elements.logged_at.value=selected;
-  $('anWeightCancel').onclick=()=>{form.reset();delete form.dataset.editId;form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='';editor.open=false};
+  syncWeightDate();
+  $('anWeightCancel').onclick=()=>{form.reset();delete form.dataset.editId;syncWeightDate();form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent=''};
   form.onsubmit=async event=>{
    event.preventDefault();if(saving)return;const f=new FormData(form),date=f.get('logged_at'),weight=n(f.get('weight_kg'));
-   const payload={user_id:uid,weight_kg:weight,body_fat_pct:f.get("body_fat_pct")?Number(f.get("body_fat_pct")):null,logged_at:dateTime(date),notes:String(f.get('notes')||'').trim()||null};
+   const payload={user_id:uid,weight_kg:weight,body_fat_pct:f.get("body_fat_pct")?Number(f.get("body_fat_pct")):null,logged_at:dateTime(date)};
    saving=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='儲存中…';status.textContent='正在儲存體重紀錄…';
    try{
     const query=form.dataset.editId?db.from('weight_logs').update(payload).eq('id',form.dataset.editId).eq('user_id',uid):db.from('weight_logs').insert(payload);
     const {error}=await query;if(error)throw error;
-    delete form.dataset.editId;form.reset();selected=date;month=date.slice(0,7);form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='體重紀錄已儲存。';await loadMonth();editor.open=false;
+    delete form.dataset.editId;form.reset();selected=date;month=date.slice(0,7);syncWeightDate();form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='體重紀錄已儲存。';await loadMonth();
    }catch(error){status.textContent=`儲存失敗：${error.message}`}
    finally{saving=false;submit.disabled=false;if(!form.dataset.editId)submit.textContent='儲存體重'}
   };
   history.onclick=async event=>{
    const edit=event.target.closest('.an-edit-weight'),remove=event.target.closest('.an-delete-weight');
-   if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.weight_kg.value=item.weight_kg;form.elements.body_fat_pct.value=item.body_fat_pct??"";form.elements.logged_at.value=selected;form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anWeightCancel').hidden=false;status.textContent=`正在編輯 ${fmt(item.weight_kg)} kg`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
+   if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.weight_kg.value=item.weight_kg;form.elements.body_fat_pct.value=item.body_fat_pct??"";syncWeightDate();form.querySelector('[type="submit"]').textContent='儲存修改';$('anWeightCancel').hidden=false;status.textContent=`正在編輯 ${fmt(item.weight_kg)} kg`;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
    if(remove){if(!confirm('確定刪除這筆體重紀錄？'))return;remove.disabled=true;try{const {error}=await db.from('weight_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid);if(error)throw error;status.textContent='體重紀錄已刪除。';await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{remove.disabled=false}}
   };
   await loadMonth();
