@@ -77,7 +77,7 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
   ? Math.max(0, (previousWeight - targetWeight) * 7 / (daysRemaining + 7)) : plannedRate;
  const rate = Math.min(plannedRate, earlierRate);
  const deficit = Math.min(500, rate * 7700 / 7);
- const intakeBasis = goalMode === "lose" && active && desiredChange > 0 ? "bmr"
+ const intakeBasis = goalMode === "lose" && active && desiredChange > 0 && !paused ? "bmr"
   : goalMode === "gain" ? "gain" : "tdee";
  const automaticTarget = Math.max(floor, Math.round(
   intakeBasis === "bmr" ? bmr : intakeBasis === "gain" ? tdee + 150 : tdee
