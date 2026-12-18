@@ -14,3 +14,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/goal-stage-regression.test.mjs
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
