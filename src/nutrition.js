@@ -77,7 +77,7 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
   ? Math.max(0, (previousWeight - targetWeight) * 7 / (daysRemaining + 7)) : plannedRate;
  const rate = Math.min(plannedRate, earlierRate);
  const deficit = Math.min(500, rate * 7700 / 7);
- const intakeBasis = goalMode === "lose" && active && desiredChange > 0 && !paused ? "bmr"
+ const intakeBasis = goalMode === "lose" && active && desiredChange > 0 ? "bmr"
   : goalMode === "gain" ? "gain" : "tdee";
  const automaticTarget = Math.max(floor, Math.round(
   intakeBasis === "bmr" ? bmr : intakeBasis === "gain" ? tdee + 150 : tdee
@@ -99,7 +99,7 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const weeklyChange = requiredWeekly;
  const warnings = [];
  if (!manual && fastLoss) {
-  warnings.push("近兩段週平均下降較快，飲食建議先維持熱量；但階段目標追蹤不會被自動降低。");
+  warnings.push("近兩段週平均下降較快，建議檢視飲食與活動安排；階段目標赤字仍依設定期限計算。");
  } else if (!manual && dueToday) {
   warnings.push("階段期限是今天，請確認是否要延長期限；不會為了期限而突然減少飲食。");
  } else if (!manual && reached) {
