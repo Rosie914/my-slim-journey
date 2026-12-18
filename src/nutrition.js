@@ -45,10 +45,11 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const bmr = Math.round(10 * weight + 6.25 * height - 5 * age + (sex === "male" ? 5 : -161));
  const activityFactor = FACTORS[profile?.activity_level] || FACTORS.sedentary;
  const tdee = Math.round(bmr * activityFactor);
- const active = [...(profile?._stages || [])]
-  .filter(stage => date(stage.target_date) !== null && stage.target_date >= today && num(stage.target_weight_kg) > 0)
-  .sort((a, b) => a.target_date.localeCompare(b.target_date))[0];
  const goalMode = profile?.goal_mode || "lose";
+ const upcoming = [...(profile?._stages || [])]
+  .filter(stage => date(stage.target_date) !== null && stage.target_date >= today && num(stage.target_weight_kg) > 0)
+  .sort((a, b) => a.target_date.localeCompare(b.target_date));
+ const active = (goalMode === "lose" ? upcoming.find(stage => latest > num(stage.target_weight_kg)) : upcoming[0]) ?? upcoming[upcoming.length - 1];
  const targetWeight = num(active?.target_weight_kg);
  const daysRemaining = active ? Math.round((date(active.target_date) - date(today)) / DAY_MS) : null;
  // The stage gap follows the latest measurement. Only metabolic estimates use the smoothed weight.
