@@ -1,0 +1,16 @@
+name: Goal regression
+on:
+  push:
+    branches: [dev/health-nutrition-review]
+permissions:
+  contents: read
+jobs:
+  goals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/goal-stage-regression.test.mjs
