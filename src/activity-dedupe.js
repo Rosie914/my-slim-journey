@@ -23,7 +23,7 @@ export function summarizeHealth(rows=[]) {
     else if(active!==null&&resting===null&&active<=total){totalActive=active;totalResting=total-active;}
     break;
   }
-  return {dailySteps:metric('steps'),activeCalories:metric('calories_burned'),totalCalories,totalActive,totalResting,totalSource:totalCalories===null?null:'apple'};
+  return {dailySteps:metric('steps'),activeCalories:metric('calories_burned')??totalActive,totalCalories,totalActive,totalResting,totalSource:totalCalories===null?null:'apple'};
 }
 const energy = row => asNumber(row.calories_burned);
 const isApple = row => /apple\s*health|apple\s*健康|健康.*(?:匯入|同步)|healthkit|健康運動/i.test(String(row.notes || ''));
@@ -75,7 +75,7 @@ export function summarizeDay(rows=[]) {
 }
 export function summarizeDailyMap(entries=[]) {
   const groups=new Map();
-  for(const entry of entries){const date=taipeiDay(entry.logged_at);if(!groups.has(date))groups.set(date,[]);groups.get(date).push(entry);}
+  for(const entry of entries){if(!entry?.logged_at||!Number.isFinite(Date.parse(entry.logged_at)))continue;const date=taipeiDay(entry.logged_at);if(!groups.has(date))groups.set(date,[]);groups.get(date).push(entry);}
   return new Map([...groups].map(([day,rows])=>[day,summarizeDay(rows)]));
 }
 export const __test={sameWorkout,isApple,normalizeName};
