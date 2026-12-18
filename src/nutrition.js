@@ -20,6 +20,19 @@ const ageOf = (birth, today) => {
  return age > 0 && age < 120 ? age : null;
 };
 
+// Use the measurement available on the selected day, even if the profile
+// is missing demographic fields needed for the nutrition estimate.
+export function selectGoalStage(profile, currentWeight, today = day()) {
+ const measured = num(currentWeight);
+ const latest = measured > 0 ? measured : num(profile?.start_weight_kg);
+ const upcoming = (profile?._stages || [])
+  .filter(stage => date(stage?.target_date) !== null && stage.target_date >= today && num(stage.target_weight_kg) > 0)
+  .sort((a, b) => a.target_date.localeCompare(b.target_date));
+ if (!(latest > 0) || (profile?.goal_mode || "lose") !== "lose") return upcoming[0] ?? null;
+ // Retain the final milestone for the completed state.
+ return upcoming.find(stage => latest > num(stage.target_weight_kg)) ?? upcoming.at(-1) ?? null;
+}
+
 export function calculateNutrition(profile, currentWeight, today = day()) {
  const height = num(profile?.height_cm);
  const measured = num(currentWeight);
@@ -46,15 +59,12 @@ export function calculateNutrition(profile, currentWeight, today = day()) {
  const activityFactor = FACTORS[profile?.activity_level] || FACTORS.sedentary;
  const tdee = Math.round(bmr * activityFactor);
  const goalMode = profile?.goal_mode || "lose";
- const upcoming = [...(profile?._stages || [])]
-  .filter(stage => date(stage.target_date) !== null && stage.target_date >= today && num(stage.target_weight_kg) > 0)
-  .sort((a, b) => a.target_date.localeCompare(b.target_date));
- const active = (goalMode === "lose" ? upcoming.find(stage => latest > num(stage.target_weight_kg)) : upcoming[0]) ?? upcoming[upcoming.length - 1];
+ const active = selectGoalStage(profile, latest, today);
  const targetWeight = num(active?.target_weight_kg);
  const daysRemaining = active ? Math.round((date(active.target_date) - date(today)) / DAY_MS) : null;
  // The stage gap follows the latest measurement. Only metabolic estimates use the smoothed weight.
  const desiredChange = targetWeight === null ? 0 : latest - targetWeight;
- const requiredWeekly = daysRemaining === null ? 0 : Math.max(0, desiredChange * 7 / Math.max(1, daysRemaining));
+ const requiredWeekly = goalMode === "lose" && daysRemaining > 0 ? Math.max(0, desiredChange * 7 / daysRemaining) : 0;
  // User's stage weight + deadline is the REAL progress target, without a 0.38/0.5 kg/week cap.
  // This is an energy-equivalence tracking benchmark, NOT a calorie intake or workout prescription.
  const requiredDailyDeficit = goalMode === "lose" && active && desiredChange > 0 && daysRemaining > 0

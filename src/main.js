@@ -16,7 +16,7 @@ import "./journey-next.css";
 import { renderCoachGuidance, loadNutritionTrend } from "./journey-next.js";
 import "./analytics.css";
 import { createClient } from "@supabase/supabase-js";
-import { calculateNutrition, renderNutritionBasis } from "./nutrition.js";
+import { calculateNutrition, renderNutritionBasis, selectGoalStage } from "./nutrition.js";
 import "./meal-suite.css";
 import "./diary-quick-actions.css";
 import "./diary-nutrition-charts.css";
@@ -915,9 +915,7 @@ function renderHomeBodyFat(fats, date, fatBaseline) {
 function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, fatBaseline, weightAsOfDate) {
   const current = weightAsOfDate == null ? null : Number(weightAsOfDate);
   const goal = calculateNutrition({ ...profile, _stages: stages, _weightTrend: weightTrend }, current, date);
-  const stage = [...stages]
-    .filter(entry => entry.target_date >= date && Number(entry.target_weight_kg) > 0)
-    .sort((a, b) => a.target_date.localeCompare(b.target_date))[0];
+  const stage = selectGoalStage({ ...profile, _stages: stages }, current, date);
   const nutritionFields = { calories: "calories", protein: "protein_g", carbs: "carbs_g", fat: "fat_g" };
   const totals = { calories: 0, protein: 0, carbs: 0, fat: 0,
     _complete: Object.fromEntries(Object.keys(nutritionFields).map(key => [key, true])) };
@@ -1139,15 +1137,20 @@ async function showApp() {
       const firstWeight = Number(latestWeight?.weight_kg) || Number(profile?.start_weight_kg);
       const firstDate = homeDate.format(new Date());
       const nutritionPreview = calculateNutrition({ ...profile, _stages: stages, _weightTrend: coachWeightTrend }, firstWeight);
-      const activeStage = orderedStages.find(stage => stage.target_date >= firstDate && Number(stage.target_weight_kg) > 0);
+      const activeStage = selectGoalStage({ ...profile, _stages: orderedStages }, firstWeight, firstDate);
       const stageRows = orderedStages.map((stage, index) => {
-        const previous = orderedStages[index - 1];
+        const isCurrent = stage === activeStage;
+        const previous = isCurrent ? null : orderedStages[index - 1];
         const fromWeight = previous ? Number(previous.target_weight_kg) : firstWeight;
         const fromDate = previous ? previous.target_date : firstDate;
+        const pace = stage.target_date < firstDate ? "期限已過"
+          : (profile?.goal_mode || "lose") === "lose" && firstWeight <= Number(stage.target_weight_kg) ? "已達目標"
+          : stage.target_date === firstDate ? "今天到期"
+          : stagePace(fromWeight, fromDate, stage.target_weight_kg, stage.target_date);
         return `<div class="stage-row">
-          <h3>${escapeHTML(stage.stage_name)}${activeStage?.id === stage.id ? '<span class="stage-active-tag">目前套用</span>' : ''}</h3>
+          <h3>${escapeHTML(stage.stage_name)}${isCurrent ? '<span class="stage-active-tag">目前套用</span>' : ''}</h3>
           <p>目標：${Number(stage.target_weight_kg).toFixed(1)} kg · ${escapeHTML(stage.target_date.replaceAll("-", "/"))}</p>
-          <p class="stage-pace">${escapeHTML(stagePace(fromWeight, fromDate, stage.target_weight_kg, stage.target_date))}</p>
+          <p class="stage-pace">${escapeHTML(pace)}</p>
           <button type="button" class="edit-stage" data-id="${escapeHTML(stage.id)}">修改</button>
           <button type="button" class="delete-stage" data-id="${escapeHTML(stage.id)}">刪除</button>
         </div>`;
