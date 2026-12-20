@@ -1,3 +1,4 @@
+import {mountRepeat,repeatOverlap} from './meal-repeat.mjs';
 import {intakeState,makeBin,rememberDay} from './diary-actions.mjs';
 import {attachPortion,editPortions,pickerSuggestions,pantry,basis} from './meal-portion.mjs';
 import {createDiaryScrollGuard} from "./diary-day-scroll.mjs";
@@ -276,7 +277,7 @@ function renderMeals(meals, canToggle = false) {
           <details class="diary-entry-menu"><summary aria-label="餐點選項">•••</summary>
             <button type="button" data-meal-action="edit" data-id="${id}">${incomplete?'補齊營養':'編輯餐點'}</button>
             <button type="button" data-meal-action="favorite" data-id="${id}">加入常吃</button>
-            <button type="button" data-meal-action="copy" data-id="${id}">複製到其他日</button>
+            <button type="button" data-meal-action="copy" data-id="${id}">複製餐點</button>
             <button type="button" data-meal-action="delete" data-id="${id}">刪除</button>
           </details>
         </div>`;
@@ -307,7 +308,6 @@ export function renderMealSuite() {
       <p id="diaryMessage" class="diary-note" role="status" hidden></p>
       <div class="meal-shortcuts"><button type="button" id="diaryBin">最近刪除</button></div>
       <div data-meal-toast role="status" aria-live="polite" hidden></div>
-      <div id="diaryCopy" hidden></div>
       <div id="diarySummary"></div>
       <div id="diaryMeals"></div>
       <details data-old-copy><summary>複製餐點</summary>
@@ -390,7 +390,7 @@ export function initMealSuite(db, uid, config = {}) {
   diary.dataset.msjSelectedDate=selected;
   let month = selected.slice(0, 7);
   let calendarOpen = true;
-  let markers = new Map(), meals = [], clipboard = null;
+  let markers = new Map(), meals = [];
   let photoPreviewUrl = null;
   let dateRequest = 0, markerRequest = 0;
   let busy = false;
@@ -447,7 +447,6 @@ export function initMealSuite(db, uid, config = {}) {
     busy:()=>busy,lock:setBusy,
     redraw:(action,data)=>{
       if(action==='archive'){
-        if(clipboard?.id===data.id){clipboard=null;drawCopy();}
         meals=meals.filter(m=>m.id!==data.id);dateRequest++;
         paintMeals();void loadMarkers();return;
       }
@@ -479,7 +478,6 @@ export function initMealSuite(db, uid, config = {}) {
       if(!current){void loadDay();return;}
       const top=button.getBoundingClientRect().top;
       current.source=next;
-      if(clipboard?.id===meal.id)clipboard.source=next;
       paintMeals();
       const replacement=[...get('diaryMeals').querySelectorAll('.diary-eaten-toggle')].find(b=>b.dataset.id===meal.id);
       if(replacement){
@@ -538,7 +536,6 @@ export function initMealSuite(db, uid, config = {}) {
     showMessage("");
     drawCalendar();
     const loading=loadDay();
-    drawCopy();
     return loading;
   }
 
@@ -571,7 +568,7 @@ export function initMealSuite(db, uid, config = {}) {
 
   function openView(view, markup, date = selected) {
     clearPhotoPreview();
-    get("diaryDialogTitle").textContent = view === "history" ? "搜尋吃過的食物" : view === "copyReview" ? "確認複製餐點" : methodNames[view];
+    get("diaryDialogTitle").textContent = view === "history" ? "搜尋吃過的食物" : view === "copyReview" ? "複製餐點" : methodNames[view];
     get("diaryDialogDate").textContent = visibleDate(date) + (future(date) ? " · 預計飲食" : "");
     body.innerHTML = markup;
     dialog.scrollTop = 0;
@@ -1687,68 +1684,81 @@ export function initMealSuite(db, uid, config = {}) {
   function openEdit(meal) {
     const date = selected, originals = meal.meal_items || [];
     const time = timeFormatter.format(new Date(meal.eaten_at));
-    openView("edit", `<form class="meal-edit"><details class="meal-when"><summary>用餐時間 · <span data-clock>${time}</span>　備註（選填）</summary>
+    openView("edit", `<form class="meal-edit"><details class="meal-when"><summary><span data-clock>${visibleDate(date)} · ${time}</span>　修改日期／時間 ⌄</summary>
+      <label>日期<input type="date" name="meal_date" value="${date}" min="1900-01-01" max="9999-12-31" required></label>
       <label>時間<input name="time" type="time" value="${time}" required></label>
-      <label>備註<input name="notes" value="${esc(meal.notes)}"></label></details>
+      <label>備註（選填）<input name="notes" value="${esc(meal.notes)}"></label></details>
       ${addFields(originals, meal.meal_type,true)}<button type="submit">儲存修改</button><p data-status role="status"></p></form>`, date);
     let read;
     const form = bindForm(async data => {
-      const chosenTime = String(data.get("time"));
+      const chosenTime = String(data.get("time")),target=String(data.get("meal_date"));
       const previousTime = timeFormatter.format(new Date(meal.eaten_at));
-      const eaten_at = chosenTime === previousTime ? meal.eaten_at : new Date(date + "T" + chosenTime + ":00+08:00").toISOString();
-      const payload = { id: meal.id, meal_type: data.get("meal_type"), source: sourceFor(date, meal.source),
+      const eaten_at = target===date && chosenTime === previousTime ? meal.eaten_at : new Date(target + "T" + chosenTime + ":00+08:00").toISOString();
+      const payload = { id: meal.id, meal_type: data.get("meal_type"), source: sourceFor(target, meal.source),
         eaten_at, photo_path:meal.photo_path||null, notes: String(data.get("notes")).trim() || null, items: read() };
+      form.inert=true;
+      try {
+      if((target!==date||payload.meal_type!==meal.meal_type)&&!await confirmOverlap(target,[payload],meal.id))return;
       const { error } = await db.rpc("update_meal_with_items", { p_meal: payload });
       if (error) throw error;
-      dialog.close();
-      refresh("已儲存餐點修改。");
+      showDestination(target,target===date?'已儲存餐點修改':'已移到 '+visibleDate(target)+(future(target)?' · 未吃':''));
+      }finally{form.inert=false;}
     });
     read = editItemFields(form, originals);
-    form.elements.time.oninput=()=>form.querySelector('[data-clock]').textContent=form.elements.time.value;
+    const updateDate=()=>{
+      const dest=form.elements.meal_date.value;
+      form.querySelector('[data-clock]').textContent=(dest?visibleDate(dest):'日期')+' · '+form.elements.time.value;
+      form.querySelector('[type=submit]').textContent=!dest||dest===date?'儲存修改':'移到 '+visibleDate(dest)+(future(dest)?' · 未吃':'');
+      get('diaryDialogDate').textContent=dest&&dest!==date?'將移動原餐點'+(future(dest)?'，並標記未吃':''):visibleDate(date);
+    };
+    form.elements.meal_date.oninput=form.elements.time.oninput=updateDate;
     editPortions(form,originals,['serving_weight_g',...keys]);
   }
 
-  function drawCopy() {
-    const host = get("diaryCopy");
-    host.hidden = !clipboard;
-    host.innerHTML = clipboard ? `<div class="diary-copy">
-      <span>已選取餐點，請在月曆選擇目的日期。</span>
-      <button type="button" data-paste>貼到 ${visibleDate(selected)}</button>
-      <button type="button" data-cancel-copy class="diary-link">取消</button></div>` : "";
+  function showDestination(date,message){
+    dialog.close();
+    // bindForm releases the save lock before navigation.
+    setTimeout(()=>{
+      if(!diary.isConnected)return;
+      if(date!==selected){void selectDate(date,true);void loadMarkers();}
+      else refresh('');
+      bin.notice(message);
+    },0);
   }
 
-  function copiedMeal(meal, date) {
-    return {
-      meal_type: meal.meal_type,
-      source: sourceFor(date, meal.source==="planned"?"planned":"manual"),
-      eaten_at: new Date(date + "T" + timeFormatter.format(new Date(meal.eaten_at)) + ":00+08:00").toISOString(),
-      notes: meal.notes,
-      items: (meal.meal_items || []).map(item => Object.fromEntries(
-        ["food_name", "quantity", "serving_weight_g", "nutrition_source", "confidence", ...keys].map(key => [key, item[key]])
-      ))
-    };
+  async function confirmOverlap(date,proposed,exceptId){
+    const existing=await mealRows(db.from('meals').select('id,meal_type,meal_items(food_name)')
+      .eq('user_id',uid).gte('eaten_at',midnight(date)).lt('eaten_at',midnight(shiftDay(date,1)))
+      .order('eaten_at').order('id'));
+    if(!diary.isConnected||!dialog.open)return false;
+    const matches=repeatOverlap(existing.filter(m=>!exceptId||m.id!==exceptId),proposed);
+    if(!matches.length)return true;
+    const names=matches.slice(0,3).join('、')+(matches.length>3?'等':'');
+    return confirm(visibleDate(date)+' 的同一餐別有重複食物（'+names+'）。仍要保留兩筆嗎？');
   }
 
-  function reviewCopy(entries, date) {
-    openView("copyReview", `<form>
-      <p>勾選要新增到 ${visibleDate(date)} 的餐點，原有紀錄會保留。</p>
-      <ul>${entries.map((meal, index) => {
-        const from = dateFormatter.format(new Date(meal.eaten_at));
-        const time = timeFormatter.format(new Date(meal.eaten_at));
-        const foods = meal.meal_items.map(item => item.food_name).filter(Boolean).join("、");
-        return `<li><label style="display:flex;align-items:flex-start;gap:10px">
-          <input type="checkbox" name="copyMeal" value="${index}" checked style="width:auto;margin:3px 0 0">
-          <span><b>${esc(from)} ${esc(time)} · ${esc(types[meal.meal_type] || types.other)}</b><br>${esc(foods)}</span>
-        </label></li>`;
-      }).join("")}</ul>
-      <button type="submit">確認新增</button><p data-status role="status"></p>
-    </form>`, date);
-    bindForm(async data => {
-      const checked = data.getAll("copyMeal").map(index => entries[Number(index)]).filter(Boolean);
-      if (!checked.length) return formStatus("請至少勾選一筆餐點。");
-      await save(db, checked.map(meal => copiedMeal(meal, date)));
-      dialog.close();
-      refresh(`已複製 ${checked.length} 筆餐點。`);
+  function reviewCopy(entries,date) {
+    const today=day();
+    openView("copyReview",'<form class="meal-repeat"></form>',date);
+    get('diaryDialogDate').textContent='勾選食物，點份量調整。原餐點會保留。';
+    const form=body.querySelector('form');
+    const model=mountRepeat(form,entries,{esc,date,today,tomorrow:shiftDay(today,1),options,
+      clock:m=>timeFormatter.format(new Date(m.eaten_at)),
+      sourceLabel:m=>visibleDate(dateFormatter.format(new Date(m.eaten_at))).replaceAll(' ','')+' · '+types[m.meal_type]});
+    let lastPayload,requestId;
+    bindForm(async()=>{
+      const dest=model.date(),batch=model.read();
+      form.inert=true;
+      try{
+        if(!await confirmOverlap(dest,batch))return;
+        if(batch.length===1&&batch[0].items.every(i=>keys.slice(0,4).every(k=>i[k]!=null))){
+          const payload=JSON.stringify(batch);
+          if(lastPayload!==payload){requestId=crypto.randomUUID();lastPayload=payload;}
+          const {data,error}=await db.rpc('save_meal_once',{p_owner:uid,p_request_id:requestId,p_meals:batch});
+          if(error||!data?.ok)throw Error('儲存未確認，請先查看目的日期的紀錄。');
+        }else await save(db,batch);
+        showDestination(dest,'已複製到 '+visibleDate(dest)+(batch.length===1?' '+types[batch[0].meal_type]:'')+(batch[0].source==='planned'?' · 未吃':''));
+      }finally{form.inert=false;}
     });
   }
 
@@ -1790,25 +1800,6 @@ export function initMealSuite(db, uid, config = {}) {
     finally { busy = false; button.disabled = false; }
   };
 
-  get("diaryCopy").onclick = async event => {
-    if (event.target.closest("[data-cancel-copy]") && !busy) {
-      clipboard = null;
-      drawCopy();
-    }
-    const paste = event.target.closest("[data-paste]");
-    if (!paste || !clipboard || busy) return;
-    const date = selected, meal = clipboard;
-    busy = true;
-    paste.disabled = true;
-    try {
-      await save(db,[copiedMeal(meal,date)]);
-      clipboard = null;
-      drawCopy();
-      refresh("已複製餐點。");
-    } catch (error) { showMessage(error.message || "複製失敗。"); }
-    finally { busy = false; paste.disabled = false; }
-  };
-
   get("diaryMeals").onclick = async event => {
     const button = event.target.closest("button");
     if (!button || busy) return;
@@ -1848,11 +1839,9 @@ export function initMealSuite(db, uid, config = {}) {
       return;
     }
     if (button.dataset.mealAction === "copy") {
-      clipboard = meal;
-      calendarOpen = true;
-      drawCopy();
-      drawCalendar();
-      get("diaryCopy").scrollIntoView({ block: "nearest" });
+      button.closest('details').open=false;
+      if(!meal.meal_items?.length)return showMessage('這筆餐點沒有可複製的食物。');
+      reviewCopy([meal],selected<day()?day():shiftDay(selected,1));
       return;
     }
     if(button.dataset.mealAction==='delete')return bin.move('archive',meal.id,button);

@@ -28,6 +28,17 @@ export function amountPicker(host,change){
   box.innerHTML='<div class="meal-step"><b>吃了多少</b><div><button type="button" data-minus aria-label="減少份量">−</button><input data-amount type="number" step="any" min="0.001" inputmode="decimal" aria-label="實際食用量"><span data-measure></span><button type="button" data-plus aria-label="增加份量">＋</button></div></div><div class="meal-presets"></div>';
   host.append(box);
   const input=box.querySelector('input'),label=box.querySelector('span'),chips=box.lastElementChild;
+  // For foods recorded by weight, show ratios first. Exact amounts stay one tap away.
+  const step=box.querySelector('.meal-step'),precise=document.createElement('button');
+  precise.type='button';precise.hidden=true;precise.className='meal-precise';
+  box.append(precise);
+  function showStep(on){
+    step.hidden=!on;
+    precise.setAttribute('aria-expanded',String(on));
+    precise.textContent=on?'收起數字輸入':unit==='ml'?'輸入毫升數':'輸入克數';
+  }
+  precise.onclick=()=>showStep(step.hidden);
+  input.addEventListener('invalid',()=>showStep(true));
   let unit='',base=1;
   const changeBy=dir=>{
     const delta=weightUnit(unit)?10:['杯','份','碗','盤'].includes(unit) ? 0.5 : 1;
@@ -40,7 +51,13 @@ export function amountPicker(host,change){
   input.onfocus=()=>input.select();
   return (ref,n)=>{
     const changed=unit!==ref.unit||base!==ref.count;
+    const previous=unit;
     unit=ref.unit;base=ref.count;
+    if(unit!==previous){
+      precise.hidden=!weightUnit(unit);
+      showStep(!weightUnit(unit)||!!previous);
+    }
+    if(n==null||n==='')showStep(true);
     if(document.activeElement!==input||Number(input.value)!==Number(n))input.value=n==null?'':String(round(n));
     label.textContent=unit;
     if(changed||!chips.childElementCount){
