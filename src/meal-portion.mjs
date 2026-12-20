@@ -1,3 +1,4 @@
+import {dayPortions} from './diary-actions.mjs';
 import {parseFoodPortion,resolveFoodMemory} from './food-memory.mjs';
 
 const round=n=>Math.round(n*10000)/10000;
@@ -44,10 +45,11 @@ export function amountPicker(host,change){
     label.textContent=unit;
     if(changed||!chips.childElementCount){
       chips.replaceChildren();
+      const labels=dayPortions(unit,base);
       for(const ratio of [.5,1,1.5,2]){
         const chip=document.createElement('button');
         chip.type='button';chip.dataset.preset=String(ratio);
-        chip.textContent=round(base*ratio)+' '+unit;
+        chip.textContent=labels[chips.childElementCount];
         chip.onclick=()=>change(round(base*ratio));
         chips.append(chip);
       }
@@ -74,7 +76,7 @@ export function attachPortion(wrapper,refresh){
     refresh();
   };
   const draw=amountPicker(slot,choose);
-  slot.querySelector('.meal-step b').replaceChildren(switcher);
+  more.append(switcher);
   switcher.onclick=()=>{
     const amount=Number(slot.querySelector('[data-amount]').value);
     if(!grams||!(amount>0))return;
@@ -89,9 +91,6 @@ export function attachPortion(wrapper,refresh){
     ref=c.mode==='count'&&Number(c['base-count'])>0&&c.unit.trim()?{count:Number(c['base-count']),unit:c.unit.trim()}:basis(base);
     const canSwitch=grams>0&&original.unit!=='g'&&[original.unit,'g'].includes(ref.unit);
     switcher.hidden=!canSwitch;
-    const caption=switcher.parentElement;
-    if(!caption.querySelector('span'))caption.insertAdjacentHTML('beforeend','<span>吃了多少</span>');
-    caption.querySelector('span').hidden=canSwitch;
     switcher.textContent=ref.unit==='g'?'換成'+original.unit:'換成克數';
     const value={original:ref.count,count:c['eat-count'],multiple:ref.count*c.factor,
       remaining:ref.count*(1-c.remaining/100),share:ref.count*c['share-own']/c['share-total']}[c.mode];

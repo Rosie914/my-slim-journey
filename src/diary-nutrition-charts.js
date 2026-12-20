@@ -1,3 +1,4 @@
+import { rowsFor } from './diary-actions.mjs';
 // Nutrition visualization for the existing diary, without changing its write or edit paths.
 // Uses the same authenticated Supabase client as the main app (read-only query).
 // A meal-type chart shows P/C/F *energy* shares, not the misleading ratio of grams.
@@ -86,7 +87,7 @@ function itemDetails(item) {
 
 function mealItemsMarkup(items) {
   if (!items.length) return '';
-  return `<div class="msj-meal-food-items" aria-label="食物營養明細">
+  return `<details class="msj-meal-food-items" aria-label="食物營養明細"><summary>營養明細</summary>
     ${items.map((item, index) => {
       const single = items.length === 1;
       return `<details class="msj-food-nutrient">
@@ -98,7 +99,7 @@ function mealItemsMarkup(items) {
         ${itemDetails(item)}
       </details>`;
     }).join('')}
-  </div>`;
+  </details>`;
 }
 
 function taipeiToday() {
@@ -236,7 +237,7 @@ export function mountDiaryNutritionCharts(db, uid, options = {}) {
       if (!linked.length) continue;
       // Historical/today actuals are kept separate from scheduled future meals.
       const actuals = linked.filter(({meal}) => date > today ? meal.source === 'planned' : meal.source !== 'planned');
-      const renderRows = actuals.length ? actuals : linked.filter(({meal}) => meal.source === 'planned');
+      const renderRows = actuals;
       const items = renderRows.flatMap(({meal}) => meal.meal_items || []);
       if (items.length) {
         const heading = group.querySelector(':scope > .diary-meal-heading');
@@ -263,7 +264,7 @@ export function mountDiaryNutritionCharts(db, uid, options = {}) {
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !host.querySelector('.diary-meal-group')) return;
     const version = ++seq;
     try {
-      let rows = memoDate === date ? memoRows : null;
+      let rows = rowsFor(host,date) ?? (memoDate === date ? memoRows : null);
       if (!rows) {
         const {data,error} = await db.from('meals')
           .select('id,meal_type,source,eaten_at,meal_items(food_name,quantity,serving_weight_g,calories,protein_g,carbs_g,fat_g,fiber_g,sugar_g,sodium_mg,nutrition_source)')

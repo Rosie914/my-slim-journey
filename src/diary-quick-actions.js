@@ -10,18 +10,12 @@ export function mountDiaryQuickActions() {
   host.className = "msj-diary-quick";
   host.setAttribute("aria-label", "快速記錄飲食");
   host.innerHTML = `
-    <div class="msj-diary-quick-heading">
-      <div><strong>快速複製餐點</strong><small>使用之前的紀錄，不用重複輸入</small></div>
-    </div>
-    <div class="msj-diary-quick-grid">
-      <button type="button" data-msj-quick="yesterday"><span aria-hidden="true">↶</span><b>複製昨日</b><small>挑選昨天吃過的餐點</small></button>
-      <button type="button" data-msj-quick="recent"><span aria-hidden="true">◷</span><b>最近一餐</b><small>快速複製上一餐</small></button>
-    </div>
+    <button type="button" data-msj-quick="yesterday">複製昨日</button>
+    <button type="button" data-msj-quick="recent">最近一餐</button>
     <p class="msj-diary-quick-note" role="status" aria-live="polite" hidden></p>`;
-  const summary = overview.querySelector("#diarySummary");
-  if (summary) overview.insertBefore(host, summary);
-  else overview.append(host);
-
+  const tray=overview.querySelector('.meal-shortcuts');
+  if(!tray)return;
+  tray.prepend(host);overview.querySelector('[data-old-copy]').hidden=true;
   const note = host.querySelector(".msj-diary-quick-note");
   const inform = message => { note.textContent = message; note.hidden = false; };
   host.addEventListener("click", event => {

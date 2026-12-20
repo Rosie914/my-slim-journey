@@ -1,3 +1,4 @@
+import {intakeState,makeBin,rememberDay} from './diary-actions.mjs';
 import {attachPortion,editPortions,pickerSuggestions,pantry,basis} from './meal-portion.mjs';
 import {createDiaryScrollGuard} from "./diary-day-scroll.mjs";
 import { prepareAIPhoto } from "./photo-prep.mjs";
@@ -248,51 +249,42 @@ function renderDaySummary(meals, selected, goal) {
     <p class="diary-note">已記錄 ${number.format(100 * intake / target)}% · ${intake > target ? "超出 " + number.format(intake - target) + " kcal" : intake === target ? "剛好達到目標" : "距目標 " + number.format(target - intake) + " kcal"}</p>`}` : ""}`;
 }
 
-function renderMeals(meals, canConfirmPlanned = false) {
+function renderMeals(meals, canToggle = false) {
   const groups = new Map(Object.keys(types).map(type => [type, []]));
-  for (const meal of meals) groups.get(Object.hasOwn(types, meal.meal_type) ? meal.meal_type : "other").push(meal);
-  const emptyTypes = [];
-  const populated = [...groups].flatMap(([type, entries]) => {
-    if (!entries.length) {
-      emptyTypes.push(type);
-      return [];
-    }
-    const count = entries.reduce((sum, meal) => sum + (meal.meal_items || []).length, 0);
-    const allItems = entries.flatMap(meal => meal.meal_items || []);
-    const completeCalories = allItems.length > 0 && allItems.every(item => item.calories != null && Number.isFinite(Number(item.calories)));
-    const calories = completeCalories
-      ? number.format(allItems.reduce((sum, item) => sum + Number(item.calories), 0)) + " kcal"
-      : "熱量資料不完整";
-    return `<article class="diary-meal-group"><div class="diary-meal-heading">
-      <div><h3>${types[type]}</h3><small>${count} 項 · ${calories}</small></div>
-      <button type="button" class="diary-icon" data-add-type="${type}" aria-label="新增${types[type]}">＋</button>
-    </div>
-    <details><summary>查看明細</summary>${entries.map(meal => {
-      const items = meal.meal_items || [];
-      const foods = items.map(item => `${item.food_name || "食物"}${item.quantity ? " · " + item.quantity : ""}`).join("、");
-      const completeCalories = items.length > 0 && items.every(item => item.calories != null && Number.isFinite(Number(item.calories)));
-      const mealCalories = completeCalories
-        ? number.format(items.reduce((sum, item) => sum + Number(item.calories), 0)) + " kcal"
-        : "熱量資料不完整";
-      const missingNutrition = Object.keys(nutritionLabels).filter(key => items.some(item =>
-        item[key] == null || !Number.isFinite(Number(item[key]))));
-      const mealTime = timeFormatter.format(new Date(meal.eaten_at));
-      return `<div class="diary-entry">
-        <span class="diary-entry-content"><b>${esc(mealTime)} · ${esc(foods || "餐點")}</b>
-          <small>${meal.source === "planned" ? "預計" : "已記錄"} · ${missingNutrition.length ? "待補 " + missingNutrition.map(key => nutritionLabels[key]).join("、") : mealCalories}</small></span>
-        <details class="diary-entry-menu"><summary aria-label="餐點選項">⋯</summary>
-          <button type="button" data-meal-action="edit" data-id="${esc(meal.id)}">${missingNutrition.length ? "補齊營養" : "編輯"}</button>
-          ${canConfirmPlanned && meal.source === "planned" ? `<button type="button" data-meal-action="consume" data-id="${esc(meal.id)}">標記已吃</button>` : ""}
-          <button type="button" data-meal-action="favorite" data-id="${esc(meal.id)}">加入常吃食物</button>
-          <button type="button" data-meal-action="copy" data-id="${esc(meal.id)}">複製到指定日期</button>
-          <button type="button" data-meal-action="delete" data-id="${esc(meal.id)}">刪除</button>
-        </details></div>`;
-    }).join("")}</details></article>`;
+  for(const meal of meals)groups.get(Object.hasOwn(types,meal.meal_type)?meal.meal_type:'other').push(meal);
+  const energy=items=>items.length&&items.every(i=>i.calories!=null&&Number.isFinite(+i.calories))?
+    number.format(items.reduce((n,i)=>n+Number(i.calories),0))+' kcal':'熱量待補';
+  const emptyTypes=[];
+  const sections=[...groups].flatMap(([type,entries])=>{
+    if(!entries.length){emptyTypes.push(type);return [];}
+    const actual=entries.filter(m=>!canToggle||m.source!=='planned');
+    const items=actual.flatMap(m=>m.meal_items||[]);
+    const remaining=entries.length-actual.length;
+    const overview=actual.length?(canToggle?'':'預計 ')+energy(items)+(remaining?' · '+remaining+' 筆未吃':''):'尚未吃';
+    return `<article class="diary-meal-group" data-group="${type}"><div class="diary-meal-heading">
+      <div><h3>${types[type]}</h3><small>${overview}</small></div>
+      <button type="button" class="diary-icon" data-add-type="${type}" aria-label="新增${types[type]}">＋</button></div>
+      <details class="diary-records" open><summary>餐點明細</summary>${entries.map(meal=>{
+        const foods=meal.meal_items||[],planned=meal.source==='planned',id=esc(meal.id);
+        const title=foods.map(i=>[i.food_name||'食物',i.quantity].filter(Boolean).join(' ')).join('、')||'餐點';
+        const incomplete=foods.some(i=>Object.keys(nutritionLabels).some(k=>i[k]==null));
+        const label=planned?'未吃':'已吃';
+        return `<div class="diary-entry${planned?' is-planned':''}" data-record="${id}">
+          <button type="button" class="diary-entry-content" data-meal-action="edit" data-id="${id}" aria-label="編輯 ${esc(title)}">
+          <b>${esc(title)}</b><small>${esc(timeFormatter.format(new Date(meal.eaten_at)))} · ${energy(foods)}${incomplete?' · 待補營養':''}</small></button>
+          ${canToggle?`<button type="button" class="diary-eaten-toggle" data-meal-action="toggle-eaten" aria-label="${esc(title)}，${label}，切換為${planned?'已吃':'未吃'}" aria-pressed="${!planned}" data-id="${id}">${planned?'○ 未吃':'✓ 已吃'}</button>`:'<small class="meal-later">預計</small>'}
+          <details class="diary-entry-menu"><summary aria-label="餐點選項">•••</summary>
+            <button type="button" data-meal-action="edit" data-id="${id}">${incomplete?'補齊營養':'編輯餐點'}</button>
+            <button type="button" data-meal-action="favorite" data-id="${id}">加入常吃</button>
+            <button type="button" data-meal-action="copy" data-id="${id}">複製到其他日</button>
+            <button type="button" data-meal-action="delete" data-id="${id}">刪除</button>
+          </details>
+        </div>`;
+      }).join('')}</details></article>`;
   });
-  return populated.join("") + (emptyTypes.length ? `<div class="diary-empty-meals" aria-label="新增其他餐別">
-    <small>${populated.length ? "快速新增其他餐別" : "尚無飲食紀錄，選擇餐別開始記錄"}</small>
-    <div>${emptyTypes.map(type => `<button type="button" data-add-type="${type}">＋ ${types[type]}</button>`).join("")}</div>
-  </div>` : "");
+  return sections.join('')+(emptyTypes.length?`<div class="diary-empty-meals" aria-label="新增其他餐別">
+    <small>${sections.length?'其他餐別':'選擇餐別開始記錄'}</small><div>${emptyTypes.map(type=>`<button type="button" data-add-type="${type}">＋ ${types[type]}</button>`).join('')}</div>
+  </div>`:'');
 }
 
 export function renderMealSuite() {
@@ -311,12 +303,14 @@ export function renderMealSuite() {
       <p id="diaryLegend" class="diary-note">● 已記錄　<span>◇ 預計餐點</span></p>
     </section>
     <section class="card diary-overview">
-      <div class="diary-title"><h2 id="diarySummaryTitle">當日飲食</h2><button type="button" id="diaryAdd">＋ 智慧記錄</button></div>
+      <div class="diary-title"><h2 id="diarySummaryTitle">當日飲食</h2><button type="button" id="diaryAdd">＋ 記飲食</button></div>
       <p id="diaryMessage" class="diary-note" role="status" hidden></p>
+      <div class="meal-shortcuts"><button type="button" id="diaryBin">最近刪除</button></div>
+      <div data-meal-toast role="status" aria-live="polite" hidden></div>
       <div id="diaryCopy" hidden></div>
       <div id="diarySummary"></div>
       <div id="diaryMeals"></div>
-      <details><summary>複製餐點</summary>
+      <details data-old-copy><summary>複製餐點</summary>
         <button type="button" id="diaryCopyRecent" class="diary-link">複製最近一餐</button>
         <button type="button" id="diaryCopyYesterday" class="diary-link" hidden>選取前一天餐點</button>
       </details>
@@ -345,9 +339,24 @@ function editItemFields(form, originals) {
   form.querySelector("[data-add-item]").onclick = () => {
     root.insertAdjacentHTML("beforeend", itemForm({}, -1));
   };
-  root.onclick = event => {
-    if (event.target.closest(".ms-remove") && root.children.length > 1) event.target.closest(".ms-item").remove();
+  const removedRows=[];
+  const undo=document.createElement('button');undo.type='button';undo.className='edit-undo';undo.hidden=true;
+  root.after(undo);
+  const updateRemove=()=>{
+    for(const b of root.querySelectorAll('.ms-remove'))b.hidden=root.children.length<2;
+    undo.hidden=!removedRows.length;undo.textContent='↶ 復原移除的食物';
   };
+  form.querySelector('[data-add-item]').addEventListener('click',updateRemove);
+  undo.onclick=()=>{
+    const prev=removedRows.pop();if(!prev)return;
+    root.insertBefore(prev.node,root.children[prev.index]||null);updateRemove();
+  };
+  root.onclick=event=>{
+    if(!event.target.closest('.ms-remove')||root.children.length<2)return;
+    const node=event.target.closest('.ms-item');
+    removedRows.push({node,index:[...root.children].indexOf(node)});node.remove();updateRemove();
+  };
+  updateRemove();
   return () => [...root.children].map(element => readItem(element, originals[Number(element.dataset.originalIndex)]));
 }
 
@@ -378,6 +387,7 @@ export function initMealSuite(db, uid, config = {}) {
   const body = get("diaryDialogBody");
   const banner = get("diaryMessage");
   let selected = config.selectedDate || day();
+  diary.dataset.msjSelectedDate=selected;
   let month = selected.slice(0, 7);
   let calendarOpen = true;
   let markers = new Map(), meals = [], clipboard = null;
@@ -424,6 +434,64 @@ export function initMealSuite(db, uid, config = {}) {
     }
   }
 
+  const eatenSources=new Map();
+  function paintMeals(){
+    const host=get('diaryMeals');
+    rememberDay(host,selected,meals);
+    host.innerHTML=renderMeals(meals,!future(selected));
+    get('diarySummary').innerHTML=renderDaySummary(meals,selected,currentGoal);
+  }
+  let currentGoal=null;
+  const bin=makeBin({db,uid,diary,openView,esc,types,
+    dayLabel:d=>dateFormatter.format(d),clock:d=>timeFormatter.format(d),
+    busy:()=>busy,lock:setBusy,
+    redraw:(action,data)=>{
+      if(action==='archive'){
+        if(clipboard?.id===data.id){clipboard=null;drawCopy();}
+        meals=meals.filter(m=>m.id!==data.id);dateRequest++;
+        paintMeals();void loadMarkers();return;
+      }
+      if(action==='restore'){
+        const target=dateFormatter.format(new Date(data.eaten_at));
+        queueMicrotask(()=>{if(diary.isConnected){void selectDate(target,true);void loadMarkers();}});
+      }else void loadDay();
+    }
+  });
+  get('diaryBin').onclick=()=>void bin.list();
+  get('diaryMeals').addEventListener('toggle',event=>{
+    if(!event.target.matches('.diary-entry-menu[open]'))return;
+    for(const other of get('diaryMeals').querySelectorAll('.diary-entry-menu[open]'))if(other!==event.target)other.open=false;
+  },true);
+
+  async function toggleMeal(meal,button){
+    const target=intakeState(meal,!future(selected));
+    if(!target)return;
+    const next=target==='planned'?target:eatenSources.get(meal.id)||target;
+    const previous=meal.source,date=selected;
+    busy=true;button.disabled=true;
+    try{
+      const {data,error}=await db.from('meals').update({source:next}).eq('id',meal.id)
+        .eq('user_id',uid).eq('source',previous).select('id,source').maybeSingle();
+      if(error||data?.id!==meal.id||data?.source!==next)throw Error();
+      if(!diary.isConnected||selected!==date)return;
+      if(next==='planned')eatenSources.set(meal.id,previous);
+      const current=meals.find(m=>m.id===meal.id);
+      if(!current){void loadDay();return;}
+      const top=button.getBoundingClientRect().top;
+      current.source=next;
+      if(clipboard?.id===meal.id)clipboard.source=next;
+      paintMeals();
+      const replacement=[...get('diaryMeals').querySelectorAll('.diary-eaten-toggle')].find(b=>b.dataset.id===meal.id);
+      if(replacement){
+        replacement.focus({preventScroll:true});
+        requestAnimationFrame(()=>{if(replacement.isConnected)window.scrollBy(0,replacement.getBoundingClientRect().top-top);});
+      }
+      bin.notice(next==='planned'?'未吃 · 已扣除這餐':'已吃 · 已計入當日攝取');
+      void loadMarkers();
+    }catch{bin.notice('狀態未確認，已重新讀取餐點');void loadDay();}
+    finally{button.disabled=false;busy=false;}
+  }
+
   async function loadDay() {
     const version = ++dateRequest;
     const date = selected;
@@ -436,17 +504,16 @@ export function initMealSuite(db, uid, config = {}) {
         .eq("user_id", uid).gte("eaten_at", midnight(date)).lt("eaten_at", midnight(shiftDay(date, 1)))
         .order("eaten_at").order("id"));
       if (version !== dateRequest || !diary.isConnected) return;
-      meals = future(date)
-        ? rows.filter(meal => meal.source === "planned")
-        : date === day()
-          ? rows
-          : rows.filter(meal => meal.source !== "planned");
+      meals = future(date) ? rows.filter(meal=>meal.source==="planned") : rows;
       get("diaryCopyYesterday").hidden = future(date);
-      get("diaryMeals").innerHTML = renderMeals(meals, date === day());
-      get("diarySummary").innerHTML = renderDaySummary(meals, date);
-      if (date === day() && config.goal) {
-        const goal = await Promise.resolve(config.goal).catch(() => null);
-        if (version === dateRequest && diary.isConnected) get("diarySummary").innerHTML = renderDaySummary(rows, date, goal);
+      currentGoal=null;
+      paintMeals();
+      if(config.goal){
+        const goal=await Promise.resolve(config.goal).catch(()=>null);
+        if(version===dateRequest&&diary.isConnected){
+          currentGoal=goal;
+          get("diarySummary").innerHTML=renderDaySummary(meals,date,goal);
+        }
       }
     } catch {
       if (version === dateRequest && diary.isConnected) {
@@ -459,6 +526,7 @@ export function initMealSuite(db, uid, config = {}) {
   function selectDate(date, collapseCalendar = false) {
     if (busy) return;
     selected = date;
+    diary.dataset.msjSelectedDate=date;
     if (collapseCalendar) calendarOpen = false;
     config.onDateChange?.(date);
     const newMonth = date.slice(0, 7);
@@ -689,6 +757,7 @@ export function initMealSuite(db, uid, config = {}) {
     let memoryReview=null, personalLoading=true, personalReady=Promise.resolve();
     const localParse=text=>resolveFoodMemory(text,personal,{date,today:day(),mealType});
     let undoCorrection=null;
+    let isPlanned=future(date)||draft.planned===true;
     const legacyKey=`msj-meal-draft-v2:${uid}`;
     let legacyRaw=null,legacy=null;try{legacyRaw=localStorage.getItem(legacyKey);legacy=JSON.parse(legacyRaw||'null');}catch{}
     const validLegacy=legacy?.version===2&&legacy.date===date&&(!type||!legacy.mealType||legacy.mealType===type)&&(legacy.text||legacy.reviewItems?.length);
@@ -711,7 +780,12 @@ export function initMealSuite(db, uid, config = {}) {
     const q = sel => root.querySelector(sel);
     const input = q('#msSmartQuery'), time = q('[data-time]'), results = q('[data-smart-results]'), list = q('[data-smart-items]');
     time.oninput=()=>{q('[data-clock]').textContent=time.value||'請選擇';};
-    q('.ms-smart-meals').after(q('.meal-when'));
+    const when=q('.meal-when'),stateBar=document.createElement('div');
+    stateBar.className='meal-state-bar';
+    stateBar.innerHTML='<div class="meal-switch" role="group" aria-label="餐點狀態"><button type="button" data-eaten-choice="yes">✓ 已吃</button><button type="button" data-eaten-choice="no">○ 未吃</button></div>';
+    q('.ms-smart-meals').after(stateBar);stateBar.append(when);
+    when.querySelector('summary').firstChild.textContent='時間 ';
+    q('.ms-smart-footer').insertAdjacentHTML('afterbegin','<button type="button" data-undo-remove hidden>復原移除</button>');
 
     const tools=q('.ms-v43-secondary-tools'),toolBox=q('.meal-tools');
     const bar=tools.querySelector('summary');
@@ -724,6 +798,16 @@ export function initMealSuite(db, uid, config = {}) {
     let mealType = type || (Object.hasOwn(types,draft.mealType) ? draft.mealType : suggestedMealType());
     const live = () => root.isConnected && dialog.open && body.contains(root);
     const status = message => { if(live()) q('[data-smart-status]').textContent = message; };
+    const removed=[];
+    function drawMealState(){
+      for(const b of root.querySelectorAll('[data-eaten-choice]')){
+        b.setAttribute('aria-pressed',String((b.dataset.eatenChoice==='no')===isPlanned));
+        b.disabled=saving||(future(date)&&b.dataset.eatenChoice==='yes');
+      }
+      q('[data-save]').textContent=isPlanned?'儲存未吃':'儲存飲食';
+      q('[data-undo-remove]').hidden=!removed.length;
+      if(removed.length)q('[data-undo-remove]').textContent='↶ 復原移除'+(removed.length>1?' ('+removed.length+')':'');
+    }
     function setMeal(value) {
       if(mealType!==value)clearMemoryReview();
       mealType = value;
@@ -760,7 +844,7 @@ export function initMealSuite(db, uid, config = {}) {
       for(const key of ['serving_weight_g',...keys]) if(result[key]!=null&&(!Number.isFinite(result[key])||result[key]<0))throw Error('營養或重量數值無效');
       return result;
     }
-    function draftData(){return {version:31,requestId,query:input.value,time:time.value,mealType,items:currentItems(),portions:[...list.children].map(controls),hadPhoto:photoAttached||!!draft.hadPhoto,correction:q('[data-correction]')?.value||''};}
+    function draftData(){return {version:31,requestId,query:input.value,time:time.value,mealType,planned:isPlanned,items:currentItems(),portions:[...list.children].map(controls),hadPhoto:photoAttached||!!draft.hadPhoto,correction:q('[data-correction]')?.value||''};}
     function persist() {try{sessionStorage.setItem(draftKey,JSON.stringify(draftData()));}catch{}}
     // Cloud sync is opt-in, never a whole-list overwrite. Deletes leave tombstones.
     const comboCloudKey=`msj:combo-cloud:v1:${uid}`;
@@ -898,6 +982,7 @@ export function initMealSuite(db, uid, config = {}) {
       });
     }
     function updateBasket() {
+      drawMealState();
       const count = list.children.length;
       q('[data-smart-basket]').hidden = !count; q('[data-empty]').hidden = count>0;
       q('[data-count]').textContent = `本餐 ${count} 項`;
@@ -936,7 +1021,7 @@ export function initMealSuite(db, uid, config = {}) {
         wrapper.querySelector('.ms-smart-item-head').after(fields);
         const units=document.createElement('div');units.className='meal-basis-options';
         const syncUnits=()=>units.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===quantity.value)));
-        for(const text of ['1 份','1 顆','1 杯','100 g','100 ml']){
+        for(const text of ['1 份','1 顆','1 碗','1 杯','1 片']){
           const b=document.createElement('button');b.type='button';b.textContent=text;
           b.onclick=()=>{quantity.value=text;quantity.dispatchEvent(new Event('input',{bubbles:true}));};
           units.append(b);
@@ -1069,6 +1154,15 @@ export function initMealSuite(db, uid, config = {}) {
     root.addEventListener('change',event=>{if(event.target.matches('[data-memory-group]')&&memoryReview){const i=Number(event.target.dataset.memoryGroup),j=Number(event.target.value);if(memoryReview.groups[i]?.candidates[j])memoryReview.picks[i]=j;q('[data-memory-add]').disabled=!memorySelection(memoryReview.groups,memoryReview.picks).ready;return;}const wrapper=event.target.closest('.ms-smart-item');if(wrapper){updateItem(wrapper);updateBasket();}else persist();});
     root.addEventListener('click',event=>{
       const button=event.target.closest('button');if(!button||saving||busy)return;
+      if(button.dataset.eatenChoice){
+        if(future(date)&&button.dataset.eatenChoice==='yes')return;
+        isPlanned=button.dataset.eatenChoice==='no';drawMealState();persist();return;
+      }
+      if(button.hasAttribute('data-undo-remove')){
+        const prev=removed.pop();if(!prev)return;
+        invalidateUndo();list.insertBefore(prev.node,list.children[prev.index]||null);
+        updateBasket();revealFood(prev.node);status('');return;
+      }
       if(button.dataset.personalFilter){personalFilter=button.dataset.personalFilter;root.querySelectorAll('[data-personal-filter]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.personalFilter===personalFilter)));renderResults();return;}
       if(button.hasAttribute('data-more-food')){input.focus({preventScroll:true});dialog.scrollTop=0;return;}
       if(button.hasAttribute('data-jump-basket')){const title=q('[data-basket-title]');title.focus({preventScroll:true});title.scrollIntoView({block:'start',behavior:'auto'});return;}
@@ -1140,7 +1234,12 @@ export function initMealSuite(db, uid, config = {}) {
         }
         return;
       }
-      if(button.hasAttribute('data-remove-smart')){button.closest('.ms-smart-item').remove();updateBasket();return;}
+      if(button.hasAttribute('data-remove-smart')){
+        const node=button.closest('.ms-smart-item');
+        removed.push({node,index:[...list.children].indexOf(node)});
+        if(removed.length>100)removed.shift();
+        invalidateUndo();node.remove();updateBasket();status('');return;
+      }
       if(button.dataset.pack){const w=button.closest('.ms-smart-item');try{const count=positive(w.querySelector('[data-package-size]').value);w.querySelector('[data-mode]').value='count';w.querySelector('[data-eat-count]').value=String(button.dataset.pack==='half'?count/2:count);updateItem(w);updateBasket();}catch(e){status('請先輸入整包有幾份。');}return;}
       if(button.dataset.quick){const w=button.closest('.ms-smart-item'), value=button.dataset.quick;const set=(k,v)=>w.querySelector(`[data-${k}]`).value=v;if(value==='original')set('mode','original');else if(value==='double'){set('mode','multiple');set('factor',2);}else{set('mode','share');set('share-total',({half:2,third:3,quarter:4})[value]);set('share-own',1);}updateItem(w);updateBasket();return;}
       if(button.hasAttribute('data-batch')){try{const total=positive(q('[data-total]').value),own=positive(q('[data-eaten]').value);if(own>total)throw Error('食用份數不可超過總份數');if(!list.children.length)return status('請先加入食物。');if(!confirm('確認所有食物的原始營養都代表整盤或整鍋？這會取代各項原有的份量設定。'))return;for(const w of list.children){w.querySelector('[data-mode]').value='share';w.querySelector('[data-share-total]').value=total;w.querySelector('[data-share-own]').value=own;updateItem(w);}updateBasket();status('已套用等分比例；可個別調整各道菜。');}catch(e){status(e.message);}return;}
@@ -1178,7 +1277,7 @@ export function initMealSuite(db, uid, config = {}) {
           if(!online){if(!confirm('目前離線，將同步食物及營養紀錄，但不會保存原始照片。確定繼續？'))return;}
           else{path=`${uid}/${Date.now()}-${crypto.randomUUID()}.${photoFile.type.split('/')[1]}`;const {error}=await db.storage.from('meal-photos').upload(path,photoFile,{contentType:photoFile.type});if(error)throw error;}
         }
-        const meals=[{meal_type:mealType,source:sourceFor(date,source),eaten_at:new Date(date+'T'+time.value+':00+08:00').toISOString(),photo_path:path,items}];
+        const meals=[{meal_type:mealType,source:sourceFor(date,isPlanned?'planned':source),eaten_at:new Date(date+'T'+time.value+':00+08:00').toISOString(),photo_path:path,items}];
         try{enqueueMeal(requestId,meals);}catch(error){if(path)await db.storage.from('meal-photos').remove([path]).catch(()=>{});throw error;}
         // Clear drafts only after the immutable request is stored successfully.
         try{sessionStorage.removeItem(draftKey);localStorage.removeItem(offlineKey);}catch{}
@@ -1597,8 +1696,8 @@ export function initMealSuite(db, uid, config = {}) {
       const chosenTime = String(data.get("time"));
       const previousTime = timeFormatter.format(new Date(meal.eaten_at));
       const eaten_at = chosenTime === previousTime ? meal.eaten_at : new Date(date + "T" + chosenTime + ":00+08:00").toISOString();
-      const payload = { id: meal.id, meal_type: data.get("meal_type"), source: sourceFor(date, meal.source === "planned" ? "manual" : meal.source),
-        eaten_at, notes: String(data.get("notes")).trim() || null, items: read() };
+      const payload = { id: meal.id, meal_type: data.get("meal_type"), source: sourceFor(date, meal.source),
+        eaten_at, photo_path:meal.photo_path||null, notes: String(data.get("notes")).trim() || null, items: read() };
       const { error } = await db.rpc("update_meal_with_items", { p_meal: payload });
       if (error) throw error;
       dialog.close();
@@ -1621,7 +1720,7 @@ export function initMealSuite(db, uid, config = {}) {
   function copiedMeal(meal, date) {
     return {
       meal_type: meal.meal_type,
-      source: sourceFor(date, "manual"),
+      source: sourceFor(date, meal.source==="planned"?"planned":"manual"),
       eaten_at: new Date(date + "T" + timeFormatter.format(new Date(meal.eaten_at)) + ":00+08:00").toISOString(),
       notes: meal.notes,
       items: (meal.meal_items || []).map(item => Object.fromEntries(
@@ -1702,10 +1801,7 @@ export function initMealSuite(db, uid, config = {}) {
     busy = true;
     paste.disabled = true;
     try {
-      await save(db, [{ meal_type: meal.meal_type, source: sourceFor(date, "manual"), eaten_at: isoDate(date),
-        notes: meal.notes, items: (meal.meal_items || []).map(item => Object.fromEntries(
-          ["food_name", "quantity", "serving_weight_g", "nutrition_source", "confidence", ...keys].map(key => [key, item[key]]
-        ))) }]);
+      await save(db,[copiedMeal(meal,date)]);
       clipboard = null;
       drawCopy();
       refresh("已複製餐點。");
@@ -1721,28 +1817,7 @@ export function initMealSuite(db, uid, config = {}) {
     const meal = meals.find(entry => entry.id === button.dataset.id);
     if (!meal) return;
     if (button.dataset.mealAction === "edit") return openEdit(meal);
-    if (button.dataset.mealAction === "consume") {
-      if (selected !== day() || meal.source !== "planned") return;
-      busy = true;
-      button.disabled = true;
-      try {
-        const items = (meal.meal_items || []).map(item => Object.fromEntries(
-          ["food_name", "quantity", "serving_weight_g", "nutrition_source", "confidence", ...keys].map(key => [key, item[key]])
-        ));
-        const { error } = await db.rpc("update_meal_with_items", { p_meal: {
-          id: meal.id, meal_type: meal.meal_type, source: "manual", eaten_at: meal.eaten_at,
-          notes: meal.notes || null, photo_path: meal.photo_path || null, items
-        } });
-        if (error) throw error;
-        refresh("已標記為已吃，並納入今日攝取統計。");
-      } catch (error) {
-        showMessage(error.message || "無法更新餐點狀態，請重試。");
-      } finally {
-        busy = false;
-        button.disabled = false;
-      }
-      return;
-    }
+    if(button.dataset.mealAction==='toggle-eaten')return toggleMeal(meal,button);
     if (button.dataset.mealAction === "favorite") {
       const items = (meal.meal_items || []).filter(item => item.food_name?.trim());
       if (!items.length) return showMessage("這筆餐點沒有可收藏的食物。");
@@ -1780,16 +1855,7 @@ export function initMealSuite(db, uid, config = {}) {
       get("diaryCopy").scrollIntoView({ block: "nearest" });
       return;
     }
-    if (button.dataset.mealAction !== "delete" || !confirm("確定刪除這筆餐點？")) return;
-    busy = true;
-    button.disabled = true;
-    try {
-      const { error } = await db.from("meals").delete().eq("id", meal.id).eq("user_id", uid);
-      if (error) throw error;
-      if (meal.photo_path) await db.storage.from("meal-photos").remove([meal.photo_path]).catch(() => {});
-      refresh("已刪除餐點。");
-    } catch (error) { showMessage(error.message || "刪除失敗。"); }
-    finally { busy = false; button.disabled = false; }
+    if(button.dataset.mealAction==='delete')return bin.move('archive',meal.id,button);
   };
   get("diarySummary").onclick = event => {
     const button = event.target.closest("[data-fill-meal]");
