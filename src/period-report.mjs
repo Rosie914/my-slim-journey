@@ -8,6 +8,13 @@ const monday=d=>shift(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
 const monthShift=(d,n)=>{const x=new Date(d.slice(0,7)+'-01T00:00:00Z');x.setUTCMonth(x.getUTCMonth()+n);return x.toISOString().slice(0,10)};
 export function reportRange(mode,date,today){
  if(!valid(today))throw Error('Invalid today');if(!valid(date)||date>today)date=today;
+ if(mode==='recent'){
+   // The date picker is the last included date. Queries always use an exclusive end.
+   const end=date>=today?today:shift(date,1),start=shift(end,-7),prior=shift(start,-7);
+   const forward=shift(end,6);
+   return {start,end,prior,priorEnd:start,next:shift(end,7),days:7,priorDays:7,current:end===today,
+     previous:shift(start,-1),forward:forward>=today?shift(today,-1):forward};
+ }
  const start=mode==='month'?date.slice(0,7)+'-01':monday(date);
  const move=(d,n)=>mode==='month'?monthShift(d,n):shift(d,7*n);
  const next=move(start,1),prior=move(start,-1),current=next>today;
@@ -15,7 +22,7 @@ export function reportRange(mode,date,today){
  const end=current?today:next,days=distance(start,end),priorEnd=current?shift(prior,Math.min(days,distance(prior,start))):start;
  return {start,end,next,prior,priorEnd,days,priorDays:distance(prior,priorEnd),current,previous:prior,forward:next};
 }
-const num=v=>v==null||v===''||typeof v==='boolean'||!Number.isFinite(Number(v))||Number(v)<0?null:Number(v);
+const num=v=>v==null||String(v).trim()===''||typeof v==='boolean'||!Number.isFinite(Number(v))||Number(v)<0?null:Number(v);
 const sumKnown=values=>values.length&&values.every(v=>v!==null)?values.reduce((a,b)=>a+b,0):null;
 const avg=values=>{const known=values.filter(v=>v!==null);return known.length?known.reduce((a,b)=>a+b,0)/known.length:null};
 const latest=(rows,key)=>{const found=rows.filter(r=>num(r[key])>0).sort((a,b)=>Date.parse(b.logged_at)-Date.parse(a.logged_at)||String(b.id??'').localeCompare(String(a.id??'')))[0];return found?num(found[key]):null};

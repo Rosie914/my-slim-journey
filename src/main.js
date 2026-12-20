@@ -175,11 +175,11 @@ function changeHomeDay(offset, options={}) {
   if(currentTab!=="home"||!overview||!Number.isInteger(offset)||!offset||!/^\d{4}-\d{2}-\d{2}$/.test(selected||""))return;
   selectHomeDay(shiftHomeDate(selected,offset),options);
 }
-function selectHomeDay(next,{preserveScroll=true}={}) {
+function selectHomeDay(next,{preserveScroll=true,keepHealth=false}={}) {
   const overview=app.querySelector("#overview-page");
   if(currentTab!=="home"||!overview||!/^\d{4}-\d{2}-\d{2}$/.test(next||""))return;
   overviewDate=next===homeDate.format(new Date())?null:next;
-  const keepOpen=overview.dataset.date===next&&overview.querySelector('.journey-sync')?.open;
+  const keepOpen=(keepHealth||overview.dataset.date===next)&&overview.querySelector('.journey-sync')?.open;
   const oldY=window.scrollY;
   const display=overview.querySelector(".overview-date time");
   if(display){display.dateTime=next;display.textContent=next.replaceAll("-","/");}
@@ -687,7 +687,7 @@ async function loadHomeWeights(userId, date) {
   const end = new Date(shiftHomeDate(date, 1) + "T00:00:00+08:00");
   const { data, error } = await supabase.from("weight_logs").select("weight_kg,logged_at")
     .eq("user_id", userId).gte("logged_at", start.toISOString()).lt("logged_at", end.toISOString())
-    .order("logged_at", { ascending: false });
+    .order("logged_at",{ascending:false}).order("id",{ascending:false});
   if (error) throw error;
   const weights = new Map();
   for (const log of data) {
@@ -704,7 +704,7 @@ async function loadWeightAsOfDate(userId, date) {
   const { data, error } = await supabase.from("weight_logs")
     .select("weight_kg,logged_at").eq("user_id", userId)
     .lt("logged_at", end).gt("weight_kg", 0)
-    .order("logged_at", { ascending: false }).limit(1);
+    .order("logged_at",{ascending:false}).order("id",{ascending:false}).limit(1);
   if (error) throw error;
   const value = Number(data?.[0]?.weight_kg);
   return Number.isFinite(value) && value > 0 ? value : null;
@@ -713,7 +713,7 @@ async function loadWeightAsOfDate(userId, date) {
 async function loadHomeBodyFat(userId,date){
   const from=new Date(shiftHomeDate(date,-6)+'T00:00:00+08:00').toISOString();
   const to=new Date(shiftHomeDate(date,1)+'T00:00:00+08:00').toISOString();
-  const {data,error}=await supabase.from('weight_logs').select('body_fat_pct,logged_at').eq('user_id',userId).gte('logged_at',from).lt('logged_at',to).not('body_fat_pct','is',null).order('logged_at',{ascending:false});
+  const {data,error}=await supabase.from('weight_logs').select('body_fat_pct,logged_at').eq('user_id',userId).gte('logged_at',from).lt('logged_at',to).not('body_fat_pct','is',null).order('logged_at',{ascending:false}).order('id',{ascending:false});
   if(error)throw error;const map=new Map();for(const row of data||[]){const day=homeDate.format(new Date(row.logged_at));if(!map.has(day)&&Number(row.body_fat_pct)>0)map.set(day,Number(row.body_fat_pct));}return map;
 }
 
@@ -746,8 +746,7 @@ async function loadHomeActivityCalories(userId, date) {
   // Summary Move calories already include exercise. When no summary exists,
   // use de-duplicated workouts only. Never add both together.
   const days = summarizeDailyMap(entries);
-  const hasResting=entries.some(r=>r.activity_type==='Apple 健康每日摘要'&&r.resting_calories!=null&&r.resting_calories!==''&&Number(r.resting_calories)>=0&&homeDate.format(new Date(r.logged_at))===date);
-  return { ...(days.get(date) || { calories: null, steps: null, source: null }), days,hasResting };
+  return { ...(days.get(date) || { calories:null,steps:null,source:null }), days };
 }
 
 function homeActivityTarget(goal) {
@@ -1332,6 +1331,12 @@ async function showApp() {
     };
   });
   if(currentTab==='home'&&pageReady)void refreshSyncStamp(supabase,currentUser.id,app.querySelector('#homeHealthStatus'));
+  for(const button of app.querySelectorAll('.journey-sync [data-health-day]')){
+    button.onclick=()=>{
+      if(!renderIsCurrent()||button.getAttribute('aria-pressed')==='true')return;
+      selectHomeDay(button.dataset.healthDay,{preserveScroll:true,keepHealth:true});
+    };
+  }
   const homeHealthRefresh = app.querySelector("#homeHealthRefresh");
   if (homeHealthRefresh) homeHealthRefresh.onclick = async () => {
     const status = app.querySelector("#homeHealthStatus");
@@ -1360,8 +1365,9 @@ async function showApp() {
       const focusDate=weightDeepLink; weightDeepLink=null;
       await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab, renderProfile, {selectedDate:focusDate});
       if (!renderIsCurrent()) return;
-      await mountWeightTrends(supabase, analyticsUser, renderProfile);
-      if (renderIsCurrent()) await renderWeightInsights(supabase, analyticsUser, nutritionProfile);
+      await mountWeightTrends(supabase,analyticsUser,renderProfile,windowData=>{
+        if(renderIsCurrent())return renderWeightInsights(supabase,analyticsUser,nutritionProfile,windowData);
+      });
     },
     reports: () => renderReportInsights(supabase, analyticsUser, nutritionProfile, latestWeight, openDiaryDay),
     coach: async () => {

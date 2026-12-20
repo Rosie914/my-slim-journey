@@ -752,3 +752,63 @@
  #app #diaryDialog .day-copy .repeat-head{gap:5px;padding:8px 6px}
  #app #diaryDialog .day-copy .repeat-head :is(input[type=time],select){font-size:14px;padding:3px}
 }
+
+/* Selected-day review. Keep secondary detail collapsed on smaller screens. */
+#app #diarySummary .food-sources{margin:11px 0 3px;border:1px solid #ecdfd6;background:#fbf7f3;padding:0 12px 1px;border-radius:16px;min-width:0}
+#app #diarySummary .food-sources summary{display:flex;justify-content:space-between;align-items:center;min-height:44px;color:#765649;font-size:14px;cursor:pointer;font-weight:550;line-height:1.4}
+#app #diarySummary .food-sources summary::-webkit-details-marker{display:none}
+#app #diarySummary .food-sources summary:after{content:'⌄';font-size:17px}
+#app #diarySummary .food-sources[open] summary:after{transform:rotate(180deg)}
+#app .food-sources label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 5px;font-size:13px;color:#765649}
+#app .food-sources select,#app #anReportMetric{width:auto;min-width:0;max-width:65%;color:#604944;background:#fff;border:1px solid #e6d9d2;border-radius:12px;min-height:42px;padding:3px 10px;font:inherit;font-size:16px;margin:0}
+#app [data-food-sources] p{color:#536c61;font-size:13px;font-weight:600;line-height:1.6;margin:10px 0 0}
+#app [data-food-sources] button{width:100%;min-height:52px;border:none;border-top:1px solid #eee5dd;background:transparent;color:#59453d;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:6px 9px;padding:11px 0;margin:0;box-shadow:none;font-size:14px;line-height:1.5;text-align:left;font-variant-numeric:tabular-nums;border-radius:0;overflow-wrap:anywhere;white-space:normal}
+#app [data-food-sources] button span+span{text-align:right;color:#445f53}
+#app [data-food-sources] button b{font-weight:550}
+#app .food-sources small{display:block;font-size:12px;line-height:1.5;color:#79665e;font-weight:400}
+#app .food-sources>small{margin:0 0 12px}
+#app [data-food-sources] button>i{display:block;height:5px;grid-column:1/-1;background:#eee5df;border-radius:6px}
+#app [data-food-sources] i i{display:block;height:100%;border-radius:6px;background:#95b5a3}
+#app .msj-period-tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#app .msj-period-tabs button,#app .msj-period-nav button{font-size:14px;min-height:43px;padding:6px 2px}
+#app .msj-period-results .report-dates{font-size:13px;line-height:1.5;color:#635e6a;margin:0 0 8px}
+#app .msj-period-results .report-metric-picker{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 9px}
+#app .report-metric-picker h3{font-size:16px;margin:0}
+#app .msj-period-results [data-mean-difference]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px 12px;font-size:12px;line-height:1.5;color:#685c52;background:#f8f3ed;border-radius:14px;font-variant-numeric:tabular-nums}
+#app .msj-period-results [data-mean-difference] b{color:#4b6054;font-size:14px;display:block;overflow-wrap:anywhere}
+#app .period-food button[data-review-date][hidden]{display:none!important}
+#app .period-food .review-filter{display:flex;justify-content:space-between;align-items:center;gap:6px;margin:8px 0}
+#app .period-food .review-filter small{flex:1 1 0}
+#app .period-food [data-filter-gaps]{border:1px solid #ebddd3;background:#fffdfb;color:#77564b;border-radius:12px;min-height:42px;font-size:13px;font-weight:500;padding:5px 11px;box-shadow:none;width:auto}
+#app .period-food [data-filter-gaps][aria-pressed=true]{background:#e4efe6;color:#435f50;border-color:#cfdfd5}
+#app #anReportDays .insight-bars:has(button){gap:0}
+#app #anReportDays button.insight-bar-row{display:grid;grid-template-columns:42px minmax(22px,1fr) minmax(65px,auto);align-items:center;gap:6px;color:#715f54;width:100%;min-height:44px;background:transparent;border:0;border-bottom:1px solid #f1eae5;padding:6px 1px;box-shadow:none;border-radius:0;text-align:left;font-size:13px;font-weight:450;margin:0}
+#app #anReportDays button.insight-bar-row b:after{content:' ›';font-weight:500;color:#977668}
+#app #anReportDays button.insight-bar-row:active{background:#f7f3ef}
+#app .trend-moving{display:flex;align-items:center;gap:9px;margin:0 0 14px}
+#app .trend-moving button{flex:none;border:none;border-radius:12px;box-shadow:none;width:auto;padding:8px 12px;min-height:42px;font-size:13px;background:#f4efea;color:#70584a}
+#app .trend-moving button[aria-pressed=true]:enabled{background:#e2efe6;color:#3d6654}
+#app .trend-moving button[aria-pressed=true]:enabled:before{content:'✓ '}
+#app .trend-moving button:disabled{cursor:default}
+#app .trend-moving small{font-size:12px;line-height:1.5;color:#526d63}
+#app .trend-prior{display:flex;flex-wrap:wrap;gap:5px 12px;justify-content:space-between;align-items:baseline;margin:8px 6px 0;color:#736259;font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums}
+#app .trend-prior b{font-weight:550;color:#68516a}
+#app .journey-sync>div>span{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#app .journey-sync>div>span b{font-size:13px;line-height:1.5;margin-top:3px}
+#app .journey-sync .sync-week{margin-top:13px;color:#456456}
+#app .sync-week strong{font-size:13px;font-weight:600}
+#app .sync-week>div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:7px 0}
+#app .sync-week button{display:grid;justify-items:center;align-content:center;gap:5px;min-height:65px;color:#4c6054;background:#fffcf9;border-radius:11px;min-width:0;padding:5px 0;margin:0;width:100%;font-size:12px;font-weight:550;border:1px solid transparent;box-shadow:none}
+#app .sync-week button[aria-pressed=true]{background:#e0ebe1;border-color:#83a394}
+#app .sync-week button span{display:flex;justify-content:center;gap:2px}
+#app .sync-week i{width:4px;height:6px;background:#ded7d1;border-radius:2px}
+#app .sync-week i.received{background:#57836b}
+#app .sync-week button b{font-size:11px;color:#60746a;font-weight:500;font-variant-numeric:tabular-nums}
+#app .sync-week button small{font-size:13px;color:#3c5b4b}
+#app .sync-week>small{font-size:12px;line-height:1.5;color:#536f65}
+@media(max-width:365px){
+ #app .sync-week>div{gap:2px}
+ #app .sync-week i{width:3px}
+ #app #anReportMetric{font-size:14px;padding:4px 6px}
+ #app .journey-sync>div>span b{font-size:12px}
+}

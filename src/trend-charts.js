@@ -1,3 +1,4 @@
+import {dailyMeasurements,measurementSeries} from './daily-review.mjs';
 // Lightweight, accessible SVG line charts. Missing dates remain gaps.
 // All weight and body-fat dates follow the same Taiwan calendar used by
 // meal records, Apple Fitness syncing, the home dashboard and Coach.
@@ -25,12 +26,20 @@ function summaryRow(points,unit){
   const delta=change===null?'':Math.abs(change)<.05?'首末持平':'首末差 '+(change>0?'+':'−')+Math.abs(change).toFixed(1)+(unit==='%'?' 個百分點':' kg');
   return '<div class="trend-values"><span>平均 <b>'+mean.toFixed(1)+unit+'</b></span><span>'+delta+'</span></div>';
 }
-export function trendLineChart(points, {unit = '', target = null, color = '#b58bc4', label = '變化趨勢', height = 160, panel = false} = {}) {
+function comparisonRow(series,period,unit){
+  const {prior,current,difference}=series;
+  if(!current.days)return '';
+  const compare=difference===null?'各滿 3 天再比較':Math.abs(difference)<.05?'平均持平':
+    (difference>0?'+':'−')+Math.abs(difference).toFixed(1)+(unit==='%'?' 個百分點':' kg');
+  return `<div class="trend-prior"><span>前 ${period} 天 ${prior.days?prior.mean.toFixed(1)+unit+' · '+prior.days+' 天有量測':'無量測'}</span><b>${compare}</b></div>`;
+}
+export function trendLineChart(points, {unit = '', target = null, color = '#b58bc4', label = '變化趨勢', height = 160, panel = false,moving=false} = {}) {
   const safe = v => String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const known = points.flatMap(({date,value},i) =>
-    value == null || !Number.isFinite(Number(value)) ? [] : [{i,date:String(date),value:Number(value)}]);
+    value == null || String(value).trim()==='' || !Number.isFinite(Number(value)) ? [] : [{i,date:String(date),value:Number(value)}]);
   const hasTarget = target != null && Number.isFinite(Number(target));
-  const values = known.map(p => p.value);
+  const smooth=moving?known.filter(p=>Number.isFinite(points[p.i].rolling)).map(p=>({...p,value:points[p.i].rolling})):[];
+  const values = known.concat(smooth).map(p => p.value);
   const low = Math.min(...values), high = Math.max(...values);
   const pad = Math.max((high-low)*.16, unit === '%' ? .35 : unit === 'kg' ? .3 : 20);
   // Keep distant goals in the header so the recorded changes remain legible.
@@ -64,6 +73,10 @@ export function trendLineChart(points, {unit = '', target = null, color = '#b58b
   // Start a new subpath after every unmeasured day.
   const path = known.map(({i,value},k) =>
     (known[k-1]?.i === i-1 ? 'L' : 'M') + x(i).toFixed(2) + ' ' + y(value).toFixed(2)).join(' ');
+  const rolling=smooth.length?`<g data-moving-line aria-hidden="true" pointer-events="none">
+    <path d="${smooth.map(({i,value},k)=>(smooth[k-1]?.i===i-1?'L':'M')+x(i).toFixed(2)+' '+y(value).toFixed(2)).join(' ')}"
+       stroke="#4e796d" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 4" fill="none"/>
+    ${smooth.map(({i,value},k)=>smooth[k-1]?.i!==i-1&&smooth[k+1]?.i!==i+1?`<circle cx="${x(i)}" cy="${y(value)}" r="2.5" fill="#4e796d"/>`:'').join('')}</g>`:'';
   const marks = known.map((p,k) => {
     const prev = known[k-1], next = known[k+1];
     const cx = x(p.i), cy = y(p.value);
@@ -75,7 +88,7 @@ export function trendLineChart(points, {unit = '', target = null, color = '#b58b
     const description = `${safe(p.date)}：${fmt(p.value)} ${safe(unit)}`;
     return `<g class="msj-chart-point" transform="translate(${cx} ${cy})">
       <rect x="${-left}" y="${T-cy-8}" width="${left+right}" height="${bottom-T+16}" fill="transparent"
-        tabindex="0" role="button" aria-pressed="${p===latest}" aria-label="${description}" data-chart-point="${readout(p)}"><title>${description}</title></rect>
+        tabindex="0" role="button" aria-pressed="${p===latest}" aria-label="${description}" data-chart-date="${safe(p.date)}" data-chart-point="${readout(p)}"><title>${description}</title></rect>
       <circle class="msj-chart-dot" r="${radius}" fill="${safe(color)}" aria-hidden="true" pointer-events="none"/>
       <g class="msj-chart-highlight" aria-hidden="true" pointer-events="none">
         <circle r="8" fill="${safe(color)}" opacity=".17"/>
@@ -88,7 +101,7 @@ export function trendLineChart(points, {unit = '', target = null, color = '#b58b
     <svg viewBox="0 0 ${W} ${height}" role="group" aria-label="${safe(label)}折線圖，${known.length} 筆有效資料" preserveAspectRatio="xMidYMid meet">
       ${grid}${targetLine}
       <path d="${path}" fill="none" stroke="${safe(color)}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-      ${marks}${dates}
+      ${rolling}${marks}${dates}
     </svg>${panel ? '' : selected}</div>`;
 }
 
@@ -101,18 +114,24 @@ export function goalProgress(start,current,target,unit,lowerIsBetter=true){
   return `<div class="msj-goal-progress"><div class="msj-goal-progress-label"><span>目標進度 ${Math.round(progress)}%</span><span>${remaining===0?'已達目標':`還差 ${remaining.toFixed(1)} ${unit}`}</span></div><div class="msj-goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><span style="width:${progress}%"></span></div></div>`;
 }
 
-export async function mountWeightTrends(db,uid,profile){
+export async function mountWeightTrends(db,uid,profile,onWindow){
   const anchor=document.getElementById('anWeightTrend');
   if(!anchor)return;
   const existing=document.getElementById('msjWeightTrendPanel');
   if(existing)existing.remove();
   const panel=document.createElement('section');panel.id='msjWeightTrendPanel';panel.className='card msj-trends-panel';
-  panel.innerHTML='<div class="msj-trend-heading"><h2>體重與體脂趨勢</h2><span data-as-of></span></div><div class="msj-trend-period" role="group" aria-label="趨勢期間"><button type="button" data-period="7" aria-pressed="false">7 天</button><button type="button" data-period="30" class="active" aria-pressed="true">30 天</button><button type="button" data-period="90" aria-pressed="false">90 天</button></div><div id="msjWeightTrendContent">正在載入…</div><p class="msj-trend-hint">點圖或按箭頭逐筆查看，未量測日留白</p>';
+  panel.innerHTML='<div class="msj-trend-heading"><h2>體重與體脂趨勢</h2><span data-as-of></span></div><div class="msj-trend-period" role="group" aria-label="趨勢期間"><button type="button" data-period="7" aria-pressed="false">7 天</button><button type="button" data-period="30" class="active" aria-pressed="true">30 天</button><button type="button" data-period="90" aria-pressed="false">90 天</button></div><div class="trend-moving"><button type="button" data-moving aria-pressed="false">7 天移動平均</button><small data-moving-hint></small></div><div id="msjWeightTrendContent">正在載入…</div><p class="msj-trend-hint">點圖或按箭頭逐筆查看，未量測日留白</p>';
   const legacyCard=anchor.closest('section.card');
   legacyCard?.before(panel);
   if(legacyCard)legacyCard.hidden=true;
   let period=30,version=0,rows=[],endDate,error=null,loading=false;
   const content=panel.querySelector('#msjWeightTrendContent');
+  const movingToggle=panel.querySelector('[data-moving]');
+  const hint=panel.querySelector('[data-moving-hint]');
+  let moving=false,byDay=new Map();
+  movingToggle.onclick=()=>{
+    moving=!moving;movingToggle.setAttribute('aria-pressed',String(moving));draw(true);
+  };
   const events=anchor;
   events.addEventListener('measurement-change',e=>{if(panel.isConnected)void reload(e.detail);});
   panel.addEventListener('click',event=>{
@@ -127,8 +146,10 @@ export async function mountWeightTrends(db,uid,profile){
     endDate=day||twDay();loading=true;rows=[];error=null;
     panel.querySelector('[data-as-of]').textContent='截至 '+endDate.replaceAll('-','/');
     content.textContent='正在載入…';
+    document.getElementById('insightWeight')?.remove();
+    movingToggle.disabled=true;hint.textContent='';
   try {
-    const since=new Date(shiftTwDay(endDate,-89)+'T00:00:00+08:00');
+    const since=new Date(shiftTwDay(endDate,-179)+'T00:00:00+08:00');
     const until=new Date(shiftTwDay(endDate,1)+'T00:00:00+08:00');
     let complete=false;
     for(let page=0;page<20;page++){
@@ -136,23 +157,35 @@ export async function mountWeightTrends(db,uid,profile){
       if(e)throw e;if(!panel.isConnected||version!==current)return;collected.push(...(data||[]));if(!data||data.length<500){complete=true;break;}
     }
     if(!complete)throw Error('紀錄過多，無法完整顯示 90 天趨勢');
-    rows=collected.sort((a,b)=>Date.parse(a.logged_at)-Date.parse(b.logged_at)||String(a.id).localeCompare(String(b.id)));
+    rows=collected.filter(r=>Number.isFinite(Date.parse(r.logged_at))&&twDay(new Date(r.logged_at))<=endDate);
+    byDay=dailyMeasurements(rows);
   }catch(e){if(version!==current)return;error=e;}
     if(!panel.isConnected||version!==current)return;
     loading=false;draw();
+    if(!error)await onWindow?.({date:endDate,logs:rows});
   }
-  function draw(){
+  function draw(retain=false){
     if(loading)return;
-    if(error){content.textContent='趨勢資料載入失敗：'+error.message;return;}
-    const today=endDate;
-    const dates=Array.from({length:period},(_,i)=>shiftTwDay(today,i-period+1));
-    const byDay=new Map();for(const r of rows){const day=twDay(new Date(r.logged_at));const p=byDay.get(day)||{};if(Number(r.weight_kg)>0)p.weight=Number(r.weight_kg);if(r.body_fat_pct!=null&&Number(r.body_fat_pct)>0)p.fat=Number(r.body_fat_pct);byDay.set(day,p);}
-    const weights=dates.map(date=>({date,value:byDay.get(date)?.weight??null}));
-    const fats=dates.map(date=>({date,value:byDay.get(date)?.fat??null}));
+    if(error){
+      content.innerHTML='<p class="msj-trend-empty">趨勢資料暫時無法讀取。</p><button type="button" data-retry-trends>重試</button>';
+      content.querySelector('[data-retry-trends]').onclick=()=>void reload(endDate);
+      return;
+    }
+    const priorSelection=retain?[...content.querySelectorAll('.msj-trend-section')].map(el=>el.querySelector('[data-chart-date][aria-pressed=true]')?.dataset.chartDate):[];
+    const weight=measurementSeries(byDay,endDate,period,'weight');
+    const fat=measurementSeries(byDay,endDate,period,'bodyFat');
+    const canAverage=[weight,fat].some(s=>s.points.some(p=>p.rolling!==null));
+    movingToggle.disabled=!canAverage;
+    hint.textContent=!canAverage?'連續 7 天內量測滿 3 天才顯示':moving?'綠色虛線 · 往前 7 天至少量測 3 天':'點一下顯示平均線';
     const targetFat=profile?.target_body_fat_pct==null?null:Number(profile.target_body_fat_pct);
-    content.innerHTML = `
-      <div class="msj-trend-section">${trendLineChart(weights,{unit:'kg',label:'體重',color:'#847193',panel:true})}${summaryRow(weights,' kg')}</div>
-      <div class="msj-trend-section">${trendLineChart(fats,{unit:'%',label:'體脂',color:'#b37c8e',target:targetFat,panel:true})}${summaryRow(fats,'%')}</div>`;
+    const section=(series,unit,label,color,target=null)=>`<div class="msj-trend-section">
+       ${trendLineChart(series.points,{unit,label,color,target,panel:true,moving})}
+       ${summaryRow(series.points,unit==='%'?unit:' kg')}${comparisonRow(series,period,unit==='%'?unit:' kg')}</div>`;
+    content.innerHTML=section(weight,'kg','體重','#847193')+section(fat,'%','體脂','#b37c8e',targetFat);
+    content.querySelectorAll('.msj-trend-section').forEach((el,i)=>{
+      if(!priorSelection[i])return;
+      el.querySelector('[data-chart-date="'+priorSelection[i]+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    });
   }
   panel.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{period=Number(b.dataset.period);panel.querySelectorAll('[data-period]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b));});draw();});
   await reload(document.getElementById('measureDate')?.dateTime);

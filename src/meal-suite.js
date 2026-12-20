@@ -1,3 +1,4 @@
+import {sourcePanel,sourceList} from './daily-review.mjs';
 import {entryTime,regularFoods,missingMeals,slotButtons} from './meal-flow.mjs';
 import {openDayCopy,guardDayCopy} from './day-copy.mjs';
 import {homeQuickMealType} from "./home-quick-route.mjs";
@@ -207,8 +208,10 @@ function renderDaySummary(meals, selected, goal) {
   const visibleMeals = meals.filter(meal => planned ? meal.source === "planned" : meal.source !== "planned");
   const items = visibleMeals.flatMap(meal => meal.meal_items || []);
   const total = key => {
-    if (!items.length) return 0;
-    const values = items.map(item => item[key] == null || !Number.isFinite(Number(item[key])) ? null : Number(item[key]));
+    if(visibleMeals.some(m=>!m.meal_items?.length))return null;
+    if(!items.length)return 0;
+    const values=items.map(item=>item[key]==null||String(item[key]).trim()===''||typeof item[key]==='boolean'
+      ||!Number.isFinite(Number(item[key]))||Number(item[key])<0?null:Number(item[key]));
     return values.some(value => value === null) ? null : values.reduce((sum, value) => sum + value, 0);
   };
   const compare = selected === day() && goal?.ready;
@@ -474,12 +477,23 @@ export function initMealSuite(db, uid, config = {}) {
     get('diaryBatchUndo').hidden=!hasUndo;
     get('diaryBatch').hidden=meals.length<2;
   }
+  const summaryHost=get('diarySummary');
+  function paintSummary(date,goal){
+    const open=summaryHost.querySelector('.food-sources')?.open;
+    const key=summaryHost.querySelector('[data-source-metric]')?.value;
+    summaryHost.innerHTML=renderDaySummary(meals,date,goal)+sourcePanel(meals,future(date),key,open);
+  }
+  summaryHost.addEventListener('change',event=>{
+    if(!event.target.matches('[data-source-metric]'))return;
+    const host=summaryHost.querySelector('[data-food-sources]');
+    if(host)host.innerHTML=sourceList(meals,event.target.value,future(selected));
+  });
   function paintMeals(){
     const host=get('diaryMeals');
     batchBar();
     rememberDay(host,selected,meals);
     host.innerHTML=renderMeals(meals,!future(selected),selected);
-    get('diarySummary').innerHTML=renderDaySummary(meals,selected,currentGoal);
+    paintSummary(selected,currentGoal);
   }
   let currentGoal=null;
   const bin=makeBin({db,uid,diary,openView,esc,types,
@@ -649,7 +663,7 @@ export function initMealSuite(db, uid, config = {}) {
         const goal=await Promise.resolve(config.goal).catch(()=>null);
         if(version===dateRequest&&diary.isConnected){
           currentGoal=goal;
-          get("diarySummary").innerHTML=renderDaySummary(meals,date,goal);
+          paintSummary(date,goal);
         }
       }
     } catch {
