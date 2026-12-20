@@ -1,3 +1,8 @@
+import {readWorkoutFavorites,saveWorkoutFavorite,removeWorkoutFavorite,favoriteWorkoutChoices} from "./workout-favorites.mjs";
+import {durationWheelMarkup,mountDurationWheel} from "./duration-wheel.mjs";
+import "./duration-wheel.css";
+import {workoutChoices,similarWorkout} from "./quick-entry.mjs";
+import "./quick-entry.css";
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const localDate = (date=new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(date));
@@ -24,7 +29,7 @@ export function renderAnalytics(tab){
   <label>體重<span><input name="weight_kg" type="number" inputmode="decimal" min="25" max="250" step="0.1" required placeholder="—"><b>kg</b></span></label>
   <label>體脂率 <small>選填</small><span><input name="body_fat_pct" type="number" inputmode="decimal" min="0.1" max="99.9" step="0.1" placeholder="—"><b>%</b></span></label>
   <button type="submit">儲存體重</button><button type="button" id="anWeightCancel" class="an-secondary" hidden>取消修改</button><p id="anWeightStatus" class="muted" role="status"></p></form></div><div id="anWeightStats" class="an-weight-summary"></div><div id="anWeightHistory" class="an-record-list"></div></section><section class="card"><details id="anWeightTrend"><summary>查看體重折線趨勢</summary><div class="an-section-head"><h3>最近紀錄</h3><span id="anWeightCount" class="muted"></span></div><div id="anWeightChart" class="an-chart-wrap"><p class="muted">讀取中…</p></div></details><p class="muted">單日體重波動不代表脂肪增減，請搭配長期趨勢觀察。</p></section>`;
- if(tab==='activity')return `<section class="card an-activity-calendar-card"><div class="an-calendar-toolbar"><button type="button" id="anActivityPrevious" aria-label="上一個月">‹</button><button type="button" id="anActivityMonth" aria-expanded="true" aria-controls="anActivityCalendar"></button><button type="button" id="anActivityNext" aria-label="下一個月">›</button></div><div id="anActivityCalendar" class="an-calendar-grid" aria-label="選擇運動日期"></div><div class="an-calendar-footer"><span id="anActivitySelected" aria-live="polite"></span><button type="button" id="anActivityToday">回到今天</button></div><p id="anActivityLoadStatus" class="muted an-activity-load-status" role="status"></p><p class="muted an-calendar-legend">● 有活動紀錄</p><p id="anActivitySyncStatus" class="muted an-activity-sync-status" role="status">讀取 Apple 健康同步狀態…</p></section><section class="card an-day-card an-activity-day-card"><div class="an-section-head"><div><p class="an-eyebrow">每日活動</p><h2 id="anActivityDayTitle">當日運動</h2></div><div class="an-head-actions"><button type="button" id="anActivityRefresh" class="an-refresh-button" aria-label="重新讀取 Apple 健康資料"><span aria-hidden="true">↻</span> 更新</button><details id="anActivityEditor" class="an-activity-editor"><summary>＋ 新增</summary><form id="anActivityForm" class="an-form"><label>活動類型<input name="activity_type" required maxlength="80" placeholder="例如：快走、飛輪、重量訓練"></label><label>日期<input name="logged_at" type="date" required readonly></label><label>時間（分鐘）<input name="duration_minutes" type="number" min="1" max="1440" value="30" required></label><label>消耗熱量（kcal，選填）<input name="calories_burned" type="number" min="0" step="1"></label><label>步數（選填）<input name="steps" type="number" min="0" step="1"></label><label>備註（選填）<input name="notes" maxlength="300" placeholder="例如：輕鬆強度"></label><button type="submit">儲存活動</button><button type="button" id="anActivityCancel" class="an-secondary" hidden>取消修改</button><p id="anActivityStatus" class="muted" role="status"></p></form></details></div></div><div id="anActivityStats" class="an-activity-day-stats"></div><p id="anActivityDataNotice" class="muted an-activity-data-notice" role="status"></p><div id="anActivityHistory" class="an-record-list"></div></section><section class="card an-activity-week-card" aria-labelledby="anActivityWeekTitle"><div class="an-section-head"><div><h2 id="anActivityWeekTitle">本週運動</h2><p id="anActivityWeekRange" class="muted"></p></div></div><div id="anActivityWeekStats" class="an-stats an-activity-week-stats"></div><div id="anActivityWeekDays" class="an-activity-week-days" aria-live="polite"></div><p id="anActivityWeekNotice" class="muted an-activity-data-notice" role="status"></p><p class="muted an-activity-week-note">Apple 健康全天活動熱量含日常活動與運動；「單次運動消耗」來自個別運動紀錄，兩者分開統計避免重複混算。</p></section>`;
+ if(tab==='activity')return `<section class="card an-activity-calendar-card"><div class="an-calendar-toolbar"><button type="button" id="anActivityPrevious" aria-label="上一個月">‹</button><button type="button" id="anActivityMonth" aria-expanded="true" aria-controls="anActivityCalendar"></button><button type="button" id="anActivityNext" aria-label="下一個月">›</button></div><div id="anActivityCalendar" class="an-calendar-grid" aria-label="選擇運動日期"></div><div class="an-calendar-footer"><span id="anActivitySelected" aria-live="polite"></span><button type="button" id="anActivityToday">回到今天</button></div><p id="anActivityLoadStatus" class="muted an-activity-load-status" role="status"></p><p class="muted an-calendar-legend">● 有活動紀錄</p><p id="anActivitySyncStatus" class="muted an-activity-sync-status" role="status">讀取 Apple 健康同步狀態…</p></section><section class="card an-day-card an-activity-day-card"><div class="an-section-head"><div><p class="an-eyebrow">每日活動</p><h2 id="anActivityDayTitle">當日運動</h2></div><div class="an-head-actions"><button type="button" id="anActivityRefresh" class="an-refresh-button" aria-label="重新讀取 Apple 健康資料"><span aria-hidden="true">↻</span> 更新</button><details id="anActivityEditor" class="an-activity-editor"><summary>＋ 新增</summary><form id="anActivityForm" class="an-form"><label>活動類型<input name="activity_type" required maxlength="80" placeholder="例如：快走、飛輪、重量訓練"></label><label>日期<input name="logged_at" type="date" required readonly></label>${durationWheelMarkup()}<button type="button" class="an-save-favorite" id="anSaveWorkoutFavorite">☆ 收藏此運動及時間</button><label>消耗熱量（kcal，選填）<input name="calories_burned" type="number" min="0" step="1"></label><details class="workout-details"><summary>步數與備註（選填）</summary><label>步數（選填）<input name="steps" type="number" min="0" step="1"></label><label>備註（選填）<input name="notes" maxlength="300" placeholder="例如：輕鬆強度"></label></details><button type="submit">儲存活動</button><button type="button" id="anActivityCancel" class="an-secondary" hidden>取消修改</button><p id="anActivityStatus" class="muted" role="status"></p></form></details></div></div><div id="anActivityStats" class="an-activity-day-stats"></div><section class="an-quick-workouts" aria-label="快速新增運動"><h3>快速新增運動</h3><div id="anActivityQuick"></div><p id="anWorkoutFavoriteStatus" class="muted an-favorite-status" role="status"></p><p class="muted">左右滑動查看更多 · 收藏保存在此裝置。</p></section><p id="anActivityDataNotice" class="muted an-activity-data-notice" role="status"></p><div id="anActivityHistory" class="an-record-list"></div></section><section class="card an-activity-week-card" aria-labelledby="anActivityWeekTitle"><div class="an-section-head"><div><h2 id="anActivityWeekTitle">本週運動</h2><p id="anActivityWeekRange" class="muted"></p></div></div><div id="anActivityWeekStats" class="an-stats an-activity-week-stats"></div><div id="anActivityWeekDays" class="an-activity-week-days" aria-live="polite"></div><p id="anActivityWeekNotice" class="muted an-activity-data-notice" role="status"></p><p class="muted an-activity-week-note">Apple 健康全天活動熱量含日常活動與運動；「單次運動消耗」來自個別運動紀錄，兩者分開統計避免重複混算。</p></section>`;
  if(tab==='reports')return `<section class="card msj-period-card"><h2>週月回顧</h2><div class="msj-period-tabs" role="group" aria-label="報表期間"><button type="button" data-report-mode="week" aria-pressed="true">週報</button><button type="button" data-report-mode="month" aria-pressed="false">月報</button></div><label>選擇日期<input id="anWeekStart" type="date" value="${localDate()}"></label><div id="anReport" class="an-report" aria-live="polite"><p class="muted">讀取中…</p></div></section>`;
  if(tab==='coach')return `<section class="card"><h2>Journey Coach</h2><p class="muted">根據你已儲存的紀錄整理趨勢，不會把單日體重或熱量當成診斷。</p><div id="anCoach" class="an-coach"><p class="muted">正在整理近期紀錄…</p></div></section>`;
  return '';
@@ -123,6 +128,44 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   const status=$('anActivityStatus'),syncStatus=$('anActivitySyncStatus'),today=localDate();
   let selected=initialDate,month=initialDate.slice(0,7),calendarOpen=true,list=[],request=0,weekRequest=0,saving=false;
   let monthState='loading';
+  const optional=form.querySelector('.workout-details');
+  form.onreset=()=>{optional.open=false;};
+  form.addEventListener('invalid',e=>{if(optional.contains(e.target))optional.open=true;},true);
+  const durationWheel=mountDurationWheel(form,{isBusy:()=>saving});
+  const quick=$('anActivityQuick'),favoriteStatus=$('anWorkoutFavoriteStatus');let choices=[],recentRecords=[],favorites=[],managing=false;
+  function readFavorites(){
+   try{favorites=readWorkoutFavorites(localStorage,uid);return true;}catch{favorites=[];favoriteStatus.textContent='無法讀取此裝置的運動收藏；原資料未覆蓋。';return false;}
+  }
+  function drawQuick(){
+   const base=workoutChoices(recentRecords),groups=favoriteWorkoutChoices(favorites,base.recent,base.presets);
+   choices=[...groups.favorites,...groups.recent,...groups.presets];
+   const chips=(items,offset)=>items.map((r,i)=>`<button type="button" data-quick-workout="${offset+i}"><b>${esc(r.name)}</b><small>${r.minutes} 分鐘</small></button>`).join('');
+   const head='<div class="an-favorite-head"><small>我的收藏</small>'+(favorites.length?'<button type="button" data-manage-favorites aria-expanded="'+managing+'">'+(managing?'完成':'管理')+'</button>':'')+'</div>';
+   const saved=favorites.length?(managing?'<div class="an-favorite-manage">'+favorites.map((r,i)=>`<div><span>${esc(r.name)} · ${r.minutes} 分鐘</span><button type="button" data-remove-favorite="${i}" aria-label="取消收藏 ${esc(r.name)}">移除</button></div>`).join('')+'</div>':'<div class="an-quick-grid">'+chips(groups.favorites,0)+'</div>'):'<p class="an-favorite-empty">選擇運動並設定時間後，點 ☆ 收藏。</p>';
+   quick.innerHTML=head+saved+(groups.recent.length?'<small>最近常做</small><div class="an-quick-grid">'+chips(groups.recent,groups.favorites.length)+'</div>':'')+(groups.presets.length?'<small>常用運動</small><div class="an-quick-grid">'+chips(groups.presets,groups.favorites.length+groups.recent.length)+'</div>':'');
+  }
+  let quickRequest=0;
+  async function refreshQuick(){const version=++quickRequest;try{const recent=await rows(db,'activity_logs',uid,'logged_at');if(quick.isConnected&&version===quickRequest){recentRecords=recent;drawQuick();}}catch{}}
+  readFavorites();drawQuick();void refreshQuick();
+  $('anSaveWorkoutFavorite').onclick=()=>{
+   if(saving||!quick.isConnected)return;durationWheel.commit();
+   try{favorites=saveWorkoutFavorite(localStorage,uid,{name:form.elements.activity_type.value,minutes:Number(form.elements.duration_minutes.value)});managing=false;drawQuick();favoriteStatus.textContent='已收藏此運動及時間（此裝置）。';status.textContent='已收藏，尚未新增運動紀錄。';}
+   catch(error){status.textContent=error.message||'收藏失敗，原資料未變更。';}
+  };
+  quick.onclick=e=>{
+   if(saving||!quick.isConnected)return;
+   if(e.target.closest('[data-manage-favorites]')){managing=!managing;drawQuick();return;}
+   const remove=e.target.closest('[data-remove-favorite]');if(remove){const row=favorites[Number(remove.dataset.removeFavorite)];if(!row)return;try{favorites=removeWorkoutFavorite(localStorage,uid,row.name);if(!favorites.length)managing=false;drawQuick();favoriteStatus.textContent='已取消收藏，原運動紀錄不受影響。';}catch(error){favoriteStatus.textContent=error.message||'無法取消收藏。';}return;}
+   const button=e.target.closest('[data-quick-workout]');if(!button)return;
+   const choice=choices[Number(button.dataset.quickWorkout)];if(!choice)return;
+   if(form.dataset.editId&&!confirm('取消未儲存的修改，改為新增運動？'))return;
+   if(!form.dataset.editId&&[...form.querySelectorAll('input:not([readonly])')].some(el=>el.value!==el.defaultValue)&&!confirm('取代目前未儲存的運動輸入？'))return;
+   form.reset();delete form.dataset.editId;$('anActivityCancel').hidden=true;
+   form.elements.logged_at.value=selected;form.elements.activity_type.value=choice.name;
+   durationWheel.set(choice.minutes);form.querySelector('[type="submit"]').textContent='儲存活動';
+   status.textContent='請確認分鐘與消耗熱量，再儲存。';editor.open=true;form.scrollIntoView({block:'nearest'});
+  };
+
   const dateLabel=value=>`${Number(value.slice(5,7))} 月 ${Number(value.slice(8,10))} 日`;
   const summaryName='Apple 健康每日摘要';
   const stepsLabel=value=>value==null?'未記錄':`${Math.round(value).toLocaleString('zh-TW')} 步`;
@@ -264,31 +307,43 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    const button=$('anActivityRefresh');
    if(button.disabled)return;
    button.disabled=true;button.classList.add('is-loading');button.innerHTML='<span aria-hidden="true">↻</span> 更新中';
-   loadStatus.textContent='正在重新讀取捷徑最近上傳的 Apple 健康資料…';
+   loadStatus.textContent='正在讀取雲端的 Apple 健康資料…';
    try{
-    await Promise.all([loadMonth(),loadSyncStatus()]);
-    loadStatus.textContent='已重新讀取最新上傳資料。若數值未變，請先執行 Apple 健康捷徑再更新。';
+    await Promise.all([loadMonth(),loadSyncStatus(),refreshQuick()]);if(monthState!=='ready')return;
+    loadStatus.textContent='已更新雲端紀錄。若數值未變，請確認手機已完成同步。';
    }catch(error){loadStatus.textContent=`更新失敗：${error.message}`}
    finally{button.disabled=false;button.classList.remove('is-loading');button.innerHTML='<span aria-hidden="true">↻</span> 更新'}
   };
-  $('anActivityCancel').onclick=()=>{form.reset();delete form.dataset.editId;form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='';editor.open=false};
+  $('anActivityCancel').onclick=()=>{if(saving)return;form.reset();durationWheel.set(30);delete form.dataset.editId;form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='';editor.open=false};
   form.onsubmit=async event=>{
    event.preventDefault();if(saving)return;
+   durationWheel.commit();
    const f=new FormData(form),date=f.get('logged_at');
    const payload={user_id:uid,activity_type:String(f.get('activity_type')).trim(),duration_minutes:n(f.get('duration_minutes')),calories_burned:f.get('calories_burned')?n(f.get('calories_burned')):null,steps:f.get('steps')?n(f.get('steps')):null,logged_at:dateTime(date),notes:String(f.get('notes')||'').trim()||null};
+   if(!payload.activity_type||payload.activity_type==='Apple 健康每日摘要'||payload.activity_type==='Apple 健康'){status.textContent='請輸入有效運動名稱；Apple 健康摘要由同步產生。';return;}
+   const editId=form.dataset.editId;
+   if(editId){const original=list.find(row=>String(row.id)===editId);if(!original||localDate(original.logged_at)!==date){status.textContent='找不到原運動，請重新整理。';return;}payload.logged_at=original.logged_at;}
    saving=true;const submit=form.querySelector('[type="submit"]');submit.disabled=true;submit.textContent='儲存中…';status.textContent='正在儲存運動紀錄…';
    try{
-    const query=form.dataset.editId?db.from('activity_logs').update(payload).eq('id',form.dataset.editId).eq('user_id',uid):db.from('activity_logs').insert(payload);
-    const {error}=await query;if(error)throw error;
-    delete form.dataset.editId;form.reset();selected=date;month=date.slice(0,7);form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='運動紀錄已儲存。';
-    await loadMonth();editor.open=false;
+    if(!editId){
+     const dayEntries=await rows(db,'activity_logs',uid,'logged_at',dateStart(date),dateStart(shiftDay(date,1)));
+     if(!form.isConnected)return;
+     if(similarWorkout(dayEntries,payload)&&!confirm('這天已有類似的運動，可能來自 Apple 健康。確定是另一次運動嗎？')){
+       status.textContent='已保留這次輸入，尚未新增。';return;
+     }
+    }
+    const query=editId?db.from('activity_logs').update(payload).eq('id',editId).eq('user_id',uid):db.from('activity_logs').insert(payload);
+    const {data,error}=await query.select('id').maybeSingle();if(error)throw error;if(!data?.id||(editId&&String(data.id)!==editId))throw Error('伺服器尚未確認儲存，請重新整理紀錄再操作。');
+    delete form.dataset.editId;form.reset();durationWheel.set(30);selected=date;month=date.slice(0,7);form.elements.logged_at.value=selected;form.querySelector('[type="submit"]').textContent='儲存活動';$('anActivityCancel').hidden=true;status.textContent='運動紀錄已儲存。';
+    await loadMonth();void refreshQuick();editor.open=false;if(monthState==='ready')loadStatus.textContent='已儲存「'+payload.activity_type+'」 · '+payload.duration_minutes+' 分鐘';
    }catch(error){status.textContent=`儲存失敗：${error.message}`}
    finally{saving=false;submit.disabled=false;if(!form.dataset.editId)submit.textContent='儲存活動'}
   };
   history.onclick=async event=>{
+   if(saving)return;
    const edit=event.target.closest('.an-edit-activity'),remove=event.target.closest('.an-delete-activity');
-   if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.activity_type.value=item.activity_type;form.elements.logged_at.value=selected;form.elements.duration_minutes.value=item.duration_minutes??30;form.elements.calories_burned.value=item.calories_burned??'';form.elements.steps.value=item.steps??'';form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anActivityCancel').hidden=false;status.textContent=`正在編輯 ${item.activity_type}`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
-   if(remove){if(!confirm('確定刪除這筆運動紀錄？'))return;remove.disabled=true;try{const {error}=await db.from('activity_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid);if(error)throw error;status.textContent='運動紀錄已刪除。';await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{remove.disabled=false}}
+   if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.activity_type.value=item.activity_type;form.elements.logged_at.value=selected;optional.open=!!item.notes||item.steps!=null;durationWheel.set(item.duration_minutes??30);form.elements.calories_burned.value=item.calories_burned??'';form.elements.steps.value=item.steps??'';form.elements.notes.value=item.notes??'';form.querySelector('[type="submit"]').textContent='儲存修改';$('anActivityCancel').hidden=false;status.textContent=`正在編輯 ${item.activity_type}`;editor.open=true;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
+   if(remove){if(!confirm('確定刪除這筆運動紀錄？'))return;saving=true;remove.disabled=true;try{const {data,error}=await db.from('activity_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid).select('id').maybeSingle();if(error||String(data?.id)!==remove.dataset.id)throw Error('伺服器尚未確認刪除，請重新整理紀錄。');loadStatus.textContent='運動紀錄已刪除。';await loadMonth();void refreshQuick()}catch(error){loadStatus.textContent=`刪除失敗：${error.message}`}finally{saving=false;remove.disabled=false}}
   };
   await loadMonth();
  }

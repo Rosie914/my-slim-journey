@@ -1,0 +1,15 @@
+#app .an-quick-workouts{margin-top:16px;padding:14px;border:1px solid #e7e0e4;border-radius:18px;background:#fbf8f5}
+#app .an-quick-workouts h3{font-size:15px;margin:0 0 10px;color:#625467}
+#app #anActivityQuick>small{display:block;margin:8px 0 5px;color:#706773;font-weight:600}
+#app .an-quick-grid{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;scroll-snap-type:x proximity;padding:2px 0 4px;min-width:0}
+#app .an-quick-grid::-webkit-scrollbar{display:none}
+#app .an-quick-grid button{flex:0 0 auto;min-width:82px;max-width:132px;min-height:44px;scroll-snap-align:start;padding:6px 10px;border-radius:12px;background:#fff;border:1px solid #e2d8e8;color:#615168;white-space:normal;overflow-wrap:anywhere;display:grid;gap:4px;justify-items:center}
+#app .an-quick-grid button small{font-size:11px;color:#76677c}
+#app .an-head-actions:has(.an-activity-editor[open]){flex-wrap:wrap;width:100%;align-items:flex-start}
+#app .an-activity-editor[open]{flex:1 1 100%;min-width:0}
+#app .an-favorite-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:32px;color:#706773;font-weight:600}
+#app .an-favorite-head button,#app .an-favorite-manage button{min-height:44px;padding:6px 10px;border:0;background:transparent;color:#715b81;font-size:12px;font-weight:650}
+#app .an-favorite-empty,#app .an-favorite-status{font-size:12px;color:#786b7c;margin:4px 0}
+#app .an-favorite-status:empty{display:none}
+#app .an-favorite-manage>div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px;background:#fff;border-bottom:1px solid #eee6ed;color:#655768;font-size:13px;overflow-wrap:anywhere}
+#app .an-save-favorite{grid-column:1/-1;min-height:44px;border:1px solid #e1d5e5;border-radius:12px;color:#715b81;background:#f8f3f8;font-size:13px;font-weight:650}

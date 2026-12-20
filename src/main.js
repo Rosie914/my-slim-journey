@@ -1279,6 +1279,14 @@ async function showApp() {
       await showApp();
       if (currentTab === "meals" && currentUser?.id === owner) app.querySelector("#diaryAdd")?.click();
     },
+    goActivity: async date => {
+      if(!renderIsCurrent())return;
+      const owner=currentUser?.id;
+      activityDeepLink=date;
+      currentTab="activity";saveCurrentTab("activity");window.scrollTo(0,0);
+      await showApp();
+      if(owner===currentUser?.id&&currentTab==="activity")app.querySelector(".an-quick-workouts")?.scrollIntoView({block:"nearest"});
+    },
     goWeight: async () => {
       const owner=currentUser?.id;
       weightDeepLink=overviewDate||homeDate.format(new Date());

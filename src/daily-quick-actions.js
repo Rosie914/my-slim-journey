@@ -19,7 +19,7 @@ function status(dialog,message){const el=dialog.querySelector('[data-quick-statu
 const pretty=(v,unit='')=>v==null?'待補':`${Math.round(v*10)/10}${unit}`;
 
 // Home shortcuts: preview then explicit confirmation; no implicit inserts.
-export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goMeal}) {
+export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goMeal,goActivity}) {
   const home=document.querySelector('.home-dashboard');if(!home)return;
   let host=home.querySelector('#msjDailyQuick');if(host)return;
   host=document.createElement('section');host.id='msjDailyQuick';host.className='card msj-daily-quick';
@@ -36,7 +36,7 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goM
     busy=true;button.disabled=true;
     try{
       if(button.dataset.quick==='meal'){if(typeof goMeal==='function')await goMeal();else await previewMeals();}
-      else if(button.dataset.quick==='workout')await previewWorkout();
+      else if(button.dataset.quick==='workout')await goActivity(selectedDate);
     }catch(error){showError(error?.message||'讀取失敗，請重試。');}
     finally{busy=false;button.disabled=false;}
   });
@@ -142,35 +142,7 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goM
       });
     }
   }
-  async function previewWorkout(){
-    const rows=await ensureRows(db.from('activity_logs').select('id,activity_type,duration_minutes,calories_burned,steps,logged_at,notes')
-      .eq('user_id',uid).neq('activity_type','Apple 健康每日摘要').lt('logged_at',start(selectedDate)).order('logged_at',{ascending:false}).limit(45));
-    const chosen=rows.find(row=>row.activity_type && !(String(row.notes||'').match(/Apple.*(?:匯入|同步)|HealthKit/i)));
-    const dlg=dialogHost();
-    showDialog(dlg,`<form class="msj-quick-form"><h3>${chosen?"快速記錄最近運動":"新增運動"}</h3><p>新增到 ${h(selectedDate)} · 請確認這次真的有做這項運動</p>
-      <label>活動名稱<input name="activity_type" maxlength="80" required value="${h(chosen?.activity_type??'')}"></label>
-      <div class="msj-quick-pair"><label>分鐘<input name="minutes" type="number" min="1" max="1440" step="1" required value="${h(chosen?.duration_minutes||30)}"></label>
-      <label>消耗熱量（選填）<input name="calories" type="number" min="0" step="1" value="${h(chosen?.calories_burned??'')}"></label></div>
-      <p class="msj-quick-hint">${chosen?"消耗數值沿用上次估算，請依這次實際運動調整；不會自動增加可吃熱量。":"依本次實際運動填寫；消耗熱量不確定可留空。"}</p>
-      <div class="msj-quick-buttons"><button type="button" data-quick-cancel>取消</button><button type="submit">確認新增</button></div><p data-quick-status role="status"></p></form>`);
-    const form=dlg.querySelector('form');form.onsubmit=async ev=>{
-      ev.preventDefault();const btn=form.querySelector('[type=submit]');btn.disabled=true;
-      try{
-        const type=form.elements.activity_type.value.trim();const minutes=Number(form.elements.minutes.value);
-        const kcal=amount(form.elements.calories.value);
-        if(!type||!(minutes>=1&&minutes<=1440))throw Error('請確認活動名稱與分鐘數。');
-        const existing=await ensureRows(db.from('activity_logs').select('id,activity_type,duration_minutes,calories_burned,logged_at,notes')
-          .eq('user_id',uid).gte('logged_at',start(selectedDate)).lt('logged_at',end(selectedDate)).limit(150));
-        const similar=existing.filter(x=>x.activity_type===type&&Math.abs(Number(x.duration_minutes)-minutes)<=2&&
-          (kcal===null&&x.calories_burned===null||kcal!==null&&x.calories_burned!=null&&Math.abs(Number(x.calories_burned)-kcal)<=12));
-        if(similar.length&&!confirm('當天已經有非常相近的運動紀錄。確認這是另一場不同的運動，仍要新增嗎？')){btn.disabled=false;return;}
-        status(dlg,'儲存中…');const when=new Date(`${selectedDate}T${selectedDate===today()?timeNow():'12:00'}:00+08:00`).toISOString();
-        const {error}=await db.from('activity_logs').insert({user_id:uid,activity_type:type,duration_minutes:minutes,
-          calories_burned:kcal,steps:null,logged_at:when,notes:chosen?'快速記錄｜參考最近一次運動':'快速記錄｜新增運動'});
-        if(error)throw error;dlg.close();await onSaved?.();
-      }catch(error){status(dlg,`儲存失敗：${error.message||'請稍後再試'}`);btn.disabled=false;}
-    };
-  }
+
 }
 
 // Open the correct day's diary group, not a second copy of meal details on Home.

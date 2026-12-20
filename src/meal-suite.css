@@ -571,3 +571,21 @@
 #app .period-food [data-review-date]{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 12px;align-items:center;gap:5px;text-align:left;background:transparent;border:0;border-top:1px solid #e6d9d2;min-height:55px;margin:0;width:100%;border-radius:0;box-shadow:none;color:#60473e;font-size:14px;padding:10px 0;white-space:normal;line-height:1.5;font-variant-numeric:tabular-nums}
 #app .period-food [data-review-date] span+span{text-align:right}
 #app .period-food i{font-style:normal;font-size:18px;color:#855d55}
+
+/* Saved meals stay reachable without expanding the management tools. */
+#app #diaryDialog [data-saved-meals]{min-width:0;max-width:100%;padding:5px 0}
+#app #diaryDialog [data-saved-meals][hidden],#app #diaryDialog .skip-saved [data-quick-combo]{display:none!important}
+#app #diaryDialog .meal-searching>[data-saved-meals]{order:-4}
+#app #diaryDialog [data-saved-meals] strong{display:block;color:#586e64;font-size:13px;margin:0 0 6px 3px}
+#app #diaryDialog [data-saved-meals]>div{display:flex;overflow-x:auto;gap:8px;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scrollbar-width:none}
+#app #diaryDialog [data-saved-meals] button{flex:0 0 auto;max-width:min(78%,205px);display:grid;gap:3px;text-align:left;padding:8px 13px;border:1px solid #dfe9df;border-radius:15px;color:#435f53;background:#f3f7f2;scroll-snap-align:start}
+#app #diaryDialog [data-saved-meals] :is(b,small),#app #diaryDialog [data-breakfast] b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#app #diaryDialog [data-saved-meals] small{font-size:12px;color:#566e63;font-weight:400}
+#app #diaryDialog .keep-combo>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding-bottom:6px}
+#app #diaryDialog .keep-combo input{min-width:0;width:100%;font-size:16px;margin:0;border-radius:12px;border:1px solid #e8dcd2;padding:8px}
+#app #diaryDialog .keep-combo button{min-height:44px;padding:6px 12px;border-radius:12px;background:#736357;color:white}
+#app #diaryDialog [data-keep-message]:not(:empty){display:block;color:#745745;font-size:13px;padding:4px 0}
+#app #diaryDialog :is(.ms-smart-combos,.keep-combo)>summary{min-height:44px;line-height:44px;cursor:pointer;font-size:14px;color:#73584c}
+#app #diaryDialog .ms-smart-combos{min-width:0;display:block;padding:0 4px}
+#app #diaryDialog .ms-combo-row button:first-child{min-width:0;overflow-wrap:anywhere;white-space:normal}
+#app #diaryDialog .ms-combo-row button:last-child{flex:none}
