@@ -3,7 +3,8 @@ import {mountIdentityLinks} from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
 import "./identity-links.css";
 import {summarizeDailyMap} from "./activity-dedupe.js";
-import { healthReadStatus, renderHealthReadStatus } from "./daily-insight-v80.mjs";
+import {healthPanel,refreshSyncStamp} from './journey-review.mjs';
+import {mealDrafts} from './meal-drafts.mjs';
 import { installHomeSwipe } from "./home-swipe.js";
 import {mountDailyQuickActions,openMealGroupAfterRender,mountActivityDedupeView} from "./daily-quick-actions.js";
 import "./activity-compact.css";
@@ -174,6 +175,7 @@ function selectHomeDay(next,{preserveScroll=true}={}) {
   const overview=app.querySelector("#overview-page");
   if(currentTab!=="home"||!overview||!/^\d{4}-\d{2}-\d{2}$/.test(next||""))return;
   overviewDate=next===homeDate.format(new Date())?null:next;
+  const keepOpen=overview.dataset.date===next&&overview.querySelector('.journey-sync')?.open;
   const oldY=window.scrollY;
   const display=overview.querySelector(".overview-date time");
   if(display){display.dateTime=next;display.textContent=next.replaceAll("-","/");}
@@ -191,6 +193,9 @@ function selectHomeDay(next,{preserveScroll=true}={}) {
   void (async()=>{
     try{
       await showApp();
+      if(keepOpen&&currentTab==='home'&&appRenderGeneration===expectedGeneration){
+        const panel=app.querySelector('.journey-sync');if(panel)panel.open=true;
+      }
       if(!preserveScroll||oldY<=1||userMoved||currentTab!=="home"||appRenderGeneration!==expectedGeneration)return;
       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
       if(!userMoved&&currentTab==="home"&&appRenderGeneration===expectedGeneration)window.scrollTo({left:window.scrollX,top:oldY,behavior:"instant"});
@@ -668,7 +673,7 @@ async function loadHomeMeals(userId, date) {
       .eq("user_id", userId).gte("eaten_at", start.toISOString()).lt("eaten_at", end.toISOString())
       .order("id").range(offset, offset + pageSize - 1);
     if (error) throw error;
-    meals.push(...data.filter(meal => meal.source !== "planned"));
+    meals.push(...data);
     if (data.length < pageSize) return meals;
   }
 }
@@ -737,7 +742,8 @@ async function loadHomeActivityCalories(userId, date) {
   // Summary Move calories already include exercise. When no summary exists,
   // use de-duplicated workouts only. Never add both together.
   const days = summarizeDailyMap(entries);
-  return { ...(days.get(date) || { calories: null, steps: null, source: null }), days };
+  const hasResting=entries.some(r=>r.activity_type==='Apple 健康每日摘要'&&r.resting_calories!=null&&r.resting_calories!==''&&Number(r.resting_calories)>=0&&homeDate.format(new Date(r.logged_at))===date);
+  return { ...(days.get(date) || { calories: null, steps: null, source: null }), days,hasResting };
 }
 
 function homeActivityTarget(goal) {
@@ -748,7 +754,7 @@ function homeActivityTarget(goal) {
   return Math.round((baseline + extra) / 10) * 10;
 }
 
-function renderHomeEnergyPlan(goal, recordedActivity, date) {
+function renderHomeEnergyPlan(goal, recordedActivity, date,weights,fats) {
   const isToday = date === homeDate.format(new Date());
   const dayLabel = isToday ? "今天" : date.slice(5).replace("-", "/");
   const valid = value => value == null || value === '' || !Number.isFinite(Number(value)) || Number(value) < 0 ? null : Number(value);
@@ -768,14 +774,14 @@ function renderHomeEnergyPlan(goal, recordedActivity, date) {
       <div class="msj-energy-breakdown-legend"><span><i class="msj-resting-dot"></i>靜態 ${fmtKcal(staticEnergy)} kcal</span><span><i class="msj-active-dot"></i>活動 ${fmtKcal(activeEnergy)} kcal</span></div>
     </div>` : total !== null
       ? `<p class="msj-energy-data-note">已取得 Apple TOTAL ${fmtKcal(total)} kcal；活動／靜態熱量尚未同步，暫不猜測各自比例。</p>`
-      : `<p class="msj-energy-data-note">${recordedActivity == null ? "目前無法讀取健康資料，請按更新重試。" : "所選日期尚無 Apple TOTAL；可展開同步檢查查看缺少的欄位。"}</p>`;
+      : `<p class="msj-energy-data-note">${recordedActivity == null ? "目前無法讀取健康資料，請按更新重試。" : "當日總消耗尚未收到，展開 Apple 健康可查看各項紀錄。"}</p>`;
   const workoutNote = workout === null ? '尚無單次運動消耗紀錄' :
     activeEnergy !== null && workout <= activeEnergy + 5
       ? `其中已記錄運動 ${fmtKcal(workout)} kcal，包含於活動消耗，不額外相加。`
       : `已記錄運動 ${fmtKcal(workout)} kcal，僅供參考，不直接加到 Apple TOTAL。`;
   return `<section class="card msj-activity-card msj-activity-compact msj-tap-card">
     <div class="msj-activity-heading"><div><h2>每日活動 <span class="msj-card-hint">查看明細 ›</span></h2><p>${dayLabel} · Apple Fitness 與運動紀錄</p></div>
-      <div class="msj-activity-actions"><button type="button" id="homeHealthShortcut" class="home-shortcut" aria-label="執行 Apple Fitness 捷徑">同步健康</button><button type="button" id="homeHealthRefresh" class="home-refresh" aria-label="重新讀取已同步資料">↻ 更新</button></div>
+      <div class="msj-activity-actions"><button type="button" id="homeHealthRefresh" class="home-refresh" aria-label="重新讀取已同步資料">↻ 更新</button></div>
     </div>
     <div class="msj-activity-three-stats" aria-label="當日活動摘要">
       <div class="msj-activity-stat msj-activity-stat-total"><small>${isToday?'目前總消耗':'全天總消耗'}</small><strong>${fmtKcal(total)}</strong><span>${total === null ? '待同步' : 'kcal · Apple'}</span></div>
@@ -786,8 +792,7 @@ function renderHomeEnergyPlan(goal, recordedActivity, date) {
     ${validSplit ? `<details class="msj-home-energy-details"><summary>查看 Apple 靜態／活動熱量組成</summary>${stack}</details>` : stack}
     <p class="msj-activity-workout-note">${workoutNote}</p>
     ${workout !== null ? `<p class="msj-activity-goal-note">運動參考 ${homeNumber.format(workoutTarget)} kcal · 約 ${Math.round(workout/workoutTarget*100)}%，不是每日必須達標的目標。</p>` : ''}
-    ${renderHealthReadStatus(healthReadStatus(recordedActivity))}
-    <p class="home-note msj-activity-help" id="homeHealthStatus">「同步健康」執行 Apple Fitness 捷徑；「更新」讀取已上傳資料。</p>
+    ${healthPanel(recordedActivity,date,weights,fats)}
     <button type="button" data-tab="activity" class="msj-stretch-link" aria-label="查看所選日期的運動紀錄"></button>
   </section>`;
 }
@@ -831,8 +836,14 @@ function renderCalorieMeter(actual, target) {
   </div>`;
 }
 
-function renderHomeNutrition(goal, totals, date) {
+function renderHomeNutrition(goal, totals, date,counts) {
   if (!totals) return '<section class="card home-nutrition msj-tap-card"><h2>當日營養攝取</h2><p>飲食紀錄暫時無法載入。</p><button type="button" data-tab="meals" class="msj-stretch-link" aria-label="查看飲食明細"></button></section>';
+  const drafts=counts.drafts?`<button type="button" class="home-draft-link" data-tab="meals" data-open-drafts>續填草稿（${counts.drafts}） ›</button>`:'';
+  const line=`<div class="home-food-count"><span>已吃 ${counts.eaten} 筆${counts.planned?' · 未吃 '+counts.planned+' 筆':''}</span>${drafts}</div>`;
+  if(!counts.eaten)return `<section class="card home-nutrition msj-tap-card"><div class="home-row"><h2>當日營養攝取</h2><span class="msj-card-hint">${date.slice(5).replace('-','/')} · 飲食明細 ›</span></div>
+    <p class="home-no-intake">${counts.planned?'餐點已安排，標記已吃後會計入攝取量。':'這天還沒有飲食紀錄。'}</p>
+    ${goal.ready?'<p class="home-note">每日目標 '+homeNumber.format(goal.calorieTarget)+' kcal</p>':''}${line}
+    <button type="button" data-tab="meals" class="msj-stretch-link" aria-label="開啟當天飲食"></button></section>`;
   const complete = totals._complete || { calories: true, protein: true, carbs: true, fat: true };
   const remaining = goal.ready && complete.calories ? Math.round(goal.calorieTarget - totals.calories) : null;
   const actualCalories = complete.calories ? homeNumber.format(Math.round(totals.calories)) : "資料不完整";
@@ -863,6 +874,7 @@ function renderHomeNutrition(goal, totals, date) {
           ${target > 0 && complete[key] ? macroMeter(label, totals[key], target, tone) : ""}</div>`;
       }).join("")}
     </div>
+    ${line}
     ${incompleteLabels.length ? `<p class="home-note">${incompleteLabels.join("、")}有未填資料，總量暫不完整。</p>` : ""}
     <button type="button" data-tab="meals" class="msj-stretch-link" aria-label="查看所選日期的飲食明細"></button>
   </section>`;
@@ -919,7 +931,10 @@ function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, f
   const nutritionFields = { calories: "calories", protein: "protein_g", carbs: "carbs_g", fat: "fat_g" };
   const totals = { calories: 0, protein: 0, carbs: 0, fat: 0,
     _complete: Object.fromEntries(Object.keys(nutritionFields).map(key => [key, true])) };
-  for (const meal of meals ?? []) {
+  const eaten=meals?.filter(m=>m.source!=='planned')||[];
+  const counts={eaten:eaten.length,planned:(meals?.length||0)-eaten.length,drafts:mealDrafts(currentUser.id,date).filter(d=>d.date===date).length};
+  for (const meal of eaten) {
+    if(!meal.meal_items?.length)for(const key of Object.keys(nutritionFields))totals._complete[key]=false;
     for (const item of meal.meal_items ?? []) {
       for (const [key, field] of Object.entries(nutritionFields)) {
         const value = item[field];
@@ -930,8 +945,8 @@ function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, f
   }
   return `${homeStyles}<main class="home-dashboard">
     ${renderSetupGuide({profile,stages,latestWeight,today:homeDate.format(new Date())},{native:isNativeIOS()})}
-    ${renderHomeNutrition(goal, meals ? totals : null, date)}
-    ${renderHomeEnergyPlan(goal, recordedActivity, date)}
+    ${renderHomeNutrition(goal, meals ? totals : null, date,counts)}
+    ${renderHomeEnergyPlan(goal, recordedActivity, date,weights,fats)}
     <section class="card home-coach msj-tap-card"><div class="home-row"><h2>${date === homeDate.format(new Date()) ? "本週赤字概況" : "所選週赤字概況"}</h2><span class="msj-card-hint">Coach 詳細分析 ›</span></div>
       <div id="msjHomeDeficit" class="msj-home-deficit" aria-live="polite">讀取本週資料…</div>
       <button type="button" data-tab="coach" class="msj-stretch-link" aria-label="開啟 Coach 查看每日及每週熱量赤字"></button></section>
@@ -998,6 +1013,7 @@ function renderAppShell(content) {
       </details>
 
       <details class="account-data health-sync" id="healthSyncPanel"><summary>Apple 健康自動同步</summary>
+        <p>已設定 Conduit 的裝置可直接從手機傳送資料，回首頁點「更新」檢查。下列步驟供使用 Apple Fitness 捷徑的人設定。</p>
         <p>網站不能直接讀取 iPhone「健康」資料。完成捷徑設定後，可同步每日步數與 Apple Fitness 全天總消耗（TOTAL）；若捷徑另有提供 Move 活動熱量及運動項目，也可以分別同步。資料會寫入你的運動紀錄。</p>
         <p class="health-sync-notice"><strong>同步說明：</strong>支援步數與 Apple TOTAL；是否已有當日數值，請以首頁「每日活動」卡及下方最近同步狀態為準。Move 活動熱量與個別運動項目需捷徑另行上傳；沿用「Apple Fitness」即可，不必重建。</p>
         <ol><li>先按下方按鈕建立同步金鑰並複製保存。金鑰只顯示一次；不要貼到聊天或分享給別人。</li><li>依照下方步驟修改現有的 <code>Apple Fitness</code>：保留步數查詢，移除 7 天加總，改為逐日清單並加入上傳。</li><li>手動執行後，只有看到 <code>ok: true</code> 且本頁出現「最近成功同步」，才算完成；之後再設定每日自動化。</li></ol>
@@ -1299,13 +1315,14 @@ async function showApp() {
       window.location.href = "shortcuts://run-shortcut?name=Apple%20Fitness";
     };
   });
+  if(currentTab==='home'&&pageReady)void refreshSyncStamp(supabase,currentUser.id,app.querySelector('#homeHealthStatus'));
   const homeHealthRefresh = app.querySelector("#homeHealthRefresh");
   if (homeHealthRefresh) homeHealthRefresh.onclick = async () => {
     const status = app.querySelector("#homeHealthStatus");
     homeHealthRefresh.disabled = true;
     homeHealthRefresh.textContent = "↻ 更新中";
-    if (status) status.textContent = "正在重新讀取捷徑最近上傳的 Apple 健康資料…";
-    await showApp();
+    if (status) status.textContent = "正在讀取已上傳的健康資料…";
+    selectHomeDay(overviewDate||homeDate.format(new Date()),{preserveScroll:true});
   };
 
   const analyticsTab = currentTab;
@@ -1325,7 +1342,11 @@ async function showApp() {
       await mountWeightTrends(supabase, analyticsUser, renderProfile);
       if (renderIsCurrent()) await renderWeightInsights(supabase, analyticsUser, nutritionProfile);
     },
-    reports: () => renderReportInsights(supabase, analyticsUser, nutritionProfile, latestWeight),
+    reports: () => renderReportInsights(supabase, analyticsUser, nutritionProfile, latestWeight, async date=>{
+      if(!renderIsCurrent()||currentUser?.id!==analyticsUser||currentTab!=='reports')return;
+      diarySelection=date;mealDeepLink='nutrition-summary';currentTab='meals';
+      saveCurrentTab('meals');window.scrollTo(0,0);await showApp();
+    }),
     coach: async () => {
       await renderCoachGuidance(supabase, analyticsUser, nutritionProfile, latestWeight);
       if (renderIsCurrent()) {
@@ -1357,7 +1378,7 @@ async function showApp() {
         diarySelection = overviewDate;
         // The nutrition card opens directly at the daily nutrition details;
         // meal-specific links still expand and jump to the selected meal.
-        mealDeepLink = button.dataset.mealType ||
+        mealDeepLink = button.hasAttribute('data-open-drafts') ? 'open-drafts' : button.dataset.mealType ||
           (button.closest('.home-nutrition') ? 'nutrition-summary' : null);
       }
       currentTab = next;
@@ -1759,7 +1780,8 @@ async function showApp() {
     pageModules.mountDiaryQuickActions();
     pageModules.mountDiaryNutritionCharts(supabase, analyticsUser, { goal });
     if (mealDeepLink) {
-      if (mealDeepLink === 'nutrition-summary') openDiaryNutritionAfterRender();
+      if(mealDeepLink==='open-drafts')diaryRoot?.querySelector('#diaryDrafts')?.click();
+      else if (mealDeepLink === 'nutrition-summary') openDiaryNutritionAfterRender();
       else openMealGroupAfterRender(mealDeepLink);
       mealDeepLink = null;
     }
