@@ -1,0 +1,110 @@
+import {build} from 'vite';
+import chromium from '@sparticuz/chromium';
+import {chromium as driver} from 'playwright-core';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+const bundle=await build({configFile:false,build:{write:false,minify:false,lib:{entry:'src/meal-suite.js',formats:['iife'],name:'Diary'}}});
+const css=[...readFileSync('src/main.js','utf8').matchAll(/^import ["]\.\/(.*?\.css)"/gm)].map(m=>readFileSync("src/"+m[1],'utf8')).join('\n');
+const browser=await driver.launch({args:chromium.args,executablePath:await chromium.executablePath(),headless:true});
+const page=await browser.newPage({isMobile:true,hasTouch:true,timezoneId:'Asia/Taipei'});
+page.on('pageerror',e=>console.log('JS ERROR ',e.message));
+page.setDefaultTimeout(3500);
+await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><div id="app"></div>'}));
+await page.goto('https://test.invalid');
+await page.addStyleTag({content:css});
+await page.addScriptTag({content:bundle[0].output[0].code});
+const fixture=readFileSync('verify-meal.mjs','utf8').split('const items=')[1].split('const q=s=>')[0];
+await page.addScriptTag({content:'const w=window; const items='+fixture+';document.querySelector("#app").innerHTML=Diary.renderMealSuite();Diary.initMealSuite(db,"test")'});
+const click=s=>page.locator(s).first().click();
+const check=async(label)=>{
+ const data=await page.evaluate(()=>{
+  const d=document.querySelector('#diaryDialog'),pos=e=>{if(!e)return [];const {x,y,width,height}=e.getBoundingClientRect();return [x,y,width,height].map(Math.round)};
+  return {overflow:d.scrollWidth-d.clientWidth,box:pos(d),controls:['.meal-tools','[data-result]','[data-amount]','[data-macros]','[data-save]'].map(s=>pos(d.querySelector(s))),outside:[...d.querySelectorAll('button,input:not([type=file]),textarea,summary')].filter(e=>e.clientWidth>0&&(e.getBoundingClientRect().right>d.getBoundingClientRect().right+1||e.getBoundingClientRect().left<d.getBoundingClientRect().left-1)).map(e=>e.outerHTML.slice(0,50))};
+ });
+ console.log('LAYOUT',label,JSON.stringify(data));
+ if(data.overflow>1||data.outside.length)process.exitCode=1;
+};
+const qaEntry=await build({configFile:false,build:{write:false,minify:false,lib:{entry:'qa-extra.mjs',formats:['iife'],name:'Extras'}}});
+await page.addScriptTag({content:qaEntry[0].output[0].code});
+await page.addScriptTag({content:'Extras.mountDiaryQuickActions();Extras.mountDiaryNutritionCharts(db,"test")'});
+const diaryCheck=async label=>{
+  const info=await page.evaluate(()=>{
+    const host=document.querySelector('#mealDiary');
+    return {overflow:host.scrollWidth-host.clientWidth,screen:document.documentElement.scrollWidth-innerWidth,
+      clipped:[...host.querySelectorAll('button,summary')].filter(b=>b.clientWidth>0&&b.getBoundingClientRect().right>innerWidth+1).map(b=>b.outerHTML.slice(0,60))};
+  });console.log('DIARY',label,JSON.stringify(info));assert.equal(info.overflow,0);assert.equal(info.screen,0);assert.equal(info.clipped.length,0);
+};
+for(const width of [320,390,430]){
+ await page.setViewportSize({width,height:width===320?640:844});
+ await diaryCheck(width+'-day');
+ await click('.diary-eaten-toggle');
+ await page.locator('.diary-eaten-toggle[aria-pressed=false]').waitFor();
+ await click('.diary-entry-menu summary');await diaryCheck(width+'-menu');
+ await click('[data-meal-action=delete]');await click('[data-undo-meal]');
+ await page.locator('.diary-eaten-toggle[aria-pressed=false]').waitFor();await click('.diary-eaten-toggle');
+ await page.locator('.diary-eaten-toggle[aria-pressed=true]').waitFor();
+ await click('.diary-entry-menu summary');await click('[data-meal-action=delete]');await click('#diaryBin');await page.locator('[data-restore]').waitFor();
+ await check(width+'-bin');await click('[data-restore]');await page.locator('.diary-eaten-toggle').waitFor();
+}
+console.log("PASS mobile step-through status, archive, quick undo, tray restore");
+
+for(const width of [320,390,430]){
+ await page.setViewportSize({width,height:width===320?620:844});
+ await click('.diary-entry-content');await click('[data-add-item]');
+ await page.locator('.edit-picker [data-result="edit:0"]').waitFor();await check(width+'-edit-picks');
+ await page.locator('.edit-picker input').fill('無糖拿鐵 半杯');
+ await click('.edit-picker [data-result]');
+ const last='.meal-edit [data-items]>.ms-item:last-child ';
+ assert.equal(await page.locator(last+'[data-n=calories]').inputValue(),'70');await check(width+'-edit-add');
+ await click('.meal-edit [type=submit]');await page.locator('dialog').waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>window.saved.p_meal.items.length),4);
+}
+console.log('PASS mobile edit lookup');
+await page.addScriptTag({content:'meal.eaten_at=new Date(Date.now()-86400000*2).toISOString()'});
+page.on('dialog',dlg=>dlg.accept());
+for(const width of [320,390,430]){
+ await page.setViewportSize({width,height:width===320?620:844});
+ await click('#diaryAdd');await click('[data-meal=breakfast]');await page.locator('[data-breakfast]').waitFor();
+ await check(width+'-breakfast');await click('[data-breakfast]');
+ assert.equal(await page.locator('[data-calories]').innerText(),'569 kcal');
+ await click('[data-meal=dinner]');await click('[data-prep-toggle]');await check(width+'-split');
+ await page.locator('[data-share-pot]').nth(1).click();assert.equal(await page.locator('[data-calories]').innerText(),'283 kcal');
+ await click('.prep-presets button:nth-child(2)');await check(width+'-unequal');
+ await click('.prep-rows>div:last-child button:last-child');
+ assert.equal(await page.locator('.prep-rows>div:last-child b').innerText(),'1.5 份');
+ await click('[data-save]');await page.locator('dialog').waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>window.saved.p_meals[1].items.length),2);
+ assert.equal(await page.evaluate(()=>window.saved.p_meals[1].items[0].calories),100);
+}
+await page.addScriptTag({content:'meal.eaten_at=new Date().toISOString()'});
+console.log('PASS mobile breakfast, private drink, shared pot, unequal shares, 1.5 lunch');
+for (const width of [320,390,430]){
+ await page.setViewportSize({width,height:width===320?620:844});
+ await click('.diary-entry-menu summary');await click('[data-meal-action=copy]');await click('[data-lunch]');
+ await check(width+'-copy');
+ await click('[data-adjust]');await click('[data-preset="0.5"]');
+ await check(width+'-scale');
+ await page.locator('[data-pick]').nth(1).click();
+ assert.match(await page.locator('[data-totals]').innerText(),/279 kcal/);
+ await page.locator('[data-adjust]').nth(2).click();
+ await check(width+'-expanded');
+ await page.locator('[data-scale] .meal-precise').last().click();
+ await check(width+'-units');
+ await click('.meal-repeat [type=submit]');await page.locator('dialog').waitFor({state:'hidden'});
+ assert.equal(await page.evaluate(()=>window.saved.p_meals[0].source),'planned');
+ await click('#diaryToday');await click('.diary-entry-content');await click('.meal-when summary');await check(width+'-reschedule');await click('#diaryClose');
+}
+console.log('PASS mobile copy and reschedule');
+for (const width of [320,390,430]){
+ await page.setViewportSize({width,height:width===320?620:844});
+ await click('#diaryAdd');await page.locator('[data-result="personal:0"]').waitFor();await check(width+'-open');
+ await click('[data-result="personal:0"]');await click('[data-preset="0.5"]');await check(width+'-half');await click('[data-remove-smart]');await click('[data-undo-remove]');
+ await page.locator('[data-amount]').fill('8');assert.equal(await page.locator('[data-calories]').innerText(),'400 kcal');
+ await click('[data-save]');await page.locator('dialog').waitFor({state:'hidden'});
+}
+await click('#diaryAdd');await click('[data-manual]');await check('manual');await page.locator('[data-n="food_name"]').first().fill('烤地瓜');await click('.meal-inline button');
+assert.equal(await page.locator('[data-amount]').isVisible(),false);
+await click('[data-preset="0.5"]');assert.equal(await page.locator('[data-calories]').innerText(),'64.5 kcal');
+await click('.meal-precise');await page.locator('[data-amount]').fill('100');assert.equal(await page.locator('[data-calories]').innerText(),'86 kcal');
+await browser.close();
+console.log('PASS Chromium mobile checks');
