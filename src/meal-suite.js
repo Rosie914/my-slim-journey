@@ -1,3 +1,6 @@
+import {entryTime,regularFoods,missingMeals,slotButtons} from './meal-flow.mjs';
+import {openDayCopy,guardDayCopy} from './day-copy.mjs';
+import {homeQuickMealType} from "./home-quick-route.mjs";
 import {monthDays,monthCaption,dateMark,reverseBatch,applyBatch,batchEditor} from './diary-tools.mjs';
 import {comboManagement,rankCombos,uploadCombo,mergeCombos} from './combo-manager.mjs';
 import {mountMealSearch} from './meal-recall.mjs';
@@ -256,14 +259,16 @@ function renderDaySummary(meals, selected, goal) {
     <p class="diary-note">已記錄 ${number.format(100 * intake / target)}% · ${intake > target ? "超出 " + number.format(intake - target) + " kcal" : intake === target ? "剛好達到目標" : "距目標 " + number.format(target - intake) + " kcal"}</p>`}` : ""}`;
 }
 
-function renderMeals(meals, canToggle = false) {
+function renderMeals(meals, canToggle = false, date=day()) {
+  const gaps=missingMeals(meals,date);
+  const shortcuts=slotButtons(gaps,date,day(),types);
   const groups = new Map(Object.keys(types).map(type => [type, []]));
   for(const meal of meals)groups.get(Object.hasOwn(types,meal.meal_type)?meal.meal_type:'other').push(meal);
   const energy=items=>items.length&&items.every(i=>i.calories!=null&&Number.isFinite(+i.calories))?
     number.format(items.reduce((n,i)=>n+Number(i.calories),0))+' kcal':'熱量待補';
   const emptyTypes=[];
   const sections=[...groups].flatMap(([type,entries])=>{
-    if(!entries.length){emptyTypes.push(type);return [];}
+    if(!entries.length){if(!gaps.includes(type))emptyTypes.push(type);return [];}
     const actual=entries.filter(m=>!canToggle||m.source!=='planned');
     const items=actual.flatMap(m=>m.meal_items||[]);
     const remaining=entries.length-actual.length;
@@ -289,8 +294,8 @@ function renderMeals(meals, canToggle = false) {
         </div>`;
       }).join('')}</details></article>`;
   });
-  return sections.join('')+(emptyTypes.length?`<div class="diary-empty-meals" aria-label="新增其他餐別">
-    <small>${sections.length?'其他餐別':'選擇餐別開始記錄'}</small><div>${emptyTypes.map(type=>`<button type="button" data-add-type="${type}">＋ ${types[type]}</button>`).join('')}</div>
+  return shortcuts+sections.join('')+(emptyTypes.length?`<div class="diary-empty-meals" aria-label="新增其他餐別">
+    <small>${sections.length||shortcuts?'其他餐別':'選擇餐別開始記錄'}</small><div>${emptyTypes.map(type=>`<button type="button" data-add-type="${type}">＋ ${types[type]}</button>`).join('')}</div>
   </div>`:'');
 }
 
@@ -329,7 +334,7 @@ export function renderMealSuite() {
       <div id="diaryMeals"></div>
       <details data-old-copy><summary>複製餐點</summary>
         <button type="button" id="diaryCopyRecent" class="diary-link">複製最近一餐</button>
-        <button type="button" id="diaryCopyYesterday" class="diary-link" hidden>選取前一天餐點</button>
+        <button type="button" id="diaryCopyYesterday" class="diary-link" hidden>複製整天</button>
       </details>
     </section>
     <dialog id="diaryDialog" aria-labelledby="diaryDialogTitle">
@@ -473,7 +478,7 @@ export function initMealSuite(db, uid, config = {}) {
     const host=get('diaryMeals');
     batchBar();
     rememberDay(host,selected,meals);
-    host.innerHTML=renderMeals(meals,!future(selected));
+    host.innerHTML=renderMeals(meals,!future(selected),selected);
     get('diarySummary').innerHTML=renderDaySummary(meals,selected,currentGoal);
   }
   let currentGoal=null;
@@ -634,7 +639,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(unchanged&&get('diarySummary').childElementCount)return;
       const collapsed=quiet?[...get('diaryMeals').querySelectorAll('.diary-records:not([open])')].map(el=>el.closest('[data-group]')?.dataset.group):[];
       meals=next;
-      get("diaryCopyYesterday").hidden = future(date);
+      get("diaryCopyYesterday").hidden = false;
       currentGoal=null;
       paintMeals();
       for(const group of get('diaryMeals').querySelectorAll('[data-group]')){
@@ -889,9 +894,10 @@ export function initMealSuite(db, uid, config = {}) {
     const item=entry.item;
     return `<button type="button" class="ms-smart-result" data-result="${kind}:${index}"><span><b>${esc(item.food_name)}</b><small>${entry.brand?esc(entry.brand)+' · ':''}${esc(item.quantity || '份量待確認')} · ${esc(entry.label)}${kind==='personal'&&entry.recordDays>=2?' · '+entry.recordDays+' 個紀錄日':''}</small></span><span>${item.calories==null?'待補':number.format(item.calories)+' kcal'} <i aria-hidden="true">＋</i></span></button>`;
   }
-  async function lookupFoods() {
+  async function lookupFoods(date=day()) {
+    const cutoff=date<day()?midnight(shiftDay(date,1)):new Date().toISOString();
     const bounded=task=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('讀取個人紀錄逾時')),6000);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},e=>{clearTimeout(timer);reject(e);});});
-    const outcomes=await Promise.allSettled([bounded(recentMeals(new Date().toISOString(),100)),bounded(db.from('user_favorite_foods').select('*').eq('user_id',uid).order('updated_at',{ascending:false}).limit(100))]);
+    const outcomes=await Promise.allSettled([bounded(recentMeals(cutoff,140)),bounded(db.from('user_favorite_foods').select('*').eq('user_id',uid).order('updated_at',{ascending:false}).limit(100))]);
     let personal,personalError="";
     const recent=outcomes[0].status==='fulfilled'?outcomes[0].value:[];
     const favorite=outcomes[1].status==='fulfilled'&&!outcomes[1].value.error?outcomes[1].value.data||[]:[];
@@ -1022,7 +1028,12 @@ export function initMealSuite(db, uid, config = {}) {
     const root = body.querySelector('[data-smart]');
     const q = sel => root.querySelector(sel);
     const input = q('#msSmartQuery'), time = q('[data-time]'), results = q('[data-smart-results]'), list = q('[data-smart-items]');
-    time.oninput=()=>{q('[data-clock]').textContent=time.value||'請選擇';};
+    let customTime=!!draft.time&&draft.customTime!==false;
+    function applyClock(){
+      if(!customTime)time.value=entryTime(mealType,date,day(),suggestedMealType(),timeFormatter.format(new Date()));
+      q('[data-clock]').textContent=time.value||'請選擇';
+    }
+    time.oninput=()=>{customTime=true;applyClock();};
     const when=q('.meal-when'),stateBar=document.createElement('div');
     stateBar.className='meal-state-bar';
     stateBar.innerHTML='<div class="meal-switch" role="group" aria-label="餐點狀態"><button type="button" data-eaten-choice="yes">✓ 已吃</button><button type="button" data-eaten-choice="no">○ 未吃</button></div>';
@@ -1040,12 +1051,13 @@ export function initMealSuite(db, uid, config = {}) {
     let suggestions=[];
     const meaningfulDraft=draft.items?.length||draft.query||draft.hadPhoto||draft.correction;
     let mealType=meaningfulDraft&&Object.hasOwn(types,draft.mealType)?draft.mealType:type||suggestedMealType();
+    if(!draft.time||!meaningfulDraft)applyClock();
     const live = () => root.isConnected && dialog.open && body.contains(root);
     const status = message => { if(live()) q('[data-smart-status]').textContent = message; };
     const removed=[];
     const breakfast=q('[data-breakfast-ideas]');
     const prep=mountPrep({root,list,saved:draft.prep,nextLabel:visibleDate(shiftDay(date,1)),update:updateBasket});
-    let ideaHistory=[],ideaType=null;
+    let ideaHistory=[],ideaType=null,foodView=false;
     const savedMeals=q('[data-saved-meals]'),keep=q('.keep-combo'),comboName=q('[data-combo-name]');
     const keepMessage=q('[data-keep-message]');
     keep.ontoggle=()=>{
@@ -1071,10 +1083,25 @@ export function initMealSuite(db, uid, config = {}) {
     function showIdeas(){
       if(ideaType!==mealType){
         ideaType=mealType;
-        showBreakfast(breakfast,mealIdeas(ideaHistory,date,day(),mealType),items=>{
+        const combos=mealIdeas(ideaHistory,date,day(),mealType);
+        const singles=regularFoods(ideaHistory,date,day(),mealType);
+        const distinct=singles.some(s=>!combos.some(c=>c.items.length===1&&c.items[0].food_name===s.items[0].food_name));
+        const individual=singles.length&&(foodView||!combos.length);
+        showBreakfast(breakfast,individual?singles:combos,items=>{
           if(busy||saving||!live()||breakfast.hidden)return;
           add(items);status('已帶入上次份量，確認後再儲存。');
-        },types[mealType]+'常搭配');
+        },types[mealType]+(individual?'常吃單品':'常搭配'));
+        if(combos.length&&distinct){
+          const head=breakfast.querySelector('strong');
+          const change=document.createElement('button');
+          change.type='button';change.dataset.foodView='';
+          change.textContent=individual?'看搭配':'看單品';
+          change.onclick=()=>{
+            foodView=!individual;ideaType=null;showIdeas();
+            breakfast.querySelector('[data-food-view]')?.focus({preventScroll:true});
+          };
+          head.append(change);
+        }
       }
       savedMeals.hidden=!!memoryReview||!savedMeals.childElementCount||!!list.children.length&&!input.value.trim();
       if(!list.children.length){keep.open=false;comboName.value='';keepMessage.textContent='';}
@@ -1093,7 +1120,7 @@ export function initMealSuite(db, uid, config = {}) {
     }
     function setMeal(value) {
       if(mealType!==value)clearMemoryReview();
-      mealType = value;
+      mealType = value;applyClock();
       root.querySelectorAll('[data-meal]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.meal===value)));
       updateBasket(); renderResults();
     }
@@ -1127,7 +1154,7 @@ export function initMealSuite(db, uid, config = {}) {
       for(const key of ['serving_weight_g',...keys]) if(result[key]!=null&&(!Number.isFinite(result[key])||result[key]<0))throw Error('營養或重量數值無效');
       return result;
     }
-    function draftData(){return {version:31,prep:prep.snapshot(),requestId,query:input.value,time:time.value,mealType,planned:isPlanned,items:currentItems(),portions:[...list.children].map(controls),hadPhoto:photoAttached||selectedFiles.length>0||!!draft.hadPhoto,photoHint:q('[data-photo-hint]')?.value||'',correction:q('[data-correction]')?.value||''};}
+    function draftData(){return {version:31,prep:prep.snapshot(),requestId,query:input.value,time:time.value,customTime,mealType,planned:isPlanned,items:currentItems(),portions:[...list.children].map(controls),hadPhoto:photoAttached||selectedFiles.length>0||!!draft.hadPhoto,photoHint:q('[data-photo-hint]')?.value||'',correction:q('[data-correction]')?.value||''};}
     function persist() {try{sessionStorage.setItem(draftKey,JSON.stringify(draftData()));}catch{}}
     // Cloud sync is opt-in, never a whole-list overwrite. Deletes leave tombstones.
     const comboCloudKey=`msj:combo-cloud:v1:${uid}`;
@@ -1385,7 +1412,7 @@ export function initMealSuite(db, uid, config = {}) {
       results.innerHTML=`${suggestions.length?`<h3>${scaled.length?'依份量帶入':'常用食材'}</h3>${suggestions.map((e,i)=>resultRow(e,i,'suggest')).join('')}`:''}${visiblePersonal.length?`<h3>${query?'我的紀錄':'常吃與最近紀錄'}</h3>`:''}${visiblePersonal.map((entry,index)=>resultRow(entry,index,'personal')).join('')}${matchingRemote.length?`<h3>食物資料庫</h3>${matchingRemote.map(entry=>resultRow(entry,remote.indexOf(entry),'remote')).join('')}<p class="diary-note">來源：<a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>（ODbL）、USDA FoodData Central。請核對品牌、烹調方式及份量。</p>`:''}${personalError?`<p class="diary-note">${esc(personalError)}</p>`:''}${catalogNote?`<p class="diary-note">${esc(catalogNote)}</p>`:''}${!suggestions.length&&!visiblePersonal.length&&!matchingRemote.length?(personalLoading?'<p class="diary-note">正在讀取個人食物記憶…</p>':personalFilter!=='all'?'<p class="diary-note">此篩選沒有符合的個人紀錄。常記錄需在不同日期至少出現兩次；可切回全部或搜尋。</p>':'<p class="diary-note">查資料庫找食物，或用手動新增填入包裝標示。</p>'):''}`;
     }
     async function loadPersonal() {
-      const response=await lookupFoods();
+      const response=await lookupFoods(date);
       if(!live())return;
       personalLoading=false;
       personal=response.personal;personalError=response.personalError;
@@ -1458,7 +1485,7 @@ export function initMealSuite(db, uid, config = {}) {
         if(list.children.length||input.value.trim())return status('請先處理目前草稿，再恢復舊版內容。');
         if(!confirm('將舊版草稿移入新版清單？原照片需重新選擇，不會直接儲存餐點。'))return;
         const oldItems=Array.isArray(legacy.reviewItems)?legacy.reviewItems.filter(x=>x&&typeof x.food_name==='string').slice(0,30):[];
-        input.value=oldItems.length?'':String(legacy.text||'').slice(0,2000);if(!type&&Object.hasOwn(types,legacy.mealType))setMeal(legacy.mealType);if(/^\d{2}:\d{2}$/.test(legacy.mealTime||''))time.value=legacy.mealTime;
+        input.value=oldItems.length?'':String(legacy.text||'').slice(0,2000);if(!type&&Object.hasOwn(types,legacy.mealType))setMeal(legacy.mealType);if(/^\d{2}:\d{2}$/.test(legacy.mealTime||'')){time.value=legacy.mealTime;customTime=true;applyClock();}
         if(legacy.hadPhoto)draft.hadPhoto=true;oldItems.forEach(item=>append(item,true));updateBasket();renderResults();
         try{localStorage.setItem(offlineKey,JSON.stringify(draftData()));localStorage.removeItem(legacyKey);q('[data-legacy-recovery]').hidden=true;status('已恢復舊版草稿；請確認日期、份量及營養。原照片不會恢復。');}catch{status('未能安全移除舊草稿，原資料保留；請勿重複匯入。');}return;
       }
@@ -2083,49 +2110,56 @@ export function initMealSuite(db, uid, config = {}) {
     return confirm(visibleDate(date)+' 的同一餐別有重複食物（'+names+'）。仍要保留兩筆嗎？');
   }
 
-  function reviewCopy(entries,date) {
+  function reviewCopy(entries,date,dayContext=null) {
     const today=day();
-    openView("copyReview",'<form class="meal-repeat"></form>',date);
-    get('diaryDialogDate').textContent='勾選食物，點份量調整。原餐點會保留。';
+    if(!dayContext){
+      openView("copyReview",'<form class="meal-repeat"></form>',date);
+      get('diaryDialogDate').textContent='勾選食物，點份量調整。原餐點會保留。';
+    }
     const form=body.querySelector('form');
-    const model=mountRepeat(form,entries,{esc,date,today,tomorrow:shiftDay(today,1),options,
+    const model=mountRepeat(form,entries,{esc,date,today,tomorrow:shiftDay(today,1),options,dayMode:!!dayContext,
       clock:m=>timeFormatter.format(new Date(m.eaten_at)),
-      sourceLabel:m=>visibleDate(dateFormatter.format(new Date(m.eaten_at))).replaceAll(' ','')+' · '+types[m.meal_type]});
+      sourceLabel:m=>dayContext?(m.source==='planned'?'未吃':'已吃'):
+        visibleDate(dateFormatter.format(new Date(m.eaten_at))).replaceAll(' ','')+' · '+types[m.meal_type]});
+    const ready=dayContext?guardDayCopy(form,entries,model,dayContext,target=>mealRows(
+      db.from('meals').select('meal_type,meal_items(food_name)').eq('user_id',uid)
+        .gte('eaten_at',midnight(target)).lt('eaten_at',midnight(shiftDay(target,1)))
+        .order('eaten_at').order('id'))):()=>true;
+    const panel=dayContext?.host||form;
     let lastPayload,requestId;
     bindForm(async()=>{
+      if(!ready())throw Error('請等目的日期核對完成。');
       const dest=model.date(),batch=model.read();
-      form.inert=true;
+      panel.inert=true;
       try{
-        if(!await confirmOverlap(dest,batch))return;
+        if(!await confirmOverlap(dest,batch)||!ready())return;
         if(batch.length===1&&batch[0].items.every(i=>keys.slice(0,4).every(k=>i[k]!=null))){
           const payload=JSON.stringify(batch);
           if(lastPayload!==payload){requestId=crypto.randomUUID();lastPayload=payload;}
           const {data,error}=await db.rpc('save_meal_once',{p_owner:uid,p_request_id:requestId,p_meals:batch});
           if(error||!data?.ok)throw Error('儲存未確認，請先查看目的日期的紀錄。');
         }else await save(db,batch);
-        showDestination(dest,'已複製到 '+visibleDate(dest)+(batch.length===1?' '+types[batch[0].meal_type]:'')+(batch[0].source==='planned'?' · 未吃':''));
-      }finally{form.inert=false;}
+        const pending=batch.filter(m=>m.source==='planned').length;
+        showDestination(dest,dayContext?'已複製 '+batch.length+' 筆到 '+visibleDate(dest)+(pending?' · '+pending+' 筆未吃':''):
+          '已複製到 '+visibleDate(dest)+(batch.length===1?' '+types[batch[0].meal_type]:'')+(pending?' · 未吃':''));
+      }finally{panel.inert=false;}
     });
   }
 
-  get("diaryCopyYesterday").onclick = async event => {
-    if (busy || future(selected)) return;
-    const button = event.currentTarget;
-    const date = selected;
-    const previous = shiftDay(date, -1);
-    busy = true;
-    button.disabled = true;
-    showMessage("");
-    try {
-      const rows = await mealRows(db.from("meals").select("meal_type,source,eaten_at,notes,meal_items(*)")
-        .eq("user_id", uid).gte("eaten_at", midnight(previous)).lt("eaten_at", midnight(date))
-        .order("eaten_at").order("id"));
-      if (!diary.isConnected) return;
-      const entries = rows.filter(meal => meal.source !== "planned" && meal.meal_items?.length);
-      if (!entries.length) return showMessage("前一天沒有可複製的飲食紀錄。");
-      reviewCopy(entries, date);
-    } catch (error) { showMessage(error.message || "複製失敗。"); }
-    finally { busy = false; button.disabled = false; }
+  get("diaryCopyYesterday").onclick = () => {
+    if(busy||dialog.open)return;
+    openDayCopy({selected,today:day(),shiftDay,locked:()=>busy||!dialog.open,
+      open:markup=>{
+        openView('copyReview',markup,selected);
+        get('diaryDialogTitle').textContent='複製整天';
+        get('diaryDialogDate').textContent='選定日 '+visibleDate(selected)+' · 可調整餐點與份量';
+        return body.querySelector('.day-copy');
+      },
+      load:date=>mealRows(db.from('meals').select('meal_type,source,eaten_at,notes,meal_items(*)')
+        .eq('user_id',uid).gte('eaten_at',midnight(date)).lt('eaten_at',midnight(shiftDay(date,1)))
+        .order('eaten_at').order('id')),
+      review:reviewCopy
+    });
   };
 
   get("diaryCopyRecent").onclick = async event => {
@@ -2198,7 +2232,11 @@ export function initMealSuite(db, uid, config = {}) {
     const meal = meals.find(entry => entry.id === button.dataset.fillMeal);
     if (meal) openEdit(meal);
   };
-  get("diaryAdd").onclick = () => { if (!busy) openMenu(); };
+  get("diaryAdd").onclick = event => {
+    const type=homeQuickMealType(event.currentTarget.dataset.quickMealType);
+    delete event.currentTarget.dataset.quickMealType;
+    if(!busy&&!dialog.open)openMenu(type);
+  };
   get("diaryPrevious").onclick = () => moveMonth(-1);
   get("diaryNext").onclick = () => moveMonth(1);
   get("diaryToday").onclick = () => selectDate(day());

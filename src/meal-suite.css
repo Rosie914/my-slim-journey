@@ -717,3 +717,38 @@
   #app #diaryDialog [data-combos] button{font-size:12px;padding:4px 1px}
   #app #diaryCalendarGrid .diary-day-detail small{font-size:9px}
 }
+
+/* Shared meal shortcuts, with no second set of nutrition fields. */
+#app :is(#msjDailyQuick,#diaryMeals) .diary-slots{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:10px 0 3px;padding:0;min-width:0}
+#app :is(#msjDailyQuick,#diaryMeals) .diary-slots small{font-weight:500;color:#775e51;font-size:12px;margin:0 auto 0 0;line-height:1.4}
+#app :is(#msjDailyQuick,#diaryMeals) .diary-slots button{font-weight:550;background:#f5ece6;color:#74544b;box-shadow:none;border:0;margin:0;width:auto;min-width:0;min-height:41px;border-radius:13px;line-height:1.25;padding:6px 11px;font-size:13px;white-space:nowrap}
+#app #msjDailyQuick .msj-quick-hint[hidden]{display:none}
+#app #diaryDialog [data-breakfast-ideas] strong{display:flex;align-items:center;justify-content:space-between;gap:5px;line-height:1.4}
+#app #diaryDialog [data-food-view]{border:0;border-radius:13px;color:#6e5247;background:#fffcf8;padding:6px 11px;min-height:36px;font-size:13px;box-shadow:none;width:auto;margin:0}
+#app #diaryDialog .day-copy{display:grid;grid-template-columns:minmax(0,1fr);gap:11px;color:var(--ink);min-width:0}
+#app #diaryDialog .day-copy :is(div,button,input,select,label){box-sizing:border-box;min-width:0;margin:0}
+#app #diaryDialog .day-presets{display:grid;grid-template-columns:1fr 1.15fr 1.6fr;gap:5px}
+#app #diaryDialog .day-presets button,#app #diaryDialog .day-copy :is([data-day-retry],[data-dest-retry],[data-whole]){border:none;box-shadow:none;border-radius:13px;background:var(--milk);color:#75574e;font-size:13px;min-height:41px;line-height:1.3;padding:5px 4px;font-weight:550;width:auto}
+#app #diaryDialog .day-presets button[aria-pressed=true]{color:#426352;background:#e4f0e8}
+#app #diaryDialog .day-source,#app #diaryDialog .day-copy .repeat-date{display:flex;align-items:center;gap:9px;color:var(--ink);font-size:14px;font-weight:550}
+#app #diaryDialog .day-copy input[type=date]{flex:1 1 0;width:0;max-width:100%;min-height:44px;border-radius:13px;background:#fff;border:1px solid var(--line);padding:6px 8px;font-size:16px;color:var(--ink)}
+#app #diaryDialog .day-copy :is([data-day-message],.whole-info){font-size:13px;color:#805d50;line-height:1.6;margin:0}
+#app #diaryDialog .day-copy :is([data-day-message]:empty,[data-copy-content]:empty,.whole-info:has([data-day-duplicates]:empty):has([data-dest-retry][hidden]),[hidden]){display:none!important}
+#app #diaryDialog .whole-tools{display:flex;align-items:center;gap:6px;justify-content:space-between}
+#app #diaryDialog .whole-tools small{font-size:14px;line-height:1.5;color:#516c5e;font-weight:550}
+#app #diaryDialog .day-copy :is([data-whole],[data-dest-retry]){padding:6px 14px}
+#app #diaryDialog .day-copy [data-overlap] b:after{font-size:11px;margin-left:6px;white-space:nowrap;content:'同名';font-weight:500;color:#935144;background:#fbe8df;border-radius:6px;padding:2px 4px}
+#app #diaryDialog .day-copy .repeat-head small{flex:0 0 2.1em}
+#app #diaryDialog .day-copy .repeat-head input[type=time]{flex:1.3 1 0;width:0}
+#app #diaryDialog .day-copy .repeat-head :is(input[type=time],select){font-size:15px;padding:3px 5px}
+#app #diaryDialog .day-copy [data-copy-status]{display:block;flex:1 1 auto;width:0;max-width:175px;height:44px;border:1px solid var(--line);font-size:14px;border-radius:12px;padding:5px;color:#614942;background:white}
+#app #diaryDialog .day-copy .repeat-end button{white-space:nowrap;flex:0 0 auto}
+#app #diaryDialog .day-copy .repeat-footer{margin:0 -16px}
+#app #diaryDialog .day-copy .repeat-meal[inert]{opacity:.65}
+@media(max-width:365px){
+ #app :is(#msjDailyQuick,#diaryMeals) .diary-slots{gap:4px}
+ #app :is(#msjDailyQuick,#diaryMeals) .diary-slots button{padding:5px 7px;font-size:12px}
+ #app #diaryDialog .day-presets button{font-size:12px;padding:6px 2px}
+ #app #diaryDialog .day-copy .repeat-head{gap:5px;padding:8px 6px}
+ #app #diaryDialog .day-copy .repeat-head :is(input[type=time],select){font-size:14px;padding:3px}
+}

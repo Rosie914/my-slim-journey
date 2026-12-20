@@ -1,3 +1,4 @@
+import {copiedStatus} from './day-copy.mjs';
 import {basis,amountPicker} from './meal-portion.mjs';
 import {normalizeFood} from './food-memory.mjs';
 
@@ -32,15 +33,18 @@ export function repeatOverlap(existing,proposed){
   return [...matches];
 }
 
-export function mountRepeat(form,entries,{esc,date,today,tomorrow,clock,options,sourceLabel}){
+export function mountRepeat(form,entries,{esc,date,today,tomorrow,clock,options,sourceLabel,dayMode=false}){
   const q=s=>form.querySelector(s);
-  const solo=entries.length===1;
+  const solo=!dayMode&&entries.length===1;
+  let ready=!dayMode;
   form.innerHTML=`
-    <div class="repeat-date">
+    <div class="repeat-date">${dayMode?'<span>到</span>':''}
       <input type="date" data-destination value="${date}" aria-label="複製到哪一天" min="1900-01-01" max="9999-12-31" required>
       <button type="button" data-today>今天</button>
       ${solo?'<button type="button" data-lunch>明天午餐</button>':''}
     </div>
+    ${dayMode?`<div class="whole-tools"><small data-day-count></small><button type="button" data-whole>全選</button></div>
+      <div class="whole-info"><span role="status" data-day-duplicates></span><button type="button" data-dest-retry hidden>重試</button></div>`:''}
     ${entries.map(m=>`<section class="repeat-meal">
       <div class="repeat-head">
         ${solo?'':'<input type="checkbox" checked data-group aria-label="選取整餐">'}
@@ -58,7 +62,9 @@ export function mountRepeat(form,entries,{esc,date,today,tomorrow,clock,options,
       <p role="status" data-status></p>
       <small data-totals></small>
       <div class="repeat-end">
-        <div class="meal-switch"><button type="button" data-eaten-choice="yes">✓ 已吃</button><button type="button" data-eaten-choice="no">○ 未吃</button></div>
+        ${dayMode?`<select class="meal-switch" data-copy-status aria-label="複製後的用餐狀態">
+          <option value="keep">沿用原狀態</option><option value="manual">全部已吃</option><option value="planned">全部未吃</option>
+        </select>`:'<div class="meal-switch"><button type="button" data-eaten-choice="yes">✓ 已吃</button><button type="button" data-eaten-choice="no">○ 未吃</button></div>'}
         <span data-future>預計 · 未吃</span>
         <button type="submit">確認複製</button>
       </div>
@@ -98,7 +104,8 @@ export function mountRepeat(form,entries,{esc,date,today,tomorrow,clock,options,
       if(!items.length)return null;
       if(!time.value||!dest.value||!dest.validity.valid)throw Error('請選擇日期和時間');
       const eaten_at=new Date(dest.value+'T'+time.value.slice(0,5)+':00+08:00').toISOString();
-      return {meal_type:type.value,eaten_at,source:dest.value>today||planned?'planned':'manual',items,
+      const choice=dayMode?q('[data-copy-status]').value:planned?'planned':'manual';
+      return {meal_type:type.value,eaten_at,source:copiedStatus(original.source,choice,dest.value>today),items,
         notes:items.length===foods.length?original.notes||null:null};
     }};
   });
@@ -116,11 +123,13 @@ export function mountRepeat(form,entries,{esc,date,today,tomorrow,clock,options,
     for(const b of form.querySelectorAll('[data-eaten-choice]'))b.setAttribute('aria-pressed',String((b.dataset.eatenChoice==='no')===planned));
     status.textContent='';
     try{
-      const items=read().flatMap(m=>m.items);
+      const rows=read();
+      const items=rows.flatMap(m=>m.items);
+      if(dayMode)submit.textContent='複製 '+rows.length+' 筆';
       const total=k=>items.some(x=>x[k]==null)?'—':fmt.format(items.reduce((s,x)=>s+x[k],0));
       q('[data-totals]').textContent=items.length+' 項 · '+total('calories')+' kcal · 蛋白質 '+total('protein_g')+' g';
-      submit.disabled=false;
-    }catch(e){submit.disabled=true;q('[data-totals]').textContent=e.message;}
+      submit.disabled=!ready;
+    }catch(e){submit.disabled=true;if(dayMode)submit.textContent='確認複製';q('[data-totals]').textContent=e.message;}
   }
   for(const b of form.querySelectorAll('[data-eaten-choice]'))b.onclick=()=>{planned=b.dataset.eatenChoice==='no';refresh();};
   q('[data-today]').onclick=()=>{dest.value=today;refresh();};
@@ -129,5 +138,5 @@ export function mountRepeat(form,entries,{esc,date,today,tomorrow,clock,options,
   };
   form.onchange=refresh;
   refresh();
-  return {read,date:()=>dest.value,refresh};
+  return {read,date:()=>dest.value,refresh,setReady:value=>{ready=value;refresh();}};
 }

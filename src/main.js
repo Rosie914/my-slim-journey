@@ -1,3 +1,5 @@
+import {missingMeals} from './meal-flow.mjs';
+import {homeQuickMealType,canOpenHomeMeal} from "./home-quick-route.mjs";
 import {accountEnvironment,memberSocialLoginAllowed,readMemberSocialSettings,pendingIdentityForUser} from "./account-environment.mjs";
 import {mountIdentityLinks} from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
@@ -841,7 +843,7 @@ function renderCalorieMeter(actual, target) {
 function renderHomeNutrition(goal, totals, date,counts) {
   if (!totals) return '<section class="card home-nutrition msj-tap-card"><h2>當日營養攝取</h2><p>飲食紀錄暫時無法載入。</p><button type="button" data-tab="meals" class="msj-stretch-link" aria-label="查看飲食明細"></button></section>';
   const drafts=counts.drafts?`<button type="button" class="home-draft-link" data-tab="meals" data-open-drafts>續填草稿（${counts.drafts}） ›</button>`:'';
-  const line=`<div class="home-food-count"><span>已吃 ${counts.eaten} 筆${counts.planned?' · 未吃 '+counts.planned+' 筆':''}</span>${drafts}</div>`;
+  const line=`<div class="home-food-count" data-meal-slots="${counts.slots?.join(',')||''}"><span>已吃 ${counts.eaten} 筆${counts.planned?' · 未吃 '+counts.planned+' 筆':''}</span>${drafts}</div>`;
   if(!counts.eaten)return `<section class="card home-nutrition msj-tap-card"><div class="home-row"><h2>當日營養攝取</h2><span class="msj-card-hint">${date.slice(5).replace('-','/')} · 飲食明細 ›</span></div>
     <p class="home-no-intake">${counts.planned?'餐點已安排，標記已吃後會計入攝取量。':'這天還沒有飲食紀錄。'}</p>
     ${goal.ready?'<p class="home-note">每日目標 '+homeNumber.format(goal.calorieTarget)+' kcal</p>':''}${line}
@@ -934,7 +936,7 @@ function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, f
   const totals = { calories: 0, protein: 0, carbs: 0, fat: 0,
     _complete: Object.fromEntries(Object.keys(nutritionFields).map(key => [key, true])) };
   const eaten=meals?.filter(m=>m.source!=='planned')||[];
-  const counts={eaten:eaten.length,planned:(meals?.length||0)-eaten.length,drafts:mealDrafts(currentUser.id,date).filter(d=>d.date===date).length};
+  const counts={slots:missingMeals(meals,date),eaten:eaten.length,planned:(meals?.length||0)-eaten.length,drafts:mealDrafts(currentUser.id,date).filter(d=>d.date===date).length};
   for (const meal of eaten) {
     if(!meal.meal_items?.length)for(const key of Object.keys(nutritionFields))totals._complete[key]=false;
     for (const item of meal.meal_items ?? []) {
@@ -1271,15 +1273,19 @@ async function showApp() {
   if (pageReady && currentTab === "home") mountDailyQuickActions({
     db: supabase, uid: currentUser.id, selectedDate: overviewDate ?? homeDate.format(new Date()),
     onSaved: () => showApp(),
-    goMeal: async () => {
-      const owner = currentUser?.id;
-      diarySelection = overviewDate || homeDate.format(new Date());
-      mealDeepLink = null;
-      currentTab = "meals";
+    goMeal: async (type="",date=overviewDate || homeDate.format(new Date())) => {
+      if(!renderIsCurrent())return;
+      const owner=renderUserId;
+      diarySelection=date;
+      mealDeepLink=null;
+      currentTab="meals";
       saveCurrentTab("meals");
-      window.scrollTo(0, 0);
+      window.scrollTo(0,0);
       await showApp();
-      if (currentTab === "meals" && currentUser?.id === owner) app.querySelector("#diaryAdd")?.click();
+      const diary=app.querySelector("#mealDiary"),add=diary?.querySelector("#diaryAdd");
+      if(add&&canOpenHomeMeal({owner,currentOwner:currentUser?.id,tab:currentTab,date,diaryDate:diary.dataset.msjSelectedDate})){
+        add.dataset.quickMealType=homeQuickMealType(type);add.click();
+      }
     },
     goActivity: async date => {
       if(!renderIsCurrent())return;

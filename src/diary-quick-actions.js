@@ -10,7 +10,7 @@ export function mountDiaryQuickActions() {
   host.className = "msj-diary-quick";
   host.setAttribute("aria-label", "快速記錄飲食");
   host.innerHTML = `
-    <button type="button" data-msj-quick="yesterday">複製昨日</button>
+    <button type="button" data-msj-quick="yesterday">複製整天</button>
     <button type="button" data-msj-quick="recent">最近一餐</button>
     <p class="msj-diary-quick-note" role="status" aria-live="polite" hidden></p>`;
   const tray=overview.querySelector('.meal-shortcuts');
@@ -25,7 +25,7 @@ export function mountDiaryQuickActions() {
     const action = button.dataset.msjQuick;
     const target = diary.querySelector(action === "yesterday" ? "#diaryCopyYesterday" : "#diaryCopyRecent");
     if (!target || target.disabled) return inform("資料載入中，請稍後再試。");
-    if (target.hidden) return inform("請先選擇今天或過去的日期，再複製昨日餐點。");
+    if (target.hidden) return inform("資料載入中，請稍後再試。");
     target.click();
   });
 }

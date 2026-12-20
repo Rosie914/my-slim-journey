@@ -1,3 +1,5 @@
+import {slotButtons} from './meal-flow.mjs';
+import {homeQuickMealType} from "./home-quick-route.mjs";
 import {summarizeDay,shiftDate} from './activity-dedupe.js';
 
 const h = v => String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
@@ -23,24 +25,26 @@ export function mountDailyQuickActions({db,uid,selectedDate,onSaved,goWeight,goM
   const home=document.querySelector('.home-dashboard');if(!home)return;
   let host=home.querySelector('#msjDailyQuick');if(host)return;
   host=document.createElement('section');host.id='msjDailyQuick';host.className='card msj-daily-quick';
+  const missing=home.querySelector('[data-meal-slots]')?.dataset.mealSlots.split(',')||[];
+  const shortcuts=typeof goMeal==='function'?slotButtons(missing,selectedDate,today(),mealTypes,true):'';
   host.innerHTML=`<div class="msj-quick-title"><h2>快速記錄</h2></div>
     <div class="msj-quick-grid"><button type="button" data-quick="meal"><span aria-hidden="true">🥐</span><b>記錄飲食</b><small>最近／常吃食物</small></button>
     <button type="button" data-quick="workout"><svg class="msj-quick-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="9" width="5" height="14" rx="1.5"/><rect x="23" y="9" width="5" height="14" rx="1.5"/><path d="M9 13h14M9 19h14M4 13H2v6h2m24-6h2v6h-2"/></svg><b>記錄運動</b><small>最近／新增運動</small></button>
     <button type="button" data-quick="weight"><svg class="msj-quick-icon" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="24" height="24" rx="5"/><path d="M10 12a6 6 0 0 1 12 0v2H10zm6 0 2-3M11 23h2m6 0h2"/></svg><b>記錄體重</b><small>立即填寫</small></button></div>
-    <p class="msj-quick-hint">快速複製前會確認日期與內容，不會直接重複新增。</p>`;
+    ${shortcuts}<p class="msj-quick-hint" role="status" hidden></p>`;
   const anchor=home.querySelector('.home-nutrition');if(anchor)anchor.insertAdjacentElement('afterend',host);else home.prepend(host);
   let busy=false;
   host.addEventListener('click',async event=>{
-    const button=event.target.closest('[data-quick]');if(!button||busy)return;
+    const button=event.target.closest('[data-quick]');if(!button||busy||!home.isConnected)return;
     if(button.dataset.quick==='weight'){goWeight?.();return;}
     busy=true;button.disabled=true;
     try{
-      if(button.dataset.quick==='meal'){if(typeof goMeal==='function')await goMeal();else await previewMeals();}
+      if(button.dataset.quick==='meal'){if(typeof goMeal==='function')await goMeal(homeQuickMealType(button.dataset.quickMealType),selectedDate);else await previewMeals();}
       else if(button.dataset.quick==='workout')await goActivity(selectedDate);
     }catch(error){showError(error?.message||'讀取失敗，請重試。');}
     finally{busy=false;button.disabled=false;}
   });
-  function showError(message){const note=host.querySelector('.msj-quick-hint');if(note)note.textContent=message;}
+  function showError(message){const note=host.querySelector('.msj-quick-hint');if(note){note.hidden=false;note.textContent=message;}}
   async function previewMeals(){
     // One food entry point for all meal types: history and user-curated favorites.
     // Never silently record a planned or future meal as food already eaten.

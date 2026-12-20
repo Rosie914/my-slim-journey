@@ -43,8 +43,11 @@ export function showBreakfast(host,ideas,onSelect,title="早餐常搭配"){
   for(const idea of ideas){
     const b=document.createElement('button');b.type='button';b.dataset.breakfast='';
     const label=document.createElement('span'),name=document.createElement('b'),meta=document.createElement('small');
-    name.textContent=idea.items.map(x=>x.food_name).join(' ＋ ');
-    meta.textContent=(idea.days>1?'近 4 週吃過 '+idea.days+' 天':'最近吃過')+' · '+energy(idea.items);
+    name.textContent=idea.items.map(x=>x.food_name).join(' ＋ ')+
+      (idea.items.length===1&&idea.items[0].quantity?' · '+idea.items[0].quantity:'');
+    const reason=idea.same>=2?'近 4 個週'+idea.weekday+'吃過 '+idea.same+' 次':
+      idea.days>1?'近 4 週吃過 '+idea.days+' 天':'最近吃過';
+    meta.textContent=reason+' · '+energy(idea.items);
     const plus=document.createElement('i');plus.textContent='＋';plus.setAttribute('aria-hidden','true');
     label.append(name,meta);b.append(label,plus);b.onclick=()=>onSelect(idea.items);host.append(b);
   }
