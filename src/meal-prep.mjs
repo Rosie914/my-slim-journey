@@ -6,13 +6,16 @@ const tidy=n=>Math.round(n*10000)/10000;
 const dayMs=86400000;
 const energy=foods=>foods.some(x=>x.calories==null)?'熱量待補':Math.round(foods.reduce((t,x)=>t+Number(x.calories),0))+' kcal';
 
-// Rank actual breakfasts by distinct days. Keep one complete, recent example
+// Rank meals of the selected type by distinct days. Keep one complete, recent example
 // per combination rather than merging portions or items from different meals.
 export function breakfastIdeas(history,selected,today){
+  return mealIdeas(history,selected,today,'breakfast');
+}
+export function mealIdeas(history,selected,today,type){
   const before=Date.parse(selected<today?selected:today);
   const groups=new Map();
   for(const meal of history){
-    if(meal.meal_type!=='breakfast'||meal.source==='planned')continue;
+    if(meal.meal_type!==type||meal.source==='planned')continue;
     const at=Date.parse(meal.eaten_at);
     if(!Number.isFinite(at))continue;
     const date=localDay.format(at),age=(before-Date.parse(date))/dayMs;
@@ -33,10 +36,10 @@ export function breakfastIdeas(history,selected,today){
     .map(g=>({items:g.items,days:g.days.size}));
 }
 
-export function showBreakfast(host,ideas,onSelect){
+export function showBreakfast(host,ideas,onSelect,title="早餐常搭配"){
   host.replaceChildren();
   if(!ideas.length)return;
-  const head=document.createElement('strong');head.textContent='早餐常搭配';host.append(head);
+  const head=document.createElement('strong');head.textContent=title;host.append(head);
   for(const idea of ideas){
     const b=document.createElement('button');b.type='button';b.dataset.breakfast='';
     const label=document.createElement('span'),name=document.createElement('b'),meta=document.createElement('small');
@@ -45,6 +48,14 @@ export function showBreakfast(host,ideas,onSelect){
     const plus=document.createElement('i');plus.textContent='＋';plus.setAttribute('aria-hidden','true');
     label.append(name,meta);b.append(label,plus);b.onclick=()=>onSelect(idea.items);host.append(b);
   }
+}
+
+// Return original indexes so a search cannot redirect an action to a different combo.
+export function findCombos(combos,query){
+  const word=normalizeFood(query);
+  return combos.map((combo,index)=>({combo,index})).filter(({combo})=>
+    !word||[combo.name,...combo.items.map(i=>i?.food_name)].some(v=>normalizeFood(v).includes(word))
+  ).sort((a,b)=>b.index-a.index);
 }
 
 function scaled(item,ratio){
