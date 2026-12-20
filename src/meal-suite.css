@@ -660,3 +660,60 @@
  #app #diaryDialog .recall-controls select{font-size:13px}
  #app .recall-metrics>*{font-size:13px}
 }
+
+/* The default calendar remains a compact record view. */
+#app #diaryModes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#f4ede8;padding:3px;border-radius:15px;margin-top:6px;gap:3px}
+#app #diaryModes button{min-width:0;padding:5px 2px;min-height:36px;font-size:13px;font-weight:500;border:0;border-radius:12px;color:#786159;background:transparent;box-shadow:none}
+#app #diaryModes button[aria-pressed=true]{background:#fffdfa;color:#4c665b;font-weight:650;box-shadow:0 1px 4px #58351e15}
+#app #diaryCalendarGrid .diary-day{min-width:0;line-height:1.15;min-height:43px;padding:1px 0 10px}
+#app #diaryCalendarGrid .diary-day-detail{position:absolute;display:flex;align-items:center;justify-content:center;gap:4px;bottom:6px;left:0;right:0}
+#app #diaryCalendarGrid .diary-date-dot{position:static;display:block;flex:none}
+#app #diaryCalendarGrid:not([data-mode=records]) .diary-day-detail{bottom:4px}
+#app #diaryCalendarGrid:not([data-mode=records]) .diary-day{padding-bottom:13px;min-height:46px}
+#app #diaryCalendarGrid .diary-day-detail small{padding:0;font:600 10px/1.1 system-ui,sans-serif;letter-spacing:-.2px;font-variant-numeric:tabular-nums;color:#466b5d}
+#app #diaryCalendarGrid .diary-day[aria-pressed=true] small{color:white}
+#app #diaryCalendarGrid .diary-day-detail:has(small) .planned{position:absolute;bottom:29px;right:4px;width:4px;height:4px}
+#app #diaryLegend{font-size:12px;margin:3px 0 0;line-height:1.55;font-variant-numeric:tabular-nums}
+#app #diaryBatchBar{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin:7px 0 2px;flex-wrap:wrap}
+#app #diaryBatchBar button,#app #diaryDialog [data-select-all],#app #diaryDialog [data-manage-combos]{background:#f7eee9;border:none;color:#77554b;font-size:13px;font-weight:600;min-height:38px;min-width:0;width:auto;padding:6px 12px;box-shadow:none;border-radius:14px}
+#app #diaryBatchBar #diaryBatchUndo{margin-right:auto;background:#eef5f0;color:#456459}
+#app #diaryDialog .diary-batch{color:var(--ink);display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#app #diaryDialog .diary-batch :is(div,label,select,button,input){box-sizing:border-box;min-width:0;margin:0}
+#app #diaryDialog .batch-head{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:14px}
+#app #diaryDialog .batch-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#app #diaryDialog .batch-options label{font-size:13px;display:grid;gap:6px;color:#806b60}
+#app #diaryDialog .batch-options label:only-child{grid-column:1/-1}
+#app #diaryDialog .batch-options select{border-radius:12px;width:100%;min-height:44px;padding:5px;border:1px solid var(--line);font-size:15px;color:var(--ink);background:#fff}
+#app #diaryDialog .batch-list{display:grid;gap:7px}
+#app #diaryDialog .batch-list label{display:flex;gap:10px;align-items:center;cursor:pointer;border:1px solid var(--line);background:white;border-radius:15px;padding:12px}
+#app #diaryDialog .batch-list label:has(:checked){background:#f1f6f2;border-color:#b0cbbd}
+#app #diaryDialog .batch-list input{accent-color:var(--sage);appearance:auto;flex:0 0 21px;height:21px;min-height:21px;width:21px;padding:0}
+#app #diaryDialog .batch-list span{display:grid;gap:3px;font-size:14px;line-height:1.5;min-width:0;overflow-wrap:anywhere}
+#app #diaryDialog .batch-list small{font-size:12px;color:#76665e}
+#app #diaryDialog .batch-list em{color:#3e6758;font-style:normal;font-size:13px;font-weight:650}
+#app #diaryDialog .batch-list em:empty{display:none}
+#app #diaryDialog .batch-apply{position:sticky;bottom:0;padding:8px 0;background:var(--paper)}
+#app #diaryDialog [data-apply-batch]{min-height:46px;width:100%;font-size:15px;background:var(--sage);color:white;border:none;border-radius:16px;box-shadow:none}
+#app #diaryDialog [data-apply-batch]:disabled{cursor:default;background:#f3eeea;color:#826f67;opacity:1}
+#app #diaryDialog [data-manage-combos]{font-size:12px;padding:5px 9px;min-height:35px}
+#app #diaryDialog .ms-smart-combos{scroll-margin-top:74px}
+#app #diaryDialog [data-combos]{display:grid;gap:8px;grid-template-columns:minmax(0,1fr);margin:5px 0 10px}
+#app #diaryDialog .combo-card{min-width:0;padding:0 11px;border-radius:15px;background:white;border:1px solid var(--line);margin:0}
+#app #diaryDialog .combo-card summary{display:grid;gap:3px;grid-template-columns:minmax(0,1fr) 18px;align-items:center;padding:11px 0;color:var(--ink);font-size:14px;line-height:1.45;cursor:pointer;overflow-wrap:anywhere}
+#app #diaryDialog .combo-card summary::-webkit-details-marker{display:none}
+#app #diaryDialog .combo-card summary:after{content:'⌄';grid-area:1/2/3/3;text-align:center;color:#8c756b}
+#app #diaryDialog .combo-card[open] summary:after{content:'⌃'}
+#app #diaryDialog .combo-card small{color:#566c61;font-size:12px}
+#app #diaryDialog .combo-card p{font-size:13px;line-height:1.6;overflow-wrap:anywhere;color:#775f55;margin:0 0 10px}
+#app #diaryDialog .combo-card [role=status]:not(:empty){display:block;padding:0 0 12px;color:#8e4d45}
+#app #diaryDialog .combo-options{display:grid;grid-template-columns:1.25fr 1.2fr .84fr;gap:4px}
+#app #diaryDialog [data-combos] button{width:auto;box-sizing:border-box;min-width:0;box-shadow:none;margin:0;padding:5px 3px;min-height:42px;font-size:13px;background:var(--milk);color:var(--ink);border-radius:12px;border:0}
+#app #diaryDialog [data-combos] [data-combo]{background:#eaf3ed;color:#416459}
+#app #diaryDialog [data-combos] [data-combo-delete]{color:#9c4e49;background:#fff3ef}
+#app #diaryDialog :is(.combo-rename,.combo-removed){display:grid;grid-template-columns:minmax(0,1fr) 56px;gap:6px;align-items:center;margin:9px 0 12px;font-size:13px;overflow-wrap:anywhere}
+#app #diaryDialog .combo-rename input{min-width:0;width:100%;padding:7px 9px;margin:0;box-sizing:border-box;border:1px solid var(--line);font-size:16px;color:var(--ink);height:42px;border-radius:12px}
+@media(max-width:360px){
+  #app #diaryDialog .batch-options select{font-size:13px;padding:3px}
+  #app #diaryDialog [data-combos] button{font-size:12px;padding:4px 1px}
+  #app #diaryCalendarGrid .diary-day-detail small{font-size:9px}
+}
