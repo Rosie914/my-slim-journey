@@ -46,9 +46,14 @@ function activityCalendar(month,selected,today,records,recordLabel='有運動紀
 export async function initAnalytics(db,uid,tab,profile={},config={}){
  const initialDate=/^\d{4}-\d{2}-\d{2}$/.test(config.selectedDate||"")?config.selectedDate:localDate();
  if(tab==='weight'){
+  function refreshTrend(){
+   if(calendar.isConnected)$('anWeightTrend')?.dispatchEvent(new CustomEvent('measurement-change',{detail:selected}));
+  }
   function syncWeightDate(){
    form.elements.logged_at.value=selected;
+   const previous=$('measureDate').dateTime;
    $('measureDate').dateTime=selected;
+   if(previous!==selected)refreshTrend();
    $('measureDate').textContent=selected.replaceAll('-','/');
    $('anWeightDayTitle').textContent=selected===today?'今日體重':'體重紀錄';
   }
@@ -108,14 +113,14 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    try{
     const query=form.dataset.editId?db.from('weight_logs').update(payload).eq('id',form.dataset.editId).eq('user_id',uid):db.from('weight_logs').insert(payload);
     const {error}=await query;if(error)throw error;
-    delete form.dataset.editId;form.reset();selected=date;month=date.slice(0,7);syncWeightDate();form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='體重紀錄已儲存。';await loadMonth();
+    delete form.dataset.editId;form.reset();selected=date;month=date.slice(0,7);syncWeightDate();form.querySelector('[type="submit"]').textContent='儲存體重';$('anWeightCancel').hidden=true;status.textContent='體重紀錄已儲存。';refreshTrend();await loadMonth();
    }catch(error){status.textContent=`儲存失敗：${error.message}`}
    finally{saving=false;submit.disabled=false;if(!form.dataset.editId)submit.textContent='儲存體重'}
   };
   history.onclick=async event=>{
    const edit=event.target.closest('.an-edit-weight'),remove=event.target.closest('.an-delete-weight');
    if(edit){const item=list.find(entry=>String(entry.id)===edit.dataset.id);if(!item)return;form.dataset.editId=item.id;form.elements.weight_kg.value=item.weight_kg;form.elements.body_fat_pct.value=item.body_fat_pct??"";syncWeightDate();form.querySelector('[type="submit"]').textContent='儲存修改';$('anWeightCancel').hidden=false;status.textContent=`正在編輯 ${fmt(item.weight_kg)} kg`;form.scrollIntoView({behavior:'smooth',block:'nearest'});return}
-   if(remove){if(!confirm('確定刪除這筆體重紀錄？'))return;remove.disabled=true;try{const {error}=await db.from('weight_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid);if(error)throw error;status.textContent='體重紀錄已刪除。';await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{remove.disabled=false}}
+   if(remove){if(!confirm('確定刪除這筆體重紀錄？'))return;remove.disabled=true;try{const {error}=await db.from('weight_logs').delete().eq('id',remove.dataset.id).eq('user_id',uid);if(error)throw error;status.textContent='體重紀錄已刪除。';refreshTrend();await loadMonth()}catch(error){status.textContent=`刪除失敗：${error.message}`}finally{remove.disabled=false}}
   };
   await loadMonth();
  }

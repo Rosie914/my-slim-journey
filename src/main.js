@@ -44,7 +44,7 @@ import { setupInstallGuide, mountInstallGuide } from "./install-guide.mjs";
 import "./install-guide.css";
 import { renderSetupGuide, mountReleaseInfo } from "./release-guide.mjs";
 import "./release-guide.css";
-import { trendLineChart, goalProgress, mountWeightTrends } from "./trend-charts.js";
+import { trendLineChart, goalProgress, mountWeightTrends, weekSummary } from "./trend-charts.js";
 
 if (!isNativeIOS()) setupInstallGuide();
 
@@ -92,6 +92,8 @@ function selectChartPoint(node) {
   if(!label)return;
   graph.querySelectorAll('[data-chart-point]').forEach(p=>p.setAttribute('aria-pressed',String(p===node)));
   label.textContent=node.getAttribute('data-chart-point')||'';
+  const points=graph.querySelectorAll('[data-chart-point]');
+  for(const b of graph.querySelectorAll('[data-step]'))b.disabled=node===points[b.dataset.step==='1'?points.length-1:0];
 }
 // Mobile browsers can retarget a tap to an adjacent narrow SVG button.
 // Resolve the original coordinates, but wait for a click to exclude scrolling.
@@ -890,7 +892,7 @@ function renderHomeWeight(stage, current, start, weights, date) {
   return `<section class="card home-weight msj-tap-card">
     <div class="home-row"><h2>體重進度</h2><span class="msj-card-hint">查看趨勢 ›</span></div>
     <div class="home-row home-energy"><div>
-      <span class="home-note">${date === homeDate.format(new Date()) ? "最新體重" : "截至所選日體重"}</span>
+      <span class="home-note">${weights?.size ? [...weights.keys()][0].slice(5).replace('-','/')+' 體重' :current!=null&&weights?'較早的體重':'截至所選日體重'}</span>
       <div class="home-number">${current === null ? "—" : current.toFixed(1)} <small>kg</small></div>
     </div>${target !== null ? `<div class="home-energy-side"><span class="home-note">階段目標</span><b>${target} kg</b></div>` : ""}</div>
     ${showProgress ? homeMeter("體重目標進度", progress, "lavender", `${current.toFixed(1)} kg，目標 ${target} kg`) : ""}
@@ -898,9 +900,9 @@ function renderHomeWeight(stage, current, start, weights, date) {
       <div><dt>距離目標</dt><dd>${distance === null ? "—" : distance === 0 ? "已達目標" : distance.toFixed(1) + " kg"}</dd></div>
       <div><dt>目標日期</dt><dd>${escapeHTML(stage.target_date.replaceAll("-", "/"))}</dd></div>
     </dl>`}
-    <div class="msj-home-chart-heading"><h3>最近 7 天體重變化</h3><span>kg</span></div>
+    <details class="home-details week-details"><summary>${weights===null?'體重暫時無法讀取':weekSummary(points,' kg')}</summary>
     ${weights === null ? '<p class="home-note">體重紀錄暫時無法載入。</p>' : trendLineChart(points,{unit:'kg',label:'最近七天體重',color:'#a795c6',target})}
-    <button type="button" data-tab="weight" class="msj-stretch-link" aria-label="查看體重與體脂趨勢"></button>
+    </details><button type="button" data-tab="weight" class="msj-stretch-link" aria-label="查看體重與體脂趨勢"></button>
   </section>`;
 }
 
@@ -917,11 +919,11 @@ function renderHomeBodyFat(fats, date, fatBaseline) {
   const target = profile?.target_body_fat_pct == null ? null : Number(profile.target_body_fat_pct);
   const earliest = fatBaseline;
   return `<section class="card msj-home-fat msj-tap-card"><div class="msj-home-fat-head"><h2>體脂進度</h2><span class="msj-card-hint">查看趨勢 ›</span></div>
-    <div class="msj-home-fat-stats"><div><span>最近體脂</span><strong>${current == null ? '—' : current.toFixed(1)+'%'}</strong></div><div><span>目標體脂</span><strong>${target == null ? '未設定' : target.toFixed(1)+'%'}</strong></div></div>
+    <div class="msj-home-fat-stats"><div><span>${current==null?'近 7 天體脂':([...fats.keys()][0].slice(5).replace('-','/')+' 體脂')}</span><strong>${current == null ? '—' : current.toFixed(1)+'%'}</strong></div><div><span>目標體脂</span><strong>${target == null ? '未設定' : target.toFixed(1)+'%'}</strong></div></div>
     ${fatBaseline === undefined ? '<p class="home-note">體脂起點暫時無法讀取。</p>' : goalProgress(earliest,current,target,'個百分點')}
-    <p class="msj-home-chart-title">最近 7 天體脂變化</p>${fats === null ? '<p class="home-note">體脂紀錄暫時無法載入。</p>' : trendLineChart(points,{unit:'%',label:'最近七天體脂',color:'#d5a2b8',target})}
+    <details class="home-details week-details"><summary>${fats===null?'體脂暫時無法讀取':weekSummary(points,'%')}</summary>${fats === null ? '<p class="home-note">體脂紀錄暫時無法載入。</p>' : trendLineChart(points,{unit:'%',label:'最近七天體脂',color:'#d5a2b8',target})}
     <p class="msj-trend-foot">體脂計讀數容易受水分影響，建議觀察長期趨勢。</p>
-    <button type="button" data-tab="weight" class="msj-stretch-link" aria-label="查看體脂與體重趨勢"></button></section>`;
+    </details><button type="button" data-tab="weight" class="msj-stretch-link" aria-label="查看體脂與體重趨勢"></button></section>`;
 }
 
 function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, fatBaseline, weightAsOfDate) {
@@ -1379,6 +1381,7 @@ async function showApp() {
       if (currentTab === next) {openTarget();return;}
       if (next === "settings") settingsReturnTab = currentTab;
       if (button.closest(".home-dashboard") && next === "coach") coachDeepLinkDate = overviewDate || homeDate.format(new Date());
+      if (button.closest(".home-dashboard") && next === "weight") weightDeepLink=overviewDate||homeDate.format(new Date());
       if (button.closest(".home-dashboard") && next === "activity") {
         activityDeepLink = overviewDate || homeDate.format(new Date());
       }

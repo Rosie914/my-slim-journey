@@ -42,3 +42,15 @@
 .msj-trend-summary .msj-trend-selected::first-line{color:var(--journey-lilac-ink,#5f5064);font-size:20px;font-weight:700;line-height:1.25}
 .msj-trend-section+.msj-trend-section .msj-trend-selected::first-line{color:var(--journey-rose-ink,#725a64)}
 @media(max-width:360px){.msj-trend-metric small{font-size:11px;column-gap:6px}.msj-trend-summary .msj-trend-selected::first-line{font-size:18px}}
+
+#app .week-details{border-top:1px solid #eee7e2;margin:12px 0 -5px;padding:0;position:relative;z-index:2}
+#app .week-details summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;font-size:13px;color:#77635b;cursor:pointer;list-style:none}
+#app .week-details summary::-webkit-details-marker{display:none}
+#app .week-details summary:after{content:'⌄';font-size:17px}
+#app .week-details[open] summary:after{transform:rotate(180deg)}
+#app .trend-values{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px 12px;padding:10px 12px;border-radius:12px;background:#f6f2ee;color:#715b50;font-size:13px}
+#app .step-readout{display:flex;align-items:center;gap:3px;max-width:100%;margin-left:auto}
+#app .step-readout .msj-trend-selected{min-width:72px;text-align:center}
+#app .step-readout button{padding:0;min-width:38px;width:38px;min-height:44px;font-size:23px;border:0;color:#71574f;background:#f7efea;border-radius:15px}
+#app .step-readout button:disabled{opacity:.38}
+#app .msj-trend-heading span{font-variant-numeric:tabular-nums}

@@ -593,3 +593,29 @@
 #app #diaryDialog .ms-smart-combos{min-width:0;display:block;padding:0 4px}
 #app #diaryDialog .ms-combo-row button:first-child{min-width:0;overflow-wrap:anywhere;white-space:normal}
 #app #diaryDialog .ms-combo-row button:last-child{flex:none}
+
+#app #diaryDialog .msj-photo-queue{min-width:0;color:#6b564b;background:#fcf7f2;border:1px solid #eee1d7;border-radius:16px;padding:10px 12px}
+#app #diaryDialog .review-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#app #diaryDialog .review-photos>div{display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;border-radius:12px;background:#fff;min-width:0}
+#app #diaryDialog .review-photos img{display:block;width:100%;height:84px;object-fit:cover;border-radius:0}
+#app #diaryDialog .review-photos img[hidden]{display:none}
+#app #diaryDialog .review-photos button{margin:0;min-width:0;width:100%;min-height:44px;color:#6e574b;background:transparent;border:none;border-radius:0;padding:3px;font-size:13px}
+#app #diaryDialog .review-photos [aria-pressed=true]{background:#e3eee7;color:#3a6250}
+#app #diaryDialog .photo-privacy{display:flex;align-items:center;gap:7px;min-height:44px;color:#745749;font-size:13px}
+#app #diaryDialog .photo-privacy input{appearance:auto;min-height:18px;width:18px;height:18px;margin:0;accent-color:#688574}
+#app #diaryDialog .msj-photo-queue small{color:#75625b;font-size:12px;line-height:1.5}
+#app #diaryDialog [data-fix-item],#app #diaryDialog [data-undo-correct]{color:#715648;background:#f9eee6;border:0;font-size:13px;border-radius:12px;padding:5px 10px;min-height:40px;margin-top:5px;width:auto}
+#app #diaryDialog [data-undo-correct]:not([hidden]){display:block;background:#eaf2eb;color:#416151;margin:6px 0 10px}
+#app #diaryDialog dialog.meal-review-popup{box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(390px,calc(100vw - 30px));height:fit-content;max-height:80dvh;overflow:auto;padding:18px;color:#554940;background:#fffdfa;border:none;border-radius:22px;box-shadow:0 12px 42px #5c413d22}
+#app #diaryDialog dialog.meal-review-popup::backdrop{background:#43383261}
+#app #diaryDialog .meal-review-popup form{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;margin:0;padding:0}
+#app #diaryDialog .meal-review-popup h3{font-size:17px;margin:0;color:#654c42}
+#app #diaryDialog .meal-review-popup p{font-size:14px;color:#6b554c;overflow-wrap:anywhere;margin:0 0 9px}
+#app #diaryDialog .meal-review-popup input{box-sizing:border-box;width:100%;margin:0;min-width:0;font-size:16px;border:1px solid #e4d5ca;padding:10px;border-radius:12px}
+#app #diaryDialog .change-list{display:grid;gap:8px;max-height:46dvh;overflow:auto}
+#app #diaryDialog .change-list section{display:grid;gap:4px;overflow-wrap:anywhere;font-size:14px;padding:12px;line-height:1.5;border-radius:15px;background:#f8f4ee}
+#app #diaryDialog .change-list small{font-size:12px;color:#77645a}
+#app #diaryDialog .change-list b{color:#445f53}
+#app #diaryDialog .meal-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#app #diaryDialog .meal-review-actions button{min-width:0;padding:5px;min-height:45px;background:#f6eee8;color:#73554b;border:none;border-radius:14px;margin:0;font-size:14px}
+#app #diaryDialog .meal-review-actions [type=submit]{color:white;background:#637d70}
