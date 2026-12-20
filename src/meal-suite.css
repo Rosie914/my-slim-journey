@@ -510,3 +510,35 @@
 #app #diaryDialog .edit-picker p{font-size:13px;color:var(--muted)}
 #app #diaryDialog .edit-picker p:empty{display:none}
 #app #diaryDialog .meal-edit [type=submit]{z-index:1}
+
+/* Recent breakfast combinations and shared dishes */
+#app #diaryDialog [data-breakfast-ideas]{border-radius:17px;background:#f7eee7;padding:11px 13px;min-width:0}
+#app #diaryDialog [data-breakfast-ideas] strong{display:block;color:#835d51;font-size:13px;margin-bottom:2px}
+#app #diaryDialog [data-breakfast]{display:flex;width:100%;align-items:center;gap:9px;justify-content:space-between;min-height:54px;margin:0;padding:7px 0;color:var(--ink);background:none;text-align:left;border:none;box-shadow:none;border-radius:0}
+#app #diaryDialog [data-breakfast]+[data-breakfast]{border-top:1px solid #eadad0}
+#app #diaryDialog [data-breakfast] span{min-width:0;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+#app #diaryDialog [data-breakfast] b{font-size:15px;font-weight:550}
+#app #diaryDialog [data-breakfast] small{display:block;color:#795f58;font-size:12px;font-weight:400}
+#app #diaryDialog [data-breakfast] i{font:18px/32px sans-serif;text-align:center;flex:0 0 32px;border-radius:50%;background:#fffaf7;color:var(--cocoa)}
+#app #diaryDialog [data-prep]{margin:6px 0;scroll-margin-top:84px;min-width:0}
+#app #diaryDialog [data-prep] button{background:#f3f5ee;color:var(--sage);border:0;box-shadow:none;margin:0;min-height:40px;line-height:1.3;font-size:14px;padding:6px;border-radius:12px}
+#app #diaryDialog [data-prep] [data-prep-toggle]{width:100%;background:#f0f5f1}
+#app #diaryDialog [data-prep-toggle]::after{content:'　⌄'}
+#app #diaryDialog [data-prep].is-splitting{background:#f4f7f3;padding:6px 10px 12px;border-radius:15px}
+#app #diaryDialog .is-splitting [data-prep-toggle]::after{content:'　⌃'}
+#app #diaryDialog .is-splitting [data-prep-toggle]{background:transparent;color:var(--cocoa)}
+#app #diaryDialog [data-prep] p,#app #diaryDialog [data-prep-info]{display:block;margin:0;color:var(--sage);font-size:13px;line-height:1.6}
+#app #diaryDialog .prep-presets{margin:8px 0;display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:4px}
+#app #diaryDialog .prep-presets button{font-size:13px;padding:5px 1px;background:white;color:var(--sage);font-weight:500}
+#app #diaryDialog .prep-presets button[aria-pressed=true]{background:var(--sage);color:white}
+#app #diaryDialog .prep-rows>div{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 40px 56px 40px;gap:2px;padding:5px 0;font-size:14px;color:var(--ink)}
+#app #diaryDialog .prep-rows b{text-align:center;font-weight:550;font-size:14px}
+#app #diaryDialog .prep-rows small{display:block;font-size:12px;color:var(--sage)}
+#app #diaryDialog .prep-rows button{background:white;font-size:18px;padding:0;width:40px}
+#app #diaryDialog .prep-bar{display:flex;background:#fff;gap:2px;overflow:hidden;border-radius:7px;height:7px;margin:8px 0}
+#app #diaryDialog .prep-bar i{background:#709685}
+#app #diaryDialog .prep-bar i:nth-child(2){background:#d8b49f}
+#app #diaryDialog .prep-bar i:nth-child(3){background:#a39bb5}
+#app #diaryDialog .prep-check{display:flex;align-items:center;gap:9px;min-height:44px;font-size:14px;color:var(--sage);line-height:1.45;margin:4px 0}
+#app #diaryDialog .prep-check input{appearance:auto;flex:0 0 21px;min-height:21px;width:21px;height:21px;accent-color:var(--sage);padding:0;margin:0}
+@media(max-width:355px){#app #diaryDialog .prep-presets button{font-size:12px}#app #diaryDialog .prep-rows>div{grid-template-columns:minmax(0,1fr) 38px 48px 38px;font-size:13px}#app #diaryDialog .prep-rows button{width:38px}}

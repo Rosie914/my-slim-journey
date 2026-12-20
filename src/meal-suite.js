@@ -1,3 +1,4 @@
+import {breakfastIdeas,showBreakfast,mountPrep} from './meal-prep.mjs';
 import {mountRepeat,repeatOverlap} from './meal-repeat.mjs';
 import {intakeState,makeBin,rememberDay} from './diary-actions.mjs';
 import {attachPortion,editPortions,pickerSuggestions,pantry,basis} from './meal-portion.mjs';
@@ -622,7 +623,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(JSON.stringify(job.meals)!==JSON.stringify(meals))throw Error('此筆餐點已排入同步；請先完成原本的同步。');
       return job;
     }
-    const job={id,owner:uid,createdAt:Date.now(),meals};
+    const job={id,owner:uid,createdAt:Date.now(),meals,lunchId:meals.length===2?crypto.randomUUID():null};
     localStorage.setItem(key,JSON.stringify(job)); // May throw: retain current draft if full.
     return job;
   }
@@ -642,10 +643,13 @@ export function initMealSuite(db, uid, config = {}) {
       const auth=await db.auth.getUser();
       if(auth.error||auth.data?.user?.id!==uid)throw Error('請以原帳號重新登入，再同步餐點。');
       for(const job of jobs) {
-        const {data,error}=await db.rpc('save_meal_once',{p_owner:uid,p_request_id:job.id,p_meals:job.meals});
+        const payload={p_owner:uid,p_request_id:job.id,p_meals:job.meals};
+        const {data,error}=job.lunchId
+          ?await db.rpc('msj_save_packed_lunch',{...payload,p_lunch_id:job.lunchId})
+          :await db.rpc('save_meal_once',payload);
         if(error||data?.ok!==true)throw Error('同步未確認；已保留原始餐點，請連線後重試。若持續失敗，請確認網路與登入狀態。');
         localStorage.removeItem(mealOutboxPrefix+job.id);
-        count++;
+        count+=job.meals.length;
       }
       if(count&&body.isConnected) refresh(`已同步 ${count} 筆餐點。`);
       drawMealSync();
@@ -843,7 +847,7 @@ export function initMealSuite(db, uid, config = {}) {
         <div data-photo-context hidden><label>照片補充（選填）<input data-photo-hint maxlength="500" placeholder="例：炒飯吃三分之一，水餃吃4顆"></label><p class="diary-note">請選不同菜色或輪次，避免重複。照片會先在裝置轉成縮小 JPEG，再傳送辨識及保存；AI 若已估算本人份量，請保留原份。</p></div><section data-scanner hidden><video data-scan-video muted playsinline autoplay></video><button type="button" data-stop-scan class="diary-link">停止掃描</button></section><section data-barcode-photo-panel hidden><small data-barcode-filename></small><p class="diary-note" data-barcode-photo-note>優先在裝置辨識，不會自動傳送照片。</p><button type="button" data-barcode-ai hidden>使用 AI 讀取條碼數字</button><button type="button" data-barcode-confirm hidden>確認條碼並查詢商品</button></section><div data-photo-preview class="msj-photo-queue" aria-live="polite" hidden></div><button type="button" data-photo-analyze hidden>辨識照片</button><button type="button" data-photo-drop-pending class="diary-link" hidden>取消尚未辨識的照片</button><details data-ai-diagnostics hidden><summary>最近辨識問題</summary><div data-ai-issue-list></div></details>
       </div>
       <p data-smart-status class="diary-note" role="status" aria-live="polite"></p><div class="ms-sync-panel"><small data-sync-status role="status"></small><button type="button" data-sync-retry class="diary-link" hidden>重試同步</button></div>
-      <section data-memory-review class="ms-memory-review" aria-label="確認食物記憶" hidden></section><section data-menu-results aria-label="菜單辨識結果" hidden></section><section data-smart-basket><div class="ms-v43-basket-head"><h3 tabindex="-1" data-basket-title>本餐清單</h3><button type="button" class="diary-link" data-more-food>＋ 加食物</button></div><p data-empty class="diary-note">點選食物右側的 ＋，可以連續新增。</p><div data-smart-items></div><small data-macros></small><details class="msj-review-summary" data-basket-review hidden><summary data-basket-review-title>營養核對</summary><p class="diary-note">以下只提醒可能的份量、標示或估算差異，不會自動修改紀錄。</p><div data-basket-review-list></div></details><details data-split><summary>整餐分食</summary><p class="diary-note">僅適用本餐清單每道菜的原始份量都是整盤或整鍋。套用會取代每項比例，不會再次相乘；單點飲料等請個別改回原份量。</p><div class="ms-grid"><label>整份共幾份<input type="number" data-total min="0.01" step="any" value="1"></label><label>我吃幾份<input type="number" data-eaten min="0.01" step="any" value="1"></label></div><button type="button" data-batch class="diary-link">套用到目前所有食物</button></details><details class="ms-v43-correction" data-correction-panel><summary>✦ AI 修正餐點</summary><p class="diary-note">只修正你指定的食物；先依目前實際食用量送出，不會再次分攤。</p><textarea data-correction rows="2" maxlength="450" placeholder="例如：雞腿去皮、飯只吃兩口">${esc(draft.correction||'')}</textarea><div class="ms-v43-correction-actions"><button type="button" data-correct>套用修正</button><button type="button" data-undo-correct hidden>還原上一步</button></div></details></section>
+      <section data-breakfast-ideas hidden aria-label="早餐建議"></section><section data-memory-review class="ms-memory-review" aria-label="確認食物記憶" hidden></section><section data-menu-results aria-label="菜單辨識結果" hidden></section><section data-smart-basket><div class="ms-v43-basket-head"><h3 tabindex="-1" data-basket-title>本餐清單</h3><button type="button" class="diary-link" data-more-food>＋ 加食物</button></div><p data-empty class="diary-note">點選食物右側的 ＋，可以連續新增。</p><div data-prep></div><div data-smart-items></div><small data-macros></small><details class="msj-review-summary" data-basket-review hidden><summary data-basket-review-title>營養核對</summary><p class="diary-note">以下只提醒可能的份量、標示或估算差異，不會自動修改紀錄。</p><div data-basket-review-list></div></details><details class="ms-v43-correction" data-correction-panel><summary>✦ AI 修正餐點</summary><p class="diary-note">只修正你指定的食物；先依目前實際食用量送出，不會再次分攤。</p><textarea data-correction rows="2" maxlength="450" placeholder="例如：雞腿去皮、飯只吃兩口">${esc(draft.correction||'')}</textarea><div class="ms-v43-correction-actions"><button type="button" data-correct>套用修正</button><button type="button" data-undo-correct hidden>還原上一步</button></div></details></section>
       <div class="ms-v73-filter" role="group" aria-label="篩選個人食物"><button type="button" data-personal-filter="all" aria-pressed="true">全部</button><button type="button" data-personal-filter="favorite" aria-pressed="false">常吃</button><button type="button" data-personal-filter="meal" aria-pressed="false">同餐別</button><button type="button" data-personal-filter="frequent" aria-pressed="false">常記錄</button><button type="button" data-jump-basket class="ms-v73-jump" disabled>本餐 0 項 ↑</button></div><section data-smart-results aria-label="食物搜尋結果"></section>
       <div class="ms-smart-manage"><button type="button" data-yesterday class="diary-link">加入昨天同餐</button><button type="button" data-manage class="diary-link">管理常吃食物</button></div>
       <section class="ms-smart-combos"><h3>我的常吃餐點組合</h3><div data-combos></div><button type="button" data-combo-save class="diary-link">將本餐存成組合</button><button type="button" data-combo-sync class="diary-link">啟用雲端同步</button><small data-combo-status>可選擇同步至帳號；未啟用前僅保留於此裝置。</small></section>
@@ -872,6 +876,13 @@ export function initMealSuite(db, uid, config = {}) {
     const live = () => root.isConnected && dialog.open && body.contains(root);
     const status = message => { if(live()) q('[data-smart-status]').textContent = message; };
     const removed=[];
+    const breakfast=q('[data-breakfast-ideas]');
+    const prep=mountPrep({root,list,saved:draft.prep,nextLabel:visibleDate(shiftDay(date,1)),update:updateBasket});
+    function showIdeas(){
+      breakfast.hidden=mealType!=='breakfast'||!!list.children.length||!!input.value.trim()||!!memoryReview||!breakfast.childElementCount;
+      const quick=q('[data-quick-meals]');
+      if(quick)quick.hidden=!breakfast.hidden;
+    }
     function drawMealState(){
       for(const b of root.querySelectorAll('[data-eaten-choice]')){
         b.setAttribute('aria-pressed',String((b.dataset.eatenChoice==='no')===isPlanned));
@@ -885,7 +896,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(mealType!==value)clearMemoryReview();
       mealType = value;
       root.querySelectorAll('[data-meal]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.meal===value)));
-      persist(); renderResults();
+      updateBasket(); renderResults();
     }
     function snapshot(row, original) {
       const getValue = key => row.querySelector(`[data-n="${key}"]`)?.value;
@@ -899,7 +910,7 @@ export function initMealSuite(db, uid, config = {}) {
         return strict ? readItem(row,original) : snapshot(row,original);
       });
     }
-    const controls = wrapper => Object.fromEntries(['mode','factor','base-count','eat-count','unit','share-total','share-own','package-size','remaining'].map(k=>[k,wrapper.querySelector(`[data-${k}]`).value]));
+    const controls = wrapper => ({shared:wrapper.querySelector("[data-share-pot]").checked,...Object.fromEntries(['mode','factor','base-count','eat-count','unit','share-total','share-own','package-size','remaining'].map(k=>[k,wrapper.querySelector(`[data-${k}]`).value]))});
     function positive(value) { const n=Number(value); if (!Number.isFinite(n)||n<=0) throw Error('份量必須大於 0'); return n; }
     function actual(wrapper, strict=false) {
       const row=wrapper.querySelector('.ms-item'), original=entries[Number(row.dataset.originalIndex)]||{};
@@ -917,7 +928,7 @@ export function initMealSuite(db, uid, config = {}) {
       for(const key of ['serving_weight_g',...keys]) if(result[key]!=null&&(!Number.isFinite(result[key])||result[key]<0))throw Error('營養或重量數值無效');
       return result;
     }
-    function draftData(){return {version:31,requestId,query:input.value,time:time.value,mealType,planned:isPlanned,items:currentItems(),portions:[...list.children].map(controls),hadPhoto:photoAttached||!!draft.hadPhoto,correction:q('[data-correction]')?.value||''};}
+    function draftData(){return {version:31,prep:prep.snapshot(),requestId,query:input.value,time:time.value,mealType,planned:isPlanned,items:currentItems(),portions:[...list.children].map(controls),hadPhoto:photoAttached||!!draft.hadPhoto,correction:q('[data-correction]')?.value||''};}
     function persist() {try{sessionStorage.setItem(draftKey,JSON.stringify(draftData()));}catch{}}
     // Cloud sync is opt-in, never a whole-list overwrite. Deletes leave tombstones.
     const comboCloudKey=`msj:combo-cloud:v1:${uid}`;
@@ -1051,17 +1062,22 @@ export function initMealSuite(db, uid, config = {}) {
       requestAnimationFrame(()=>{
         if(!live()||!row.isConnected)return;
         const top=dialog.querySelector('.diary-dialog-head').getBoundingClientRect().bottom;
-        dialog.scrollTop+=row.getBoundingClientRect().top-top-6;
+        const anchor=row===list.firstElementChild&&!focusField&&!prep.snapshot().enabled?q('[data-prep]'):row;
+        dialog.scrollTop+=anchor.getBoundingClientRect().top-top-6;
       });
     }
     function updateBasket() {
-      drawMealState();
+      drawMealState();showIdeas();
       const count = list.children.length;
       q('[data-smart-basket]').hidden = !count; q('[data-empty]').hidden = count>0;
       q('[data-count]').textContent = `本餐 ${count} 項`;
       const jump=q('[data-jump-basket]');jump.textContent=`本餐 ${count} 項 ↑`;jump.disabled=saving||!count;
       try {
-        const items=portioned();
+        const portion=prep.render(portioned()),items=portion.current;
+        if(portion.active){
+          q('[data-count]').textContent='我的這餐';
+          if(portion.lunch.length)q('[data-save]').textContent='儲存兩餐';
+        }
         const sum=key=>items.some(x=>x[key]==null||!Number.isFinite(Number(x[key])))?null:items.reduce((a,x)=>a+Number(x[key]),0);
         const checks=reviewBasket(items), panel=q('[data-basket-review]'), host=q('[data-basket-review-list]');
         panel.hidden=!checks.length; q('[data-basket-review-title]').textContent=`${checks.length} 項食物可再核對`;
@@ -1087,6 +1103,7 @@ export function initMealSuite(db, uid, config = {}) {
         <div data-panel="remaining" hidden><label>原份量剩下多少（%）<input type="number" data-remaining min="0" max="99.9" step="any" value="${esc(c.remaining)}"></label><div class="ms-leftover-buttons">${[0,25,50,75].map(n=>`<button type="button" data-leftover="${n}">剩 ${n}%</button>`).join('')}</div><small>以原始營養基準為 100%，若原始份量已是本人吃下的量，請勿再扣除。</small></div><div data-panel="multiple" hidden><label>原份量 × <input data-factor type="number" min="0.001" step="any" value="${esc(c.factor)}"></label></div><p data-portion-error class="diary-note" role="status" hidden></p></div>`;
       wrapper.querySelector('[data-mode]').value=['original','count','share','remaining','multiple'].includes(c.mode)?c.mode:'original';
       wrapper.querySelector('.ms-remove')?.remove();
+      prep.attach(wrapper,saved);
       wrapper.drawAmount=attachPortion(wrapper,()=>{invalidateUndo();updateItem(wrapper);updateBasket();});
       if(expanded&&base.nutrition_source==='manual'&&base.calories==null){
         const fields=wrapper.querySelector('details'),quantity=fields.querySelector('[data-n="quantity"]');
@@ -1159,7 +1176,7 @@ export function initMealSuite(db, uid, config = {}) {
     let visiblePersonal=[], personalFilter='all';
     function renderResults() {
       if(!live())return;
-      visiblePersonal=ranked();
+      showIdeas();visiblePersonal=ranked();
       const query=normalize(input.value), matchingRemote=remote.filter(entry=>entry.query===query);
       root.classList.toggle('meal-searching',!!query&&!memoryReview);
       const scaled=query&&personalFilter==='all'?pickerSuggestions(query,personal):[];
@@ -1172,6 +1189,10 @@ export function initMealSuite(db, uid, config = {}) {
       if(!live())return;
       personalLoading=false;
       personal=response.personal;personalError=response.personalError;
+      showBreakfast(breakfast,breakfastIdeas(response.recent,date,day()),items=>{
+        if(busy||saving||!live()||breakfast.hidden)return;
+        add(items);status('已帶入上次份量，確認後再儲存。');
+      });
       renderResults();
     }
     async function searchCatalog() {
@@ -1216,7 +1237,7 @@ export function initMealSuite(db, uid, config = {}) {
       const button=event.target.closest('button');if(!button||saving||busy)return;
       if(button.dataset.eatenChoice){
         if(future(date)&&button.dataset.eatenChoice==='yes')return;
-        isPlanned=button.dataset.eatenChoice==='no';drawMealState();persist();return;
+        isPlanned=button.dataset.eatenChoice==='no';updateBasket();return;
       }
       if(button.hasAttribute('data-undo-remove')){
         const prev=removed.pop();if(!prev)return;
@@ -1253,7 +1274,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(button.hasAttribute('data-reestimate')){const wrapper=button.closest('.ms-smart-item');if(!wrapper)return;void runLocked(async()=>{const item=actual(wrapper,true);if(!item.food_name||!String(item.quantity||'').trim())throw Error('請先確認食物名稱及實際份量。');if(!confirm('只重新估算這項食物目前實際吃下的份量？原有比例將以新估算的本人份量為基準，可還原。'))return;const before=draftData(),index=[...list.children].indexOf(wrapper);status('正在重新估算這項食物…');const {data}=await invokeAI('parse-meal-text',{text:`我實際吃了：${item.food_name}，份量 ${item.quantity}。只估算這一項食物，不再分攤。`,selectedDate:date});if(!Array.isArray(data?.items)||data.items.length!==1||(data.date&&data.date!==date))throw Error('未取得單項估算，原資料保留。');const result=data.items[0];if(!result?.food_name||!String(result.quantity||'').trim()||keys.slice(0,4).some(k=>typeof result[k]!=='number'||!Number.isFinite(result[k])||result[k]<0)||['serving_weight_g',...keys].some(k=>result[k]!=null&&(typeof result[k]!=='number'||!Number.isFinite(result[k])||result[k]<0)))throw Error('單項估算資料不完整，原資料保留。');undoCorrection=before;list.replaceChildren();before.items.forEach((old,i)=>append(i===index?{...result,nutrition_source:'ai_estimate',confidence:'low'}:old,i===index,i===index?{mode:'original'}:before.portions[i]));q('[data-undo-correct]').hidden=false;updateBasket();status('已重新估算單項本人份量，其他食物未更動。請核對名稱及份量；可於一句話修正區還原。');});return;}
       if(button.hasAttribute('data-barcode-confirm')){if(!confirmedBarcode)return;input.value=confirmedBarcode;input.oninput();q('[data-barcode-photo-panel]').hidden=true;barcodePhoto=null;confirmedBarcode=null;void searchCatalog();return;}
       if(button.hasAttribute('data-barcode-ai')){if(!barcodePhoto)return;void runLocked(async()=>{const {data}=await invokeAI('scan-food-package',{...await imagePayload(barcodePhoto,true),mode:'barcode'});displayBarcode(String(data?.barcode||''));});return;}
-      if(button.closest('.ms-smart-item')||button.matches('[data-batch],[data-manual],[data-label],[data-menu-add],[data-import-legacy]'))invalidateUndo();
+      if(button.closest('.ms-smart-item')||button.matches('[data-manual],[data-label],[data-menu-add],[data-import-legacy]'))invalidateUndo();
       if(button.hasAttribute('data-menu-analyze')){if(!menuFile)return status('請先選擇菜單照片。');void runLocked(async()=>{status('正在辨識菜單，尚未新增任何食物…');const {data,error}=await invokeAI('read-nutrition-label',{...await imagePayload(menuFile,true),mode:'menu'});if(error)throw error;if(!data?.success||!Array.isArray(data.items)||!data.items.length)throw Error(data?.error||'沒有讀到清楚的菜名。');menuCandidates=data.items.filter(item=>item?.food_name).slice(0,15).map(item=>({...clean(item),nutrition_source:'ai_estimate',confidence:'low'}));menuNote=String(data.note||'').slice(0,500);menuAdded.clear();drawMenu();q('[data-menu-preview]').hidden=true;menuFile=null;status('菜單已辨識，請選擇實際吃的菜，再確認份量。');});return;}
       if(button.hasAttribute('data-menu-clear')){menuCandidates=[];menuNote='';menuAdded.clear();drawMenu();return;}
       if(button.hasAttribute('data-menu-add')){const i=Number(button.dataset.menuAdd);if(menuAdded.has(i)||!menuCandidates[i])return;append(menuCandidates[i],true);menuAdded.add(i);updateBasket();revealFood(list.lastElementChild);drawMenu();status('已加入候選菜色，請確認實際吃了多少。');return;}
@@ -1302,7 +1323,6 @@ export function initMealSuite(db, uid, config = {}) {
       }
       if(button.dataset.pack){const w=button.closest('.ms-smart-item');try{const count=positive(w.querySelector('[data-package-size]').value);w.querySelector('[data-mode]').value='count';w.querySelector('[data-eat-count]').value=String(button.dataset.pack==='half'?count/2:count);updateItem(w);updateBasket();}catch(e){status('請先輸入整包有幾份。');}return;}
       if(button.dataset.quick){const w=button.closest('.ms-smart-item'), value=button.dataset.quick;const set=(k,v)=>w.querySelector(`[data-${k}]`).value=v;if(value==='original')set('mode','original');else if(value==='double'){set('mode','multiple');set('factor',2);}else{set('mode','share');set('share-total',({half:2,third:3,quarter:4})[value]);set('share-own',1);}updateItem(w);updateBasket();return;}
-      if(button.hasAttribute('data-batch')){try{const total=positive(q('[data-total]').value),own=positive(q('[data-eaten]').value);if(own>total)throw Error('食用份數不可超過總份數');if(!list.children.length)return status('請先加入食物。');if(!confirm('確認所有食物的原始營養都代表整盤或整鍋？這會取代各項原有的份量設定。'))return;for(const w of list.children){w.querySelector('[data-mode]').value='share';w.querySelector('[data-share-total]').value=total;w.querySelector('[data-share-own]').value=own;updateItem(w);}updateBasket();status('已套用等分比例；可個別調整各道菜。');}catch(e){status(e.message);}return;}
       if(button.hasAttribute('data-label')){append({food_name:input.value.trim(),quantity:'1 份',nutrition_source:'brand_label'},true,{mode:'count','base-count':'1','eat-count':'1',unit:'份'});input.value='';input.oninput();updateBasket();revealFood(list.lastElementChild,true);status('請填包裝每份的營養標示，再選你吃了幾份；不要填整包熱量又乘份數。');return;}
       if(button.hasAttribute('data-yesterday')){if(list.children.length&&!confirm('本餐已有食物。加入昨天同餐會附加到目前清單，請確認沒有重複。確定繼續？'))return;void runLocked(async()=>{const previous=shiftDay(date,-1);const {data,error}=await db.from('meals').select('meal_items(*)').eq('user_id',uid).eq('meal_type',mealType).neq('source','planned').gte('eaten_at',midnight(previous)).lt('eaten_at',midnight(date));if(error)throw error;const items=(data||[]).flatMap(meal=>meal.meal_items||[]);if(!items.length)return status('昨天這個餐別沒有紀錄。');add(items);});return;}
       if(button.hasAttribute('data-ai')){const text=input.value.trim();if(!text)return status('請先輸入飲食內容。');void runLocked(async()=>{if(personalLoading){status('正在讀取個人食物記憶…');await personalReady;if(!live())return;}clearMemoryReview();const result=localParse(text);if(result.kind==='meal_mismatch')return status(`描述是${result.meal}，請先切換至相符餐別。`);if(result.kind==='matched'&&!personalError){finishLocal(result.items);return;}if(result.kind==='ambiguous'||result.kind==='matched'||result.groups.some(g=>g.candidates.length)){memoryReview={text,mealType,groups:result.groups,picks:result.groups.map(g=>g.candidates.length===1&&!g.incompatible&&!g.requireConfirmation&&!personalError?0:null)};drawMemoryReview();return status(personalError?'部分個人紀錄未載入，請核對現有候選。尚未呼叫 AI。':'請確認品牌與實際份量，尚未呼叫 AI。');}await recognizeText(text);});return;}
@@ -1328,16 +1348,25 @@ export function initMealSuite(db, uid, config = {}) {
         if(!time.value||!/^\d{2}:\d{2}$/.test(time.value))throw Error('請填寫用餐時間。');
         if(input.value.trim()&&!confirm('輸入框仍有尚未加入本餐的描述或搜尋文字。本次只會儲存清單中的食物，確定繼續？'))return;
         if(selectedFiles.length>analyzedFiles&&!confirm('仍有未辨識照片。本次只會儲存清單中的食物及第一張已成功辨識的照片（如有），確定繼續？'))return;
-        const items=portioned(true);if(!items.length)throw Error('請先新增食物。');
+        const {current:items,lunch,active,flags}=prep.plan(portioned(true));
+        if(!items.length)throw Error('請先新增食物。');
         if(items.length>100)throw Error('每餐最多 100 項食物。');
         if(items.some(item=>keys.slice(0,4).some(key=>item[key]==null)))throw Error('請補齊熱量、蛋白質、碳水及脂肪；未知值不可當成 0。可先保留草稿。');
         let path=null;const online=navigator.onLine!==false;
+        const packed=lunch.length?{meal_type:'lunch',source:'planned',eaten_at:new Date(shiftDay(date,1)+'T12:00:00+08:00').toISOString(),items:lunch}:null;
+        if(active){
+          const kcal=foods=>number.format(foods.reduce((s,x)=>s+x.calories,0));
+          const shared=items.filter((x,i)=>flags[i]).map(x=>x.food_name).join('、');
+          if(!confirm('確認以下是整鍋份量，尚未分食？\n'+shared+'\n我的這餐 '+kcal(items)+' kcal'+(packed?'\n'+visibleDate(shiftDay(date,1))+' 午餐 '+kcal(lunch)+' kcal · 未吃':'')))return;
+          if(packed&&online&&!await confirmOverlap(shiftDay(date,1),[packed]))return;
+        }
         const source=photoAttached?'ai_photo':items.some(item=>item.nutrition_source==='ai_estimate')?'ai_text':'manual';
         if(photoAttached&&photoFile){
           if(!online){if(!confirm('目前離線，將同步食物及營養紀錄，但不會保存原始照片。確定繼續？'))return;}
           else{path=`${uid}/${Date.now()}-${crypto.randomUUID()}.${photoFile.type.split('/')[1]}`;const {error}=await db.storage.from('meal-photos').upload(path,photoFile,{contentType:photoFile.type});if(error)throw error;}
         }
         const meals=[{meal_type:mealType,source:sourceFor(date,isPlanned?'planned':source),eaten_at:new Date(date+'T'+time.value+':00+08:00').toISOString(),photo_path:path,items}];
+        if(packed)meals.push(packed);
         try{enqueueMeal(requestId,meals);}catch(error){if(path)await db.storage.from('meal-photos').remove([path]).catch(()=>{});throw error;}
         // Clear drafts only after the immutable request is stored successfully.
         try{sessionStorage.removeItem(draftKey);localStorage.removeItem(offlineKey);}catch{}
