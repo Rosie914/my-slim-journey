@@ -619,3 +619,44 @@
 #app #diaryDialog .meal-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 #app #diaryDialog .meal-review-actions button{min-width:0;padding:5px;min-height:45px;background:#f6eee8;color:#73554b;border:none;border-radius:14px;margin:0;font-size:14px}
 #app #diaryDialog .meal-review-actions [type=submit]{color:white;background:#637d70}
+
+/* Diary tools and the read time belong together, outside the entry form. */
+#app #mealDiary .meal-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:0 0 14px}
+#app #mealDiary .meal-shortcuts button{min-height:44px;white-space:normal;padding:5px 2px;line-height:1.4}
+#app #mealDiary #diaryHistory{background:#edf4ee;color:#436552}
+#app #mealDiary .recall-sync{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:2px 0 4px}
+#app #mealDiary .recall-sync small{font-size:12px;color:#786458;line-height:1.4}
+#app #diaryRefresh{border:none;font-weight:550;font-size:13px;color:#755749;background:transparent;min-height:42px;min-width:62px;width:auto;padding:4px;white-space:nowrap;box-shadow:none}
+#app #mealDiary .recall-highlight{box-shadow:0 0 0 2px #adc6ae;border-radius:14px;background:#f1f6ef}
+#app #diaryDialog .recall-history{padding:0 2px;min-width:0}
+#app #diaryDialog .recall-controls{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#app #diaryDialog .recall-controls>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#app #diaryDialog .recall-controls :is(input,select){box-sizing:border-box;width:100%;min-width:0;max-width:100%;height:44px;padding:5px 9px;margin:0;border-radius:13px;color:#58483e;font-size:16px;background:white;border:1px solid #eaded4}
+#app #diaryDialog .recall-controls select{font-size:14px;padding:4px;background:#f8f3ee}
+#app #diaryDialog .recall-history [role=status]{font-size:12px;color:#775f54;margin:12px 0 3px}
+#app #diaryDialog .recall-results article{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;border-bottom:1px solid #efe7df;padding:9px 0}
+#app #diaryDialog .recall-results button{display:grid;gap:3px;white-space:normal;text-align:left;border:0;overflow-wrap:anywhere;min-height:44px;background:none;margin:0;color:#57483f;border-radius:13px;padding:5px 0;line-height:1.5;font-size:15px}
+#app #diaryDialog .recall-results small{font-size:12px;color:#80665c;font-weight:400}
+#app #diaryDialog .recall-results :is([data-reuse],[data-next],[data-reload]){place-items:center;background:#edf4ec;color:#466350;padding:4px 13px;font-size:14px}
+#app #diaryDialog .recall-results :is([data-next],[data-reload]){width:100%;margin:10px 0}
+#app .meal-patterns{border:1px solid #ebdfd5;border-radius:18px;padding:4px 14px;margin:12px 0;background:#fffdfa;min-width:0}
+#app .meal-patterns[open]{padding-bottom:12px}
+#app .meal-patterns summary{min-height:44px;line-height:44px;cursor:pointer;color:#724f40;font-weight:600;font-size:14px}
+#app .meal-patterns small,#app .meal-patterns p{color:#786457;font-size:12px;line-height:1.6;margin:6px 0}
+#app .recall-metrics{display:grid;grid-template-columns:.75fr 1.35fr 1.3fr;align-items:stretch;min-width:0;margin:8px 0}
+#app .recall-metrics>*{font-size:14px;line-height:1.45;align-self:stretch;border-bottom:1px solid #f2e8df;padding:8px 0;font-variant-numeric:tabular-nums;color:#5c4840}
+#app .recall-metrics span{text-align:right}
+#app .recall-metrics span:nth-child(-n+3){color:#79665b;font-size:12px;padding:4px 0}
+#app .recall-metrics span:first-child{text-align:left}
+#app .recall-metrics small,#app .ai-food-preview p small{display:block;margin:0;font-weight:400}
+#app .recall-frequent,#app .recall-gaps{display:flex;gap:6px;flex-wrap:wrap}
+#app .recall-frequent span,#app .recall-gaps button{color:#476954;background:#eef4ee;border:none;border-radius:12px;line-height:1.5;padding:5px 9px;font-size:13px;overflow-wrap:anywhere;max-width:100%}
+#app .recall-gaps button{min-height:44px;padding:6px 10px;margin:0;width:auto;background:#f6ece6;color:#774e40}
+#app .ai-food-preview section{padding:10px 3px;border-bottom:1px solid #efdfd2}
+#app .ai-food-preview b{font-size:14px;color:#674f43}
+#app .ai-food-preview p{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:360px){
+ #app #mealDiary .meal-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #app #diaryDialog .recall-controls select{font-size:13px}
+ #app .recall-metrics>*{font-size:13px}
+}

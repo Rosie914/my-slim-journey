@@ -1,3 +1,4 @@
+import {mountMealSearch} from './meal-recall.mjs';
 import {photoChoices,photoCards,requestCorrection,reviewChanges,changesFor} from "./meal-review.mjs";
 import {checkPhotoSelection} from "./photo-queue-guard.mjs";
 import {mountDrafts} from './meal-drafts.mjs';
@@ -311,7 +312,8 @@ export function renderMealSuite() {
       <div class="diary-title"><h2 id="diarySummaryTitle">當日飲食</h2><button type="button" id="diaryAdd">＋ 記飲食</button></div>
       <p id="diaryMessage" class="diary-note" role="status" hidden></p>
       <button type="button" id="diaryDrafts" hidden></button>
-      <div class="meal-shortcuts"><button type="button" id="diaryBin">最近刪除</button></div>
+      <div class="recall-sync"><small id="diaryReadAt" role="status"></small><button type="button" id="diaryRefresh">↻ 更新</button></div>
+      <div class="meal-shortcuts"><button type="button" id="diaryHistory">找餐點</button><button type="button" id="diaryBin">最近刪除</button></div>
       <div data-meal-toast role="status" aria-live="polite" hidden></div>
       <div id="diarySummary"></div>
       <div id="diaryMeals"></div>
@@ -449,7 +451,7 @@ export function initMealSuite(db, uid, config = {}) {
     busy:()=>busy,lock:setBusy,
     redraw:(action,data)=>{
       if(action==='archive'){
-        meals=meals.filter(m=>m.id!==data.id);dateRequest++;
+        meals=meals.filter(m=>m.id!==data.id);dateRequest++;dayLoading=false;readStatus();
         paintMeals();void loadMarkers();return;
       }
       if(action==='restore'){
@@ -459,6 +461,32 @@ export function initMealSuite(db, uid, config = {}) {
     }
   });
   get('diaryBin').onclick=()=>void bin.list();
+  get('diaryHistory').onclick=()=>{
+    if(busy||dialog.open)return;
+    const target=selected;
+    openView('history','<section class="recall-history"></section>',target);
+    get('diaryDialogTitle').textContent='搜尋餐點';
+    get('diaryDialogDate').textContent='點餐點查看原紀錄，或複製到 '+visibleDate(target);
+    mountMealSearch(body.querySelector('.recall-history'),{
+      today:day(),selected:target,
+      read:(from,to)=>mealRows(db.from('meals').select('id,meal_type,source,eaten_at,notes,meal_items(*)')
+        .eq('user_id',uid).gte('eaten_at',midnight(from)).lt('eaten_at',midnight(to))
+        .order('eaten_at',{ascending:false}).order('id',{ascending:false})),
+      copy:meal=>reviewCopy([meal],target),
+      visit:async(meal,date)=>{
+        dialog.close();
+        await selectDate(date,true);
+        if(!diary.isConnected||date!==selected)return;
+        const row=[...get('diaryMeals').querySelectorAll('[data-record]')].find(r=>r.dataset.record===String(meal.id));
+        if(!row)return showMessage('原餐點已變更或暫時無法讀取，請更新後重試。');
+        row.closest('details').open=true;
+        row.classList.add('recall-highlight');
+        row.querySelector('button')?.focus({preventScroll:true});
+        row.scrollIntoView({block:'center'});
+        setTimeout(()=>row.classList.remove('recall-highlight'),2400);
+      }
+    });
+  };
   get('diaryMeals').addEventListener('toggle',event=>{
     if(!event.target.matches('.diary-entry-menu[open]'))return;
     for(const other of get('diaryMeals').querySelectorAll('.diary-entry-menu[open]'))if(other!==event.target)other.open=false;
@@ -492,22 +520,47 @@ export function initMealSuite(db, uid, config = {}) {
     finally{button.disabled=false;busy=false;}
   }
 
-  async function loadDay() {
+  let lastRead=0,readIssue='',refreshing=false,dayLoading=false;
+  function readStatus(){
+    if(!diary.isConnected)return;
+    let pending=0;
+    try{pending=mealOutboxJobs().reduce((n,job)=>n+job.meals.length,0);}catch{readIssue='無法讀取本機待同步紀錄';}
+    const offline=navigator.onLine===false;
+    const stamp=lastRead?'雲端讀取 '+timeFormatter.format(new Date(lastRead)):'';
+    const queued=pending?pending+' 筆待同步':'';
+    get('diaryReadAt').textContent=[offline?'離線':readIssue||stamp,queued].filter(Boolean).join(' · ');
+    const button=get('diaryRefresh');
+    button.textContent=mealSyncRunning?'同步中…':refreshing?'更新中…':pending?'重試同步':'↻ 更新';
+    button.disabled=mealSyncRunning||refreshing||dayLoading;
+  }
+  async function loadDay(quiet=false) {
     const version = ++dateRequest;
     const date = selected;
-    get("diarySummaryTitle").textContent = future(date) ? "預計飲食" : "當日飲食";
-    get("diarySummary").innerHTML = "";
-    get("diaryCopyYesterday").hidden = true;
-    get("diaryMeals").innerHTML = '<p class="diary-note" role="status">載入餐點中…</p>';
+    if(!quiet){
+      dayLoading=true;lastRead=0;readIssue="";readStatus();
+      get("diarySummaryTitle").textContent = future(date) ? "預計飲食" : "當日飲食";
+      get("diarySummary").innerHTML = "";
+      get("diaryCopyYesterday").hidden = true;
+      get("diaryMeals").innerHTML = '<p class="diary-note" role="status">載入餐點中…</p>';
+    }
     try {
       const rows = await mealRows(db.from("meals").select("id,meal_type,source,eaten_at,notes,photo_path,meal_items(*)")
         .eq("user_id", uid).gte("eaten_at", midnight(date)).lt("eaten_at", midnight(shiftDay(date, 1)))
         .order("eaten_at").order("id"));
       if (version !== dateRequest || !diary.isConnected) return;
-      meals = future(date) ? rows.filter(meal=>meal.source==="planned") : rows;
+      if(quiet&&(busy||dialog.open))return;
+      const next=future(date)?rows.filter(meal=>meal.source==='planned'):rows;
+      const unchanged=quiet&&JSON.stringify(meals)===JSON.stringify(next)&&!get('diaryMeals').querySelector('[data-retry]');
+      lastRead=Date.now();readIssue='';readStatus();
+      if(unchanged&&get('diarySummary').childElementCount)return;
+      const collapsed=quiet?[...get('diaryMeals').querySelectorAll('.diary-records:not([open])')].map(el=>el.closest('[data-group]')?.dataset.group):[];
+      meals=next;
       get("diaryCopyYesterday").hidden = future(date);
       currentGoal=null;
       paintMeals();
+      for(const group of get('diaryMeals').querySelectorAll('[data-group]')){
+        if(collapsed.includes(group.dataset.group))group.querySelector('.diary-records')?.removeAttribute('open');
+      }
       if(config.goal){
         const goal=await Promise.resolve(config.goal).catch(()=>null);
         if(version===dateRequest&&diary.isConnected){
@@ -517,9 +570,13 @@ export function initMealSuite(db, uid, config = {}) {
       }
     } catch {
       if (version === dateRequest && diary.isConnected) {
+        readIssue='更新失敗，請重試';readStatus();
+        if(quiet)return;
         meals = [];
         get("diaryMeals").innerHTML = '<p class="diary-note">無法載入當日紀錄。<button type="button" class="diary-link" data-retry>重試</button></p>';
       }
+    }finally{
+      if(!quiet&&version===dateRequest){dayLoading=false;readStatus();}
     }
   }
 
@@ -635,6 +692,7 @@ export function initMealSuite(db, uid, config = {}) {
     return job;
   }
   function drawMealSync(message='') {
+    readStatus();
     const count=mealOutboxJobs().length;
     const host=body.querySelector('[data-sync-status]');
     if(host)host.parentElement.hidden=!message&&!count;
@@ -642,8 +700,8 @@ export function initMealSuite(db, uid, config = {}) {
     const retry=body.querySelector('[data-sync-retry]');if(retry)retry.hidden=!count;
   }
   async function flushMealOutbox() {
-    if(mealSyncRunning||navigator.onLine===false)return;
-    mealSyncRunning=true;
+    if(mealSyncRunning||navigator.onLine===false){readStatus();return;}
+    mealSyncRunning=true;readStatus();
     let count=0;
     try {
       const jobs=mealOutboxJobs();if(!jobs.length)return;
@@ -665,16 +723,33 @@ export function initMealSuite(db, uid, config = {}) {
       if(body.isConnected)showMessage(message);
       drawMealSync(message);
       if(count&&body.isConnected)void loadDay();
-    } finally {mealSyncRunning=false;}
+    } finally {mealSyncRunning=false;readStatus();}
   }
-  function retryMealSyncOnReturn() {
-    if(!body.isConnected){window.removeEventListener('online',retryMealSyncOnReturn);window.removeEventListener('focus',retryMealSyncOnReturn);return;}
-    void flushMealOutbox();
+  async function updateCloud(manual=false){
+    if(!diary.isConnected||mealSyncRunning||refreshing)return;
+    readStatus();
+    if(navigator.onLine===false||busy||dialog.open||document.visibilityState==='hidden')return;
+    let waiting;
+    try{waiting=mealOutboxJobs().length;}catch{return;}
+    if(waiting){await flushMealOutbox();return;}
+    if(dayLoading||!manual&&Date.now()-lastRead<20000)return;
+    refreshing=true;readStatus();
+    try{
+      if(manual)showMessage('');
+      await Promise.all([loadDay(true),loadMarkers()]);
+    }finally{refreshing=false;readStatus();}
   }
-  window.addEventListener('online',retryMealSyncOnReturn);
-  window.addEventListener('focus',retryMealSyncOnReturn);
-  // Only runs while the app's diary is open; not a background service.
-  queueMicrotask(retryMealSyncOnReturn);
+  get('diaryRefresh').onclick=()=>void updateCloud(true);
+  const events=[[window,'online'],[window,'offline'],[window,'focus'],[document,'visibilitychange']];
+  function retryMealSyncOnReturn(event){
+    if(!diary.isConnected){
+      for(const [target,name] of events)target.removeEventListener(name,retryMealSyncOnReturn);
+      return;
+    }
+    void updateCloud(event.type==='online');
+  }
+  for(const [target,name] of events)target.addEventListener(name,retryMealSyncOnReturn);
+  queueMicrotask(()=>{if(diary.isConnected)void flushMealOutbox();});
 
   // Dependency-free EAN-13/EAN-8 reader for clear horizontal retail barcodes.
   // Native BarcodeDetector remains preferred; this fallback never sends frames to AI.

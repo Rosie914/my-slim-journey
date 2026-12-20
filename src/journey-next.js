@@ -1,3 +1,4 @@
+import {mealBreakdown,aiMealSample,aiMealPreview} from './meal-recall.mjs';
 import { invokeAiWithDeadline } from "./ai-request.mjs";
 import { mountLongTrend } from './coach-long-trend.mjs';
 import { summarizeDailyMap } from './activity-dedupe.js';
@@ -167,10 +168,10 @@ function renderCoachRecords(meals, activities, goal) {
     ${coachStat(perDay(sum.calories,caloriesComplete), "有紀錄日平均 kcal")}
     ${coachStat(perDay(sum.protein,proteinComplete), "有紀錄日平均蛋白質 g")}
     ${coachStat(`${mealDays}/7`, "飲食紀錄天數")}
-    ${coachStat(burnedCalories, "本週活動熱量 kcal")}
+    ${coachStat(burnedCalories, "近 7 天活動熱量 kcal")}
   </div>${comparison}
   <p>活動 ${activitySummary.entries} 筆 · ${format.format(minutes)} 分鐘 · ${steps == null ? "步數未記錄" : format.format(steps) + " 步"}</p>
-  <p class="muted">飲食平均按有紀錄的日期計算。Apple 健康活動熱量是每日活動總量（包含日常走動與運動），不等同額外運動消耗；摘要優先，避免重複加總。</p>`;
+  <p class="muted">全日平均只計入有紀錄的日子，該項數值有缺漏時暫不顯示。Apple 健康活動熱量是每日活動總量（包含日常走動與運動），不等同額外運動消耗；摘要優先，避免重複加總。</p>`;
 }
 
 function renderCoachFeedback(meals, activities, goal) {
@@ -183,7 +184,7 @@ function renderCoachFeedback(meals, activities, goal) {
   if (!goal.ready) {
     notes.push("完成個人資料後，Coach 才能把飲食和運動紀錄對照到目前目標。");
   } else if (mealDays < 4 || !completeFor("calories")) {
-    notes.push(`本週有 ${mealDays}/7 天飲食紀錄${mealDays < 4 ? "；累積至少 4 天完整資料後，再比較平均攝取與目標" : "，但熱量資料不完整，暫不計算平均"}。`);
+    notes.push(`近 7 天有 ${mealDays}/7 天飲食紀錄${mealDays < 4 ? "；累積至少 4 天完整資料後，再比較平均攝取與目標" : "，但熱量資料不完整，暫不計算平均"}。`);
   } else {
     const average = mealTotals.calories / mealDays;
     const difference = Math.round(average - goal.calorieTarget);
@@ -205,7 +206,7 @@ function renderCoachFeedback(meals, activities, goal) {
   const activitySummary = summarizeActivities(activities);
   const hasDailySummary = activities.some(item => item.activity_type === "Apple 健康每日摘要");
   if (goal.ready && activitySummary.calories != null) {
-    notes.push(`本週已記錄活動熱量 ${format.format(activitySummary.calories)} kcal；Apple 健康每日活動熱量包含日常活動與運動，不能直接當成額外運動計畫的完成量。`);
+    notes.push(`近 7 天已記錄活動熱量 ${format.format(activitySummary.calories)} kcal；Apple 健康每日活動熱量包含日常活動與運動，不能直接當成額外運動計畫的完成量。`);
   } else if (goal.ready && (activitySummary.entries || hasDailySummary)) {
     notes.push(activitySummary.caloriesPartial
       ? `目前已取得活動熱量小計 ${format.format(activitySummary.caloriesPartial)} kcal，但部分日期缺少資料；Apple 健康每日活動熱量包含日常活動與運動。`
@@ -234,7 +235,7 @@ function renderAiPlan(plan) {
   </section>`;
 }
 
-export async function renderCoachGuidance(db, uid, profile, weight) {
+export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
   const anchor = document.getElementById("anCoach");
   if (!anchor) return;
   const end = tw();
@@ -288,13 +289,16 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
   const currentPlanMarkup = currentPlan
     ? `<p class="muted">本週已保存建議 · 最近更新 ${safe(planGeneratedLabel(currentPlan.generated_at))}</p>${renderAiPlan(currentPlan.plan || {})}`
     : '<p class="muted">尚未產生本週建議。</p>';
+  const mealSample=aiMealSample(mealResult.status==='fulfilled'?mealResult.value:[]);
   anchor.innerHTML = `${document.getElementById("coachGoalPreview") ? "" : `<h3>目前營養估算</h3>${plan}`}
     ${renderCoachCoverage(coverage)}
+    ${mealResult.status==='fulfilled'?mealBreakdown(mealResult.value,split,end,true):''}
     <h3>近 14 天體重回顧</h3>${weightSummary}
     <h3>近 7 天飲食與活動</h3>${recordsSummary}${feedback}
     <section class="coach-ai">
       <h3>AI 個人化策略</h3>
-      <p class="muted">按下產生後，會將年齡、目前體重、階段目標、近兩週體重平均、近一週活動摘要，以及最近最多 10 餐的餐點名稱、份量與營養數值傳送至 Google Gemini；不會傳送照片或備註。AI 回覆及生成當下的週回顧摘要會保存在你的 Supabase 帳號，方便查看歷史與比較；餐點明細不會存入 AI 建議歷史。</p>
+      <p class="muted">按下產生後，會傳送年齡、體重、目標、近兩週體重平均、近一週活動與飲食摘要及最多 10 筆已吃餐點給 Google Gemini。每餐最多 6 項，不含照片與備註。建議及週摘要會存到你的 Supabase 帳號。</p>
+      ${mealResult.status==='fulfilled'?aiMealPreview(mealSample):''}
       ${goal.ready && coverage.ready && !historyUnavailable
         ? `<button type="button" id="generateAiPlan">${currentPlan ? "重新產生本週建議" : "產生本週建議"}</button>`
         : `<p class="muted">${!goal.ready?'請先補齊個人資料，再產生 AI 建議。':'部分紀錄或歷史建議讀取失敗，請先重新整理，以免覆蓋既有建議。'}</p>`}
@@ -302,6 +306,9 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
       <div id="aiPlanHistory">${savedPlanHistory}</div>
     </section>`;
 
+  for(const button of anchor.querySelectorAll('[data-coach-day]')){
+    button.onclick=()=>openDay?.(button.dataset.coachDay);
+  }
   const longTrendHost = document.createElement("div");
   const aiSection = anchor.querySelector(".coach-ai");
   if (aiSection) { aiSection.before(longTrendHost); void mountLongTrend(longTrendHost, db, uid, end); }
@@ -351,16 +358,7 @@ export async function renderCoachGuidance(db, uid, profile, weight) {
             activityEntries: activitySummary.entries,
             activityMinutes: activitySummary.minutes,
             recordedActivityCalories: activitySummary.calories === null ? null : Math.round(activitySummary.calories),
-            recentMeals: meals.slice(0, 10).map(meal => ({
-              date: tw(meal.eaten_at),
-              mealType: meal.meal_type,
-              items: (meal.meal_items || []).slice(0, 6).map(item => ({
-                name: String(item.food_name || "").slice(0, 48),
-                quantity: String(item.quantity || "").slice(0, 24),
-                calories: item.calories == null ? null : num(item.calories),
-                proteinG: item.protein_g == null ? null : num(item.protein_g)
-              }))
-            }))
+            recentMeals: mealSample
           }
         };
         const { data } = await invokeAiWithDeadline(db, "personalized-weight-plan", { context }, { timeoutMs:50000, isCurrent:() => aiButton.isConnected, uid });

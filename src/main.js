@@ -1339,6 +1339,11 @@ async function showApp() {
   const analyticsUser = currentUser.id;
   const renderProfile = profile;
   const nutritionProfile = { ...renderProfile, _stages: stages };
+  async function openDiaryDay(date){
+    if(!renderIsCurrent()||currentUser?.id!==analyticsUser||!['coach','reports'].includes(currentTab))return;
+    diarySelection=date;mealDeepLink='nutrition-summary';currentTab='meals';
+    saveCurrentTab('meals');window.scrollTo(0,0);await showApp();
+  }
   const analyticsTasks = {
     activity: async () => {
       const focusDate=activityDeepLink; activityDeepLink=null;
@@ -1352,13 +1357,9 @@ async function showApp() {
       await mountWeightTrends(supabase, analyticsUser, renderProfile);
       if (renderIsCurrent()) await renderWeightInsights(supabase, analyticsUser, nutritionProfile);
     },
-    reports: () => renderReportInsights(supabase, analyticsUser, nutritionProfile, latestWeight, async date=>{
-      if(!renderIsCurrent()||currentUser?.id!==analyticsUser||currentTab!=='reports')return;
-      diarySelection=date;mealDeepLink='nutrition-summary';currentTab='meals';
-      saveCurrentTab('meals');window.scrollTo(0,0);await showApp();
-    }),
+    reports: () => renderReportInsights(supabase, analyticsUser, nutritionProfile, latestWeight, openDiaryDay),
     coach: async () => {
-      await renderCoachGuidance(supabase, analyticsUser, nutritionProfile, latestWeight);
+      await renderCoachGuidance(supabase, analyticsUser, nutritionProfile, latestWeight,openDiaryDay);
       if (renderIsCurrent()) {
         const asOfDate = coachDeepLinkDate;
         coachDeepLinkDate = null;
