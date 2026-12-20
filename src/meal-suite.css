@@ -496,3 +496,17 @@
 #app #diaryDialog .meal-amount .meal-precise{background:transparent;color:var(--muted);font-size:13px;min-height:36px;justify-self:end;padding:0 6px;text-align:right}
 #app #diaryDialog .meal-precise::after{content:' ⌄'}
 #app #diaryDialog .meal-precise[aria-expanded=true]::after{content:' ⌃'}
+
+#app #diaryDialog .meal-edit :is(.ms-item,.edit-picker){scroll-margin-top:90px}
+#app #diaryDialog .meal-edit [data-add-item],#app #diaryDialog .edit-picker [data-write]{background:var(--milk);color:var(--cocoa);font-size:14px;width:100%;margin:10px 0;min-height:44px;border-radius:14px;border:none}
+#app #diaryDialog .edit-picker{padding:12px;border:1px solid var(--line);background:#fff;border-radius:16px;margin:10px 0;min-width:0}
+#app #diaryDialog .edit-picker>div:first-child{display:flex;align-items:center;gap:4px}
+#app #diaryDialog .edit-picker input{min-width:0;flex:1;width:0;box-sizing:border-box;font-size:16px;min-height:44px;margin:0;background:var(--paper);padding:8px 10px;border:1px solid var(--line);border-radius:12px}
+#app #diaryDialog .edit-picker [data-dismiss]{font-size:14px;color:var(--muted);width:auto;min-height:44px;background:transparent;border:0;padding:3px;margin:0}
+#app #diaryDialog .edit-picker .ms-smart-result{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;gap:6px;line-height:1.6;overflow-wrap:anywhere;white-space:normal}
+#app #diaryDialog .edit-picker .ms-smart-result small{display:block;font-weight:400}
+#app #diaryDialog .edit-picker .ms-smart-result span:last-child{flex-shrink:0;max-width:38%;text-align:right}
+#app #diaryDialog .edit-picker .ms-smart-result i{display:inline-grid;place-items:center;border-radius:50%;font-style:normal;width:26px;height:26px}
+#app #diaryDialog .edit-picker p{font-size:13px;color:var(--muted)}
+#app #diaryDialog .edit-picker p:empty{display:none}
+#app #diaryDialog .meal-edit [type=submit]{z-index:1}

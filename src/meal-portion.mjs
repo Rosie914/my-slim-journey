@@ -114,8 +114,8 @@ export function attachPortion(wrapper,refresh){
     draw(ref,value!==''&&Number.isFinite(+value)&&+value>0?+value:null);
   };
 }
-export function editPortions(form,originals,fields){
-  const rows=form.querySelectorAll('[data-items] > .ms-item');
+export function editPortions(form,originals,fields,addedRow){
+  const rows=addedRow?[addedRow]:form.querySelectorAll('[data-items] > .ms-item');
   for(const row of rows){
     const item=originals[Number(row.dataset.originalIndex)];
     if(!item?.food_name)continue;

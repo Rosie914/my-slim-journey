@@ -333,12 +333,9 @@ function addFields(entries = [], type = "breakfast", editing=false) {
     <button type="button" data-add-item class="diary-link">＋ 新增食物</button>`;
 }
 
-function editItemFields(form, originals) {
+function editItemFields(form, originals, mountPicker) {
   const root = form.querySelector("[data-items]");
   bindNutritionStatus(form);
-  form.querySelector("[data-add-item]").onclick = () => {
-    root.insertAdjacentHTML("beforeend", itemForm({}, -1));
-  };
   const removedRows=[];
   const undo=document.createElement('button');undo.type='button';undo.className='edit-undo';undo.hidden=true;
   root.after(undo);
@@ -346,7 +343,7 @@ function editItemFields(form, originals) {
     for(const b of root.querySelectorAll('.ms-remove'))b.hidden=root.children.length<2;
     undo.hidden=!removedRows.length;undo.textContent='↶ 復原移除的食物';
   };
-  form.querySelector('[data-add-item]').addEventListener('click',updateRemove);
+  mountPicker(form,originals,updateRemove);
   undo.onclick=()=>{
     const prev=removedRows.pop();if(!prev)return;
     root.insertBefore(prev.node,root.children[prev.index]||null);updateRemove();
@@ -720,6 +717,87 @@ export function initMealSuite(db, uid, config = {}) {
     return null;
   }
 
+  const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase().trim().replace(/\s+/g,' ');
+  const clean = item => Object.fromEntries(['food_name','quantity','serving_weight_g','nutrition_source','confidence',...keys].map(key => [key,item[key] ?? null]));
+  function resultRow(entry,index,kind) {
+    const item=entry.item;
+    return `<button type="button" class="ms-smart-result" data-result="${kind}:${index}"><span><b>${esc(item.food_name)}</b><small>${entry.brand?esc(entry.brand)+' · ':''}${esc(item.quantity || '份量待確認')} · ${esc(entry.label)}${kind==='personal'&&entry.recordDays>=2?' · '+entry.recordDays+' 個紀錄日':''}</small></span><span>${item.calories==null?'待補':number.format(item.calories)+' kcal'} <i aria-hidden="true">＋</i></span></button>`;
+  }
+  async function lookupFoods() {
+    const bounded=task=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('讀取個人紀錄逾時')),6000);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},e=>{clearTimeout(timer);reject(e);});});
+    const outcomes=await Promise.allSettled([bounded(recentMeals(new Date().toISOString(),100)),bounded(db.from('user_favorite_foods').select('*').eq('user_id',uid).order('updated_at',{ascending:false}).limit(100))]);
+    let personal,personalError="";
+    const recent=outcomes[0].status==='fulfilled'?outcomes[0].value:[];
+    const favorite=outcomes[1].status==='fulfilled'&&!outcomes[1].value.error?outcomes[1].value.data||[]:[];
+    if(outcomes[0].status==='rejected'||outcomes[1].status==='rejected'||outcomes[1].value?.error)personalError='部分個人紀錄暫時無法載入，仍可搜尋或辨識。';
+    const recentLabel=meal=>Number.isFinite(Date.parse(meal.eaten_at))?'吃過的食物 · '+new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'}).format(new Date(meal.eaten_at)):'吃過的食物';
+    const counts=new Map();
+    for(const meal of recent)for(const item of meal.meal_items||[]){const name=normalize(item.food_name);counts.set(name,(counts.get(name)||0)+1);}
+    personal=[...favorite.filter(item=>item.food_name).map((item,index)=>({item:clean({...item,quantity:item.serving_label,nutrition_source:'favorite'}),brand:item.brand,favorite:true,label:'常吃',frequency:counts.get(normalize(item.food_name))||0,order:100-index})),...recent.flatMap((meal,index)=>(meal.meal_items||[]).filter(item=>item.food_name).map(item=>({item:clean(item),brand:item.brand,favorite:false,type:meal.meal_type,label:recentLabel(meal),frequency:counts.get(normalize(item.food_name))||0,order:100-index})))];
+    const dayCounts=foodRecordDays(recent.map(meal=>({...meal,meal_items:(meal.meal_items||[]).map(item=>({...clean(item),brand:item.brand}))})));
+    personal=personal.map(entry=>({...entry,recordDays:dayCounts.get(foodSignature(entry.item,entry.brand))||0}));
+    return {recent,personal,personalError,historyFailed:outcomes[0].status!=='fulfilled'};
+  }
+  function editFoodPicker(form,originals,updateRemove){
+    const root=form.querySelector('[data-items]'),add=form.querySelector('[data-add-item]');
+    const panel=document.createElement('section');
+    panel.className='edit-picker';panel.hidden=true;
+    panel.innerHTML=`<div><input type="search" aria-label="補加食物" placeholder="搜尋常吃、最近紀錄或輸入份量" autocomplete="off" maxlength="120" enterkeyhint="search">
+      <button type="button" data-dismiss>取消</button></div>
+      <div data-picks></div><p role="status"></p><button type="button" data-write>＋ 手動新增</button>`;
+    add.before(panel);
+    const query=panel.querySelector('input'),results=panel.querySelector('[data-picks]'),note=panel.querySelector('p');
+    let foods=[],loading=false,fetched=false,error='';
+    function close(){
+      panel.hidden=true;add.hidden=false;query.value='';results.replaceChildren();
+      query.setCustomValidity('');
+    }
+    function insert(item){
+      if(busy)return;
+      const index=item?originals.push(item)-1:-1;
+      const name=query.value.trim();
+      root.insertAdjacentHTML('beforeend',itemForm(item||{food_name:name},index));
+      const row=root.lastElementChild;
+      close();updateRemove();
+      if(item)editPortions(form,originals,['serving_weight_g',...keys],row);
+      else row.querySelector('[data-n="'+(name?'quantity':'food_name')+'"]').focus({preventScroll:true});
+      row.scrollIntoView({block:'start'});
+    }
+    function render(){
+      if(panel.hidden||!form.isConnected)return;
+      const word=query.value.trim();
+      query.setCustomValidity(word?'請點選食物、手動新增或取消搜尋':'');
+      const scaled=pickerSuggestions(word,foods);
+      const recent=rankPersonalFoods(foods,word,form.elements.meal_type.value,'all',6);
+      const choices=scaled.length?scaled:recent.length?recent:pantry(word);
+      results.innerHTML=choices.map((entry,i)=>resultRow(entry,i,'edit')).join('');
+      note.textContent=loading?'載入個人紀錄中…':error||(!choices.length?'沒有符合的紀錄，可以手動新增。':'');
+      results.querySelectorAll('button').forEach((button,i)=>{
+        button.onclick=()=>{
+          const {item,brand}=choices[i];
+          const food_name=brand&&!normalize(item.food_name).startsWith(normalize(brand))?(brand+' '+item.food_name).slice(0,120):item.food_name;
+          insert({...item,food_name});
+        };
+      });
+    }
+    panel.querySelector('[data-dismiss]').onclick=()=>{close();add.focus();};
+    panel.querySelector('[data-write]').onclick=()=>insert(null);
+    query.oninput=render;
+    query.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();query.blur();}};
+    add.onclick=async()=>{
+      if(busy)return;
+      panel.hidden=false;add.hidden=true;
+      panel.scrollIntoView({block:'start'});
+      if(fetched||loading)return render();
+      loading=true;render();
+      try{
+        const response=await lookupFoods();
+        foods=response.personal;error=response.personalError;fetched=!error;
+      }catch{error='讀取失敗，仍可手動新增。';}
+      finally{loading=false;render();}
+    };
+  }
+
   function openMenu(type = "",initialItems=[]) {
     const date = selected;
     const draftKey = `msj:meal-draft:v1:${uid}:${date}:${type || 'auto'}`;
@@ -741,8 +819,6 @@ export function initMealSuite(db, uid, config = {}) {
     dialog.addEventListener('close',closeScanner,{once:true});
     const aiTextRule='請以本人實際吃下的份量為基準。多顆多份先換算；桌菜僅在明確平均分食時才均分；若本人份量不明，不得假設吃完整盤或均分，請在 note 提醒確認。已換算本人份量不可再除。';
     const aliases = {雞蛋:'egg',蛋:'egg',雞腿:'chicken thigh',雞胸:'chicken breast',白飯:'white rice cooked',地瓜:'sweet potato',豆腐:'tofu',牛奶:'milk',香蕉:'banana',花椰菜:'broccoli',鮭魚:'salmon',燕麥:'oats',吐司:'bread',杏仁:'almonds'};
-    const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase().trim().replace(/\s+/g,' ');
-    const clean = item => Object.fromEntries(['food_name','quantity','serving_weight_g','nutrition_source','confidence',...keys].map(key => [key,item[key] ?? null]));
     const scale = (item, factor) => {
       const result = clean(item);
       for (const key of ['serving_weight_g',...keys]) if (result[key] != null) result[key] = Math.round(Number(result[key])*factor*100)/100;
@@ -1075,10 +1151,6 @@ export function initMealSuite(db, uid, config = {}) {
     function ranked() {
       return rankPersonalFoods(personal,input.value,mealType,personalFilter,normalize(input.value)?14:8);
     }
-    function resultRow(entry,index,kind) {
-      const item=entry.item;
-      return `<button type="button" class="ms-smart-result" data-result="${kind}:${index}"><span><b>${esc(item.food_name)}</b><small>${entry.brand?esc(entry.brand)+' · ':''}${esc(item.quantity || '份量待確認')} · ${esc(entry.label)}${kind==='personal'&&entry.recordDays>=2?' · '+entry.recordDays+' 個紀錄日':''}</small></span><span>${item.calories==null?'待補':number.format(item.calories)+' kcal'} <i aria-hidden="true">＋</i></span></button>`;
-    }
     function drawMenu(){
       const host=q('[data-menu-results]');host.hidden=!menuCandidates.length;
       if(!menuCandidates.length){host.replaceChildren();return;}
@@ -1096,19 +1168,10 @@ export function initMealSuite(db, uid, config = {}) {
       results.innerHTML=`${suggestions.length?`<h3>${scaled.length?'依份量帶入':'常用食材'}</h3>${suggestions.map((e,i)=>resultRow(e,i,'suggest')).join('')}`:''}${visiblePersonal.length?`<h3>${query?'我的紀錄':'常吃與最近紀錄'}</h3>`:''}${visiblePersonal.map((entry,index)=>resultRow(entry,index,'personal')).join('')}${matchingRemote.length?`<h3>食物資料庫</h3>${matchingRemote.map(entry=>resultRow(entry,remote.indexOf(entry),'remote')).join('')}<p class="diary-note">來源：<a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener noreferrer">Open Food Facts</a>（ODbL）、USDA FoodData Central。請核對品牌、烹調方式及份量。</p>`:''}${personalError?`<p class="diary-note">${esc(personalError)}</p>`:''}${catalogNote?`<p class="diary-note">${esc(catalogNote)}</p>`:''}${!suggestions.length&&!visiblePersonal.length&&!matchingRemote.length?(personalLoading?'<p class="diary-note">正在讀取個人食物記憶…</p>':personalFilter!=='all'?'<p class="diary-note">此篩選沒有符合的個人紀錄。常記錄需在不同日期至少出現兩次；可切回全部或搜尋。</p>':'<p class="diary-note">查資料庫找食物，或用手動新增填入包裝標示。</p>'):''}`;
     }
     async function loadPersonal() {
-      const bounded=task=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('讀取個人紀錄逾時')),6000);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},e=>{clearTimeout(timer);reject(e);});});
-      const outcomes=await Promise.allSettled([bounded(recentMeals(new Date().toISOString(),100)),bounded(db.from('user_favorite_foods').select('*').eq('user_id',uid).order('updated_at',{ascending:false}).limit(100))]);
+      const response=await lookupFoods();
       if(!live())return;
       personalLoading=false;
-      const recent=outcomes[0].status==='fulfilled'?outcomes[0].value:[];
-      const favorite=outcomes[1].status==='fulfilled'&&!outcomes[1].value.error?outcomes[1].value.data||[]:[];
-      if(outcomes[0].status==='rejected'||outcomes[1].status==='rejected'||outcomes[1].value?.error)personalError='部分個人紀錄暫時無法載入，仍可搜尋或辨識。';
-      const recentLabel=meal=>Number.isFinite(Date.parse(meal.eaten_at))?'吃過的食物 · '+new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',month:'numeric',day:'numeric'}).format(new Date(meal.eaten_at)):'吃過的食物';
-      const counts=new Map();
-      for(const meal of recent)for(const item of meal.meal_items||[]){const name=normalize(item.food_name);counts.set(name,(counts.get(name)||0)+1);}
-      personal=[...favorite.filter(item=>item.food_name).map((item,index)=>({item:clean({...item,quantity:item.serving_label,nutrition_source:'favorite'}),brand:item.brand,favorite:true,label:'常吃',frequency:counts.get(normalize(item.food_name))||0,order:100-index})),...recent.flatMap((meal,index)=>(meal.meal_items||[]).filter(item=>item.food_name).map(item=>({item:clean(item),brand:item.brand,favorite:false,type:meal.meal_type,label:recentLabel(meal),frequency:counts.get(normalize(item.food_name))||0,order:100-index})))];
-      const dayCounts=foodRecordDays(recent.map(meal=>({...meal,meal_items:(meal.meal_items||[]).map(item=>({...clean(item),brand:item.brand}))})));
-      personal=personal.map(entry=>({...entry,recordDays:dayCounts.get(foodSignature(entry.item,entry.brand))||0}));
+      personal=response.personal;personalError=response.personalError;
       renderResults();
     }
     async function searchCatalog() {
@@ -1682,7 +1745,7 @@ export function initMealSuite(db, uid, config = {}) {
   }
 
   function openEdit(meal) {
-    const date = selected, originals = meal.meal_items || [];
+    const date = selected, originals = [...(meal.meal_items || [])];
     const time = timeFormatter.format(new Date(meal.eaten_at));
     openView("edit", `<form class="meal-edit"><details class="meal-when"><summary><span data-clock>${visibleDate(date)} · ${time}</span>　修改日期／時間 ⌄</summary>
       <label>日期<input type="date" name="meal_date" value="${date}" min="1900-01-01" max="9999-12-31" required></label>
@@ -1704,7 +1767,7 @@ export function initMealSuite(db, uid, config = {}) {
       showDestination(target,target===date?'已儲存餐點修改':'已移到 '+visibleDate(target)+(future(target)?' · 未吃':''));
       }finally{form.inert=false;}
     });
-    read = editItemFields(form, originals);
+    read = editItemFields(form, originals, editFoodPicker);
     const updateDate=()=>{
       const dest=form.elements.meal_date.value;
       form.querySelector('[data-clock]').textContent=(dest?visibleDate(dest):'日期')+' · '+form.elements.time.value;
