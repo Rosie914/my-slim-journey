@@ -1,0 +1,114 @@
+#app .home-dashboard>.card[hidden]{display:none!important}
+#app .layout-open,#app .layout-empty,#app .layout-editor button{
+  width:auto;min-height:44px;margin:0;padding:0;border:0;background:transparent;
+  color:var(--journey-primary);box-shadow:none;font:inherit;font-size:14px;font-weight:600;
+  touch-action:manipulation;-webkit-tap-highlight-color:#80564e18;border-radius:12px
+}
+#app .layout-open{position:absolute;left:0;display:flex;align-items:center;gap:5px;min-width:44px}
+#app .layout-open svg,#app .layout-editor svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#app .layout-empty{width:100%;padding:20px 10px;background:var(--journey-paper)}
+html:has(.layout-editor[open]){overflow:hidden}
+#app .layout-editor{
+  box-sizing:border-box;width:min(410px,calc(100% - 24px));max-width:none;max-height:calc(100vh - 40px);
+  max-height:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border:0;border-radius:25px;background:#faf6f2;color:var(--journey-ink);
+  box-shadow:0 15px 70px #412f2833;margin:auto;padding:0;overflow:hidden
+}
+#app .layout-editor[open]{display:flex;flex-direction:column}
+#app .layout-editor::backdrop{background:#32241e60}
+#app .layout-editor :is(.layout-head,.layout-foot){flex:none;padding:18px 18px 12px}
+#app .layout-editor .layout-head{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#app .layout-editor h2{font-size:20px;margin:0;line-height:1.4;color:var(--journey-ink)}
+#app .layout-editor p{color:var(--journey-muted);font-size:13px;line-height:1.5;margin:4px 0 0}
+#app .layout-editor ol{position:relative;list-style:none;overflow:auto;overscroll-behavior:contain;margin:0;padding:4px 12px;min-height:0;scrollbar-width:thin}
+#app .layout-editor li{
+  background:var(--surface);border:1px solid var(--journey-line);border-radius:16px;
+  display:grid;grid-template-columns:44px 1fr 44px 44px 54px;align-items:center;min-height:56px;
+  margin:0;user-select:none;-webkit-user-select:none
+}
+#app .layout-editor li+li{margin-top:7px}
+#app .layout-editor li.lifted{position:relative;z-index:1;border-color:var(--journey-primary);box-shadow:0 4px 16px #80564e20}
+#app .layout-editor li b{font-size:15px;font-weight:600;line-height:1.3}
+#app .layout-editor li:has([aria-checked=false]){background:var(--journey-neutral);color:var(--journey-muted)}
+#app .layout-editor li :is(button,.layout-grip){display:grid;place-items:center;height:44px}
+#app .layout-editor .layout-grip{touch-action:none;cursor:grab;color:#9c867b}
+#app .layout-editor .layout-grip svg{fill:currentColor;stroke:none;width:24px;height:24px}
+#app .layout-editor [data-shift="1"] svg{transform:rotate(180deg)}
+#app .layout-editor button:disabled{cursor:default;opacity:.25}
+#app .layout-editor [role=switch] span{display:block;width:40px;height:24px;border-radius:20px;background:#c1b5ad;padding:3px;box-sizing:border-box}
+#app .layout-editor [role=switch] span:before{content:'';display:block;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #32241e28}
+#app .layout-editor [aria-checked=true] span{background:#53796a}
+#app .layout-editor [aria-checked=true] span:before{transform:translateX(16px)}
+#app .layout-editor .layout-foot{padding:8px 14px 16px}
+#app .layout-editor .layout-foot p{text-align:center;margin:0 0 10px}
+#app .layout-editor .layout-foot>div{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+#app .layout-editor .layout-foot button{font-size:16px;background:#efe5de}
+#app .layout-editor .layout-foot [data-apply]{background:var(--journey-primary);color:white}
+#app :is(.layout-open,.layout-editor button):focus-visible{outline:2px solid var(--journey-sage-ink);outline-offset:-2px}
+@media(max-width:360px){
+  #app .layout-editor li{grid-template-columns:44px 1fr 44px 44px 46px}
+  #app .layout-editor li b{font-size:13px}
+  #app .layout-editor ol{padding-inline:7px}
+  #app .layout-editor .layout-head{padding-inline:12px}
+  #app .layout-editor [data-reset]{font-size:13px}
+  #app .layout-editor .layout-head p{font-size:12px}
+}
+@media(max-height:510px){
+  #app .layout-editor :is(.layout-head,.layout-foot){padding-block:6px}
+  #app .layout-editor .layout-head p{display:none}
+}
+
+/* The date picker and chart controls share the daily overview's touch targets. */
+#app :is(.msj-period-card,.msj-trends-panel){padding:16px;min-width:0}
+#app :is(.msj-period-card,.msj-trends-panel) h2{margin:0;font-size:18px;color:var(--journey-ink)}
+#app .msj-period-card h2{text-align:left}
+#app :is(.msj-period-tabs,.msj-trend-period){gap:5px;margin:12px 0}
+#app :is(.msj-period-tabs,.msj-trend-period) button{
+ margin:0;min-height:44px;padding:6px 4px;border:none;border-radius:12px;
+ background:var(--journey-neutral);color:var(--journey-neutral-ink);font-size:14px;box-shadow:none
+}
+#app :is(.msj-period-tabs,.msj-trend-period) button[aria-pressed=true]{color:white;background:var(--journey-primary);font-weight:650}
+#app .report-nav{margin-bottom:6px}
+#app .report-nav .date-step:disabled{opacity:.32;cursor:default}
+#app .report-nav .date-trigger span{white-space:nowrap;font-weight:550;color:var(--journey-ink);font-size:inherit}
+#app .report-nav input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+#app .msj-period-results .report-dates{font-size:12px;color:var(--journey-muted);text-align:center;margin:6px 0 15px}
+#app .report-average-title{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:8px}
+#app .report-average-title h3{font-size:16px;margin:0}
+#app .report-average-title small{font-size:12px;color:var(--journey-muted)}
+#app .report-averages{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
+#app .report-averages button{
+  padding:10px 12px;background:var(--journey-paper);color:var(--journey-ink);margin:0;min-width:0;
+  display:grid;gap:4px;position:relative;line-height:1.35;border:1px solid var(--journey-line);border-radius:15px;
+  text-align:left;font-size:13px;font-weight:500;box-shadow:none;font-variant-numeric:tabular-nums
+}
+#app .report-averages button[aria-pressed=true]{background:var(--journey-sage);border-color:#94afa2;color:var(--journey-sage-ink)}
+#app .report-averages b{font-size:18px;font-weight:650;overflow-wrap:anywhere}
+#app .report-averages small{color:var(--journey-muted);font-weight:400;font-size:12px}
+#app .report-averages button:after{content:'›';position:absolute;right:12px;top:8px;color:var(--journey-muted);font-size:17px}
+#app .msj-period-card [data-recent-report]{margin-top:12px;background:var(--journey-primary);color:white;min-height:44px}
+#app .msj-period-card .report-metric-picker{scroll-margin-top:16px}
+#app .msj-period-card #anReportMetric{width:auto;max-width:60%;min-height:44px;margin:0;color:var(--journey-ink);font-size:16px}
+#app #anReportDays .msj-trend-graph{margin-top:12px}
+#app .msj-period-results .insight-summary>div{background:var(--journey-neutral)}
+#app .msj-period-results :is(summary,.insight-summary b){color:var(--journey-neutral-ink)}
+#app .msj-period-results .insight-summary small{color:var(--journey-muted)}
+#app .msj-period-results .insight-fill{background:#83a494}
+#app .msj-period-results .is-over-target .insight-fill{background:#bb807c}
+#app .step-readout button{min-width:44px;margin:0}
+#app .msj-trends-panel .trend-moving button{min-height:44px;margin:0}
+#app .msj-trends-panel .trend-prior b{color:var(--journey-sage-ink)}
+@media(max-width:360px){
+ #app :is(.msj-period-card,.msj-trends-panel){padding:12px}
+ #app .report-averages button{padding:9px 8px}
+ #app .report-averages b{font-size:16px}
+ #app .report-nav .date-trigger span{font-size:12px}
+ #app .report-averages button:after{right:7px}
+}
+#app .msj-period-results [data-mean-difference] span{display:grid;gap:1px}
+#app .msj-period-results [data-reading-hint]{color:var(--journey-muted);font-size:13px;line-height:1.55}
+@media(max-height:630px){
+ #app .layout-editor li{min-height:49px}
+ #app .layout-editor li+li{margin-top:5px}
+ #app .layout-editor :is(.layout-head,.layout-foot){padding-block:10px}
+}

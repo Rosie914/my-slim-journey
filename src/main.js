@@ -47,6 +47,8 @@ import "./install-guide.css";
 import { renderSetupGuide, mountReleaseInfo } from "./release-guide.mjs";
 import "./release-guide.css";
 import "./journey-ui.css";
+import {mountHomeLayout} from "./home-layout.mjs";
+import "./home-layout.css";
 import {dayCaption} from "./date-toolbar.mjs";
 import { trendLineChart, goalProgress, mountWeightTrends, weekSummary } from "./trend-charts.js";
 
@@ -1302,6 +1304,7 @@ async function showApp() {
       if (details) { details.open = true; details.querySelector('[name="weight_kg"]')?.focus(); }
     }
   });
+  if (pageReady && currentTab === "home") mountHomeLayout(app,renderUserId);
   const overview = app.querySelector("#overview-page");
   if (overview) {
     overview.querySelectorAll("[data-offset]").forEach(button => {

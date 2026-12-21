@@ -114,6 +114,16 @@ export function goalProgress(start,current,target,unit,lowerIsBetter=true){
   return `<div class="msj-goal-progress"><div class="msj-goal-progress-label"><span>目標進度 ${Math.round(progress)}%</span><span>${remaining===0?'已達目標':`還差 ${remaining.toFixed(1)} ${unit}`}</span></div><div class="msj-goal-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(progress)}"><span style="width:${progress}%"></span></div></div>`;
 }
 
+export function bindTrendSteps(panel){
+  panel.addEventListener('click',event=>{
+    const button=event.target.closest('[data-step]');
+    if(!button)return;
+    const graph=button.closest('.msj-trend-graph'),points=[...graph.querySelectorAll('[data-chart-point]')];
+    const index=points.findIndex(p=>p.getAttribute('aria-pressed')==='true');
+    points[index+Number(button.dataset.step)]?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+  });
+}
+
 export async function mountWeightTrends(db,uid,profile,onWindow){
   const anchor=document.getElementById('anWeightTrend');
   if(!anchor)return;
@@ -134,13 +144,7 @@ export async function mountWeightTrends(db,uid,profile,onWindow){
   };
   const events=anchor;
   events.addEventListener('measurement-change',e=>{if(panel.isConnected)void reload(e.detail);});
-  panel.addEventListener('click',event=>{
-    const button=event.target.closest('[data-step]');
-    if(!button)return;
-    const graph=button.closest('.msj-trend-graph'),points=[...graph.querySelectorAll('[data-chart-point]')];
-    const index=points.findIndex(p=>p.getAttribute('aria-pressed')==='true');
-    points[index+Number(button.dataset.step)]?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
-  });
+  bindTrendSteps(panel);
   async function reload(day){
     const current=++version,collected=[];
     endDate=day||twDay();loading=true;rows=[];error=null;
@@ -181,12 +185,12 @@ export async function mountWeightTrends(db,uid,profile,onWindow){
     const section=(series,unit,label,color,target=null)=>`<div class="msj-trend-section">
        ${trendLineChart(series.points,{unit,label,color,target,panel:true,moving})}
        ${summaryRow(series.points,unit==='%'?unit:' kg')}${comparisonRow(series,period,unit==='%'?unit:' kg')}</div>`;
-    content.innerHTML=section(weight,'kg','體重','#847193')+section(fat,'%','體脂','#b37c8e',targetFat);
+    content.innerHTML=section(weight,'kg','體重','#80564e')+section(fat,'%','體脂','#ae6474',targetFat);
     content.querySelectorAll('.msj-trend-section').forEach((el,i)=>{
       if(!priorSelection[i])return;
       el.querySelector('[data-chart-date="'+priorSelection[i]+'"]')?.dispatchEvent(new MouseEvent('click',{bubbles:true}));
     });
   }
-  panel.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{period=Number(b.dataset.period);panel.querySelectorAll('[data-period]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b));});draw();});
+  panel.querySelectorAll('[data-period]').forEach(b=>b.onclick=()=>{period=Number(b.dataset.period);panel.querySelectorAll('[data-period]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-pressed',String(x===b));});draw(true);});
   await reload(document.getElementById('measureDate')?.dateTime);
 }
