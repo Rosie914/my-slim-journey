@@ -160,7 +160,12 @@ function renderPastDayProgress(diary, rows, selected, goal) {
     meter.setAttribute('role','img');
     meter.setAttribute('aria-label', `歷史攝取 ${amount(intake)} kcal，目前每日熱量目標參考 ${amount(energyTarget)} kcal`);
     meter.innerHTML = `<span style="width:${100*Math.min(intake,energyTarget)/scale}%"></span><span class="diary-energy-extra" style="width:${100*Math.max(0,intake-energyTarget)/scale}%"></span><i style="left:${100*energyTarget/scale}%"></i>`;
-    summary.append(meter);
+    const energy=summary.querySelector('.diary-calorie-summary');
+    if(energy){
+      const reference=document.createElement('small');
+      reference.textContent='目前目標 '+amount(energyTarget)+' kcal';
+      energy.append(reference,meter);
+    }
   }
   if (!summary.querySelector('.msj-history-target-caption')) {
     const p=document.createElement('p');
@@ -168,38 +173,6 @@ function renderPastDayProgress(diary, rows, selected, goal) {
     p.textContent='歷史日期的進度條以目前設定目標作參考，非當日保存的原始目標；未填營養素不計為 0。';
     summary.append(p);
   }
-}
-
-// A compact day switcher, next to the existing calendar label. It uses the
-// diary's own calendar actions (and thus its existing Supabase loading flow).
-function shiftDate(date, offset) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return null;
-  const value = new Date(date + 'T00:00:00Z');
-  if (!Number.isFinite(value.getTime())) return null;
-  value.setUTCDate(value.getUTCDate() + offset);
-  return value.toISOString().slice(0,10);
-}
-
-function mountDiaryDayNavigation(diary) {
-  const label = diary.querySelector('#diarySelected');
-  const toolbar = diary.querySelector('.diary-calendar-footer');
-  const calendar = diary.querySelector('#diaryCalendarGrid');
-  const toggle = diary.querySelector('#diaryCalendarToggle');
-  if (!label || !toolbar || !calendar || !toggle || diary.querySelector('.msj-day-nav')) return;
-  const nav=document.createElement('div');
-  nav.className='msj-day-nav';
-  nav.setAttribute('role','group');
-  nav.setAttribute('aria-label','切換飲食日期');
-  nav.innerHTML='<button type="button" data-day-change="-1" aria-label="前一天" title="前一天">‹</button><button type="button" data-day-change="1" aria-label="後一天" title="後一天">›</button>';
-  nav.insertBefore(label, nav.lastElementChild);
-  toolbar.prepend(nav);
-
-  nav.addEventListener('click',event=>{
-    const button=event.target.closest('[data-day-change]');
-    if(button)diary.dispatchEvent(new CustomEvent('msj:diary-day-step',{detail:Number(button.dataset.dayChange)}));
-  });
-  // Date state and scroll restoration are owned by meal-suite.js.
-
 }
 
 /**
@@ -211,7 +184,6 @@ export function mountDiaryNutritionCharts(db, uid, options = {}) {
   const host = diary?.querySelector('#diaryMeals');
   if (!host || !db || !uid || host.dataset.msjNutritionMounted === 'true') return;
   host.dataset.msjNutritionMounted = 'true';
-  mountDiaryDayNavigation(diary);
   let resolvedGoal = null;
   // The regular diary renders immediately; the nutrition target may load later.
   // Never block the meal list while waiting for the goal.
