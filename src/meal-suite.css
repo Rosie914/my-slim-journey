@@ -840,3 +840,52 @@
 #app #anActivityForm [data-duration-toggle]{min-width:0;padding:6px 8px;line-height:1.4;justify-content:center;font-size:14px;gap:6px}
 #app #anActivityForm button[data-duration-step]{min-height:44px;border:1px solid #e8ddd3;background:#fcf8f3;color:#694e41;box-shadow:none;border-radius:12px;padding:5px 0;font-size:15px;font-weight:650;touch-action:manipulation}
 #app #anActivityForm[aria-busy="true"]{opacity:.76}
+
+/* Meal editor: keep time and notes optional, with the reviewed amount next to Save. */
+#app #diaryDialog:has(.meal-edit){scroll-padding-block:76px 134px;overscroll-behavior:contain}
+#app #diaryDialog .meal-edit{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;padding:0;margin:0}
+#app #diaryDialog .meal-edit :is(.meal-state-bar,.meal-when,.ms-item,.ms-row,.edit-checkout,.edit-when-fields,label,input,button){min-width:0;box-sizing:border-box}
+#app #diaryDialog .meal-edit .ms-row>b{overflow-wrap:anywhere;flex:1}
+#app #diaryDialog .meal-edit .ms-smart-meals button{min-height:42px}
+#app #diaryDialog .meal-edit [data-edit-eaten]{padding-inline:8px;min-height:42px}
+#app #diaryDialog .meal-edit [data-edit-eaten=yes][aria-pressed=true]{color:var(--leaf);background:var(--mint)}
+#app #diaryDialog .meal-edit [data-edit-eaten][disabled]{opacity:.45}
+#app #diaryDialog .meal-edit .meal-state-bar .meal-when summary{gap:4px;line-height:1.4;white-space:normal;min-height:42px;font-size:13px}
+#app #diaryDialog .meal-edit .meal-when[open]{display:grid;gap:7px;padding:0 10px 11px;background:#f9f4ef;border-radius:15px}
+#app #diaryDialog .meal-edit .meal-when label{display:grid;margin:0;gap:4px;color:var(--muted);font-size:12px}
+#app #diaryDialog .meal-edit .edit-when-fields{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:6px;margin-bottom:6px}
+#app #diaryDialog .meal-edit .meal-when input{background:white;font-size:16px;min-height:42px;margin:0;padding:6px}
+#app #diaryDialog .meal-edit [data-edit-dates],#app #diaryDialog .meal-edit [data-whole]>[role=group]{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+#app #diaryDialog .meal-edit [data-whole]{display:grid;gap:8px;padding:11px 12px;background:#f6efe9;border-radius:16px}
+#app #diaryDialog .meal-edit [data-whole]>div:first-child{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 8px;font-size:14px;color:var(--ink)}
+#app #diaryDialog .meal-edit [data-whole] small{font-size:12px;color:#785e54}
+#app #diaryDialog .meal-edit :is([data-whole-factor],[data-edit-day]){border:1px solid #ecdfd6;margin:0;border-radius:11px;background:#fffdfa;color:#654f45;font-size:14px;min-height:42px;padding:6px 0;box-shadow:none;font-weight:550}
+#app #diaryDialog .meal-edit :is([data-whole-factor],[data-edit-day])[aria-pressed=true]{background:var(--cocoa);border-color:var(--cocoa);color:white}
+#app #diaryDialog .meal-edit [data-whole-factor]:disabled{opacity:.46}
+#app #diaryDialog .meal-edit [data-edit-footer]{position:sticky;bottom:0;z-index:2;padding:9px 0 max(9px,env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid #ebdfd6;box-shadow:0 -7px 12px -9px #56351c26}
+#app #diaryDialog .meal-edit [data-edit-footer] :is(.edit-undo,[data-back-portion]){width:100%;margin:0 0 6px;min-height:40px;padding:6px 10px;border-radius:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--leaf);background:var(--mint);border:0;font-size:13px;font-weight:550}
+#app #diaryDialog .meal-edit .edit-checkout{display:grid;grid-template-columns:minmax(0,1fr) minmax(104px,44%);gap:7px;align-items:center}
+#app #diaryDialog .meal-edit .edit-checkout>[type=submit]{position:static;min-height:46px;margin:0;padding:8px 4px;border:0;border-radius:14px;font-size:15px;color:white}
+#app #diaryDialog .meal-edit [data-edit-count]{font-size:12px;color:var(--muted)}
+#app #diaryDialog .meal-edit [data-edit-kcal]{display:block;font-size:18px;color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#app #diaryDialog .meal-edit [data-edit-macros]{display:block;margin:5px 0 0;color:var(--leaf);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#app #diaryDialog .meal-edit [data-status]{color:#99494a;overflow-wrap:anywhere}
+#app #diaryDialog:has(.meal-bin){background:var(--paper);padding:0 16px 16px;border-radius:24px;width:min(530px,calc(100vw - 18px));max-width:none;box-sizing:border-box}
+#app #diaryDialog:has(.meal-bin) .diary-dialog-head{top:0;z-index:3}
+#app #diaryDialog .meal-bin .bin-filter{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px;padding:6px 0 10px}
+#app #diaryDialog .bin-filter :is(input,select){width:100%;min-width:0;min-height:44px;padding:7px 8px;margin:0;box-sizing:border-box;border:1px solid var(--line);border-radius:13px;background:white;color:var(--ink);font-size:16px}
+#app #diaryDialog .meal-bin [role=status]{font-size:13px;color:var(--muted);margin:6px 0;line-height:1.55}
+#app #diaryDialog .meal-bin [role=status]:empty{display:none}
+#app #diaryDialog .meal-bin article{gap:0 8px;padding:11px 0 4px}
+#app #diaryDialog .meal-bin article b{margin-bottom:5px;font-size:15px;color:var(--ink)}
+#app #diaryDialog .meal-bin details summary{font-size:13px;min-height:36px}
+#app #diaryDialog .meal-bin [data-bin-next]{width:100%;margin:8px 0;min-height:44px;color:var(--cocoa);background:var(--milk)}
+@media(max-width:365px){
+ #app #diaryDialog .meal-edit .edit-when-fields{grid-template-columns:minmax(0,1fr)}
+ #app #diaryDialog .meal-edit .meal-state-bar .meal-when summary{font-size:12px}
+ #app #diaryDialog .meal-edit [data-edit-eaten]{padding-inline:6px}
+ #app #diaryDialog .meal-bin .bin-filter{grid-template-columns:minmax(0,1fr) 83px}
+}
+@media(max-height:460px){
+ #app #diaryDialog .meal-edit [data-edit-footer]{position:static}
+}

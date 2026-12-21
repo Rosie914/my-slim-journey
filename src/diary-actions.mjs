@@ -1,3 +1,4 @@
+import {mountBinSearch} from './meal-bin-search.mjs';
 // A rendered day and its charts share one result, including changes made in place.
 const snapshots=new WeakMap();
 export function rememberDay(host,date,rows){snapshots.set(host,{date,rows});}
@@ -21,7 +22,7 @@ export function makeBin({db,uid,diary,openView,esc,types,dayLabel,clock,busy,loc
   const box=diary.querySelector('#diaryDialogBody');
   const toast=diary.querySelector('[data-meal-toast]');
   const dialog=diary.querySelector('#diaryDialog');
-  let timer,sequence=0,page=0;
+  let timer,sequence=0;
   function hide(){clearTimeout(timer);toast.hidden=true;toast.replaceChildren();}
   function notice(text,token){
     hide();
@@ -35,45 +36,23 @@ export function makeBin({db,uid,diary,openView,esc,types,dayLabel,clock,busy,loc
     toast.hidden=false;
     timer=setTimeout(hide,token?10000:3300);
   }
-  async function list(offset=0){
+  async function list(){
     if(busy())return;
     hide();
     const request=++sequence;
-    page=offset;
-    openView('bin','<section class="meal-bin"><p role="status">正在讀取…</p></section>');
+    openView('bin','<section class="meal-bin"></section>');
     diary.querySelector('#diaryDialogTitle').textContent='最近刪除';
     diary.querySelector('#diaryDialogDate').textContent='復原後會回到原本的日期和餐別';
     const panel=box.querySelector('.meal-bin');
     const live=()=>diary.isConnected&&panel.isConnected&&dialog.open&&request===sequence;
-    try{
-      const {data,error}=await db.rpc('msj_bin_list',{p_owner:uid,p_offset:offset});
-      if(!live())return;
-      if(error||!Array.isArray(data))throw Error();
-      if(!data.length&&offset>0)return list(Math.max(0,offset-20));
-      panel.innerHTML=(data.length?data.slice(0,20).map(row=>{
-        const at=new Date(row.eaten_at);
-        return `<article><div><small>${esc(dayLabel(at))} · ${esc(types[row.meal_type]||'其他')} ${esc(clock(at))} · ${row.planned?'未吃':'已吃'}</small>
-          <b>${esc(row.foods||'餐點')}</b></div><button type="button" data-restore="${esc(row.token)}">復原</button>
-          <details><summary>更多</summary><button type="button" data-purge="${esc(row.token)}">永久刪除</button></details></article>`;
-      }).join(''):'<p class="meal-bin-empty">目前沒有刪除的餐點</p>')+
-      `<nav>${offset?'<button type="button" data-bin-prev>上一頁</button>':''}${data.length>20?'<button type="button" data-bin-next>下一頁</button>':''}</nav><p role="status"></p>`;
-    }catch{
-      if(live())panel.innerHTML='<p>暫時無法讀取最近刪除。</p><button type="button" data-bin-retry>重試</button>';
-    }
-    panel.onclick=e=>{
-      const b=e.target.closest('button');if(!b||busy())return;
-      if(b.dataset.restore)return void move('restore',b.dataset.restore,b);
-      if(b.dataset.purge){
-        if(confirm('永久刪除這筆餐點及其照片？刪除後無法復原。'))void move('purge',b.dataset.purge,b);
-        return;
-      }
-      void list(offset+('binNext' in b.dataset?20:'binPrev' in b.dataset?-20:0));
-    };
+    return mountBinSearch({panel,live,busy,types,dayLabel,clock,esc,move,
+      read:offset=>db.rpc('msj_bin_list',{p_owner:uid,p_offset:offset})});
   }
   async function move(action,id,button){
     if(busy()||!diary.isConnected)return;
     lock(true);button.disabled=true;clearTimeout(timer);
-    const inBin=!!button.closest('.meal-bin');
+    const inBin=button.closest('.meal-bin');
+    if(inBin)inBin.inert=true;
     let relist=false;
     try{
       const {data,error}=await db.rpc('msj_bin_move',{p_owner:uid,p_id:id,p_action:action});
@@ -97,7 +76,8 @@ export function makeBin({db,uid,diary,openView,esc,types,dayLabel,clock,busy,loc
       else {notice(msg);redraw('retry',{});}
     }finally{
       lock(false);button.disabled=false;
-      if(relist)void list(page);
+      if(inBin)inBin.inert=false;
+      if(relist)void list();
     }
   }
   return {move,list,notice,hide};

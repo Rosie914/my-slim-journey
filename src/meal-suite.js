@@ -1,3 +1,4 @@
+import {mountMealAdjust,editSource} from './meal-adjust.mjs';
 import {matchesForEstimate,repeatedEstimates,drawComparison} from './meal-compare.mjs';
 import {sourcePanel,sourceList} from './daily-review.mjs';
 import {entryTime,regularFoods,missingMeals,slotButtons} from './meal-flow.mjs';
@@ -367,7 +368,9 @@ function editItemFields(form, originals, mountPicker) {
   root.after(undo);
   const updateRemove=()=>{
     for(const b of root.querySelectorAll('.ms-remove'))b.hidden=root.children.length<2;
-    undo.hidden=!removedRows.length;undo.textContent='↶ 復原移除的食物';
+    const removed=removedRows.at(-1)?.node.querySelector('[data-n="food_name"]')?.value;
+    undo.hidden=!removedRows.length;undo.textContent='↶ 復原移除的'+(removed?'「'+removed+'」':'食物');
+    form.dispatchEvent(new Event('edit-items'));
   };
   mountPicker(form,originals,updateRemove);
   undo.onclick=()=>{
@@ -945,10 +948,10 @@ export function initMealSuite(db, uid, config = {}) {
       const name=query.value.trim();
       root.insertAdjacentHTML('beforeend',itemForm(item||{food_name:name},index));
       const row=root.lastElementChild;
-      close();updateRemove();
+      close();
       if(item)editPortions(form,originals,['serving_weight_g',...keys],row);
       else row.querySelector('[data-n="'+(name?'quantity':'food_name')+'"]').focus({preventScroll:true});
-      row.scrollIntoView({block:'start'});
+      updateRemove();row.scrollIntoView({block:'start'});
     }
     function render(){
       if(panel.hidden||!form.isConnected)return;
@@ -2108,35 +2111,55 @@ export function initMealSuite(db, uid, config = {}) {
   function openEdit(meal) {
     const date = selected, originals = [...(meal.meal_items || [])];
     const time = timeFormatter.format(new Date(meal.eaten_at));
-    openView("edit", `<form class="meal-edit"><details class="meal-when"><summary><span data-clock>${visibleDate(date)} · ${time}</span>　修改日期／時間 ⌄</summary>
-      <label>日期<input type="date" name="meal_date" value="${date}" min="1900-01-01" max="9999-12-31" required></label>
-      <label>時間<input name="time" type="time" value="${time}" required></label>
-      <label>備註（選填）<input name="notes" value="${esc(meal.notes)}"></label></details>
-      ${addFields(originals, meal.meal_type,true)}<button type="submit">儲存修改</button><p data-status role="status"></p></form>`, date);
-    let read;
+    openView("edit", `<form class="meal-edit">
+      <div class="meal-state-bar">
+        <div class="meal-switch" role="group" aria-label="餐點狀態">
+          <button type="button" data-edit-eaten="yes">✓ 已吃</button><button type="button" data-edit-eaten="no">○ 未吃</button>
+        </div>
+        <details class="meal-when"><summary><span data-clock></span> ⌄</summary>
+          <div data-edit-dates role="group" aria-label="快速選擇日期"></div>
+          <div class="edit-when-fields">
+            <label>日期<input type="date" name="meal_date" value="${date}" min="1900-01-01" max="9999-12-31" required></label>
+            <label>時間<input name="time" type="time" value="${time}" required></label>
+          </div>
+          <label>備註（選填）<input name="notes" value="${esc(meal.notes)}"></label>
+        </details>
+      </div>
+      <div data-whole hidden>
+        <div><b>整餐一起調</b><small>按每項原份量換算</small></div>
+        <div role="group" aria-label="整餐份量">${[[.25,'¼ 份'],[.5,'半份'],[.75,'¾ 份'],[1,'原份']].map(([n,text])=>`<button type="button" data-whole-factor="${n}">${text}</button>`).join('')}</div>
+      </div>
+      ${addFields(originals,meal.meal_type,true)}
+      <div data-edit-footer>
+        <button type="button" data-back-portion hidden>↶ 還原整餐調整</button>
+        <p data-status role="status"></p>
+        <div class="edit-checkout"><div aria-live="polite"><small data-edit-count></small><b data-edit-kcal></b></div>
+          <button type="submit">儲存修改</button>
+        </div>
+        <small data-edit-macros></small>
+      </div>
+    </form>`,date);
+    let read,planned;
     const form = bindForm(async data => {
       const chosenTime = String(data.get("time")),target=String(data.get("meal_date"));
       const previousTime = timeFormatter.format(new Date(meal.eaten_at));
       const eaten_at = target===date && chosenTime === previousTime ? meal.eaten_at : new Date(target + "T" + chosenTime + ":00+08:00").toISOString();
-      const payload = { id: meal.id, meal_type: data.get("meal_type"), source: sourceFor(target, meal.source),
-        eaten_at, photo_path:meal.photo_path||null, notes: String(data.get("notes")).trim() || null, items: read() };
+      const items=read();
+      const source=editSource(meal,planned(),future(target),eatenSources.get(meal.id),items);
+      const payload = { id: meal.id, meal_type: data.get("meal_type"), source,
+        eaten_at, photo_path:meal.photo_path||null, notes: data.get("notes")===(meal.notes??"")?meal.notes??null:String(data.get("notes")).trim()||null, items };
       form.inert=true;
       try {
       if((target!==date||payload.meal_type!==meal.meal_type)&&!await confirmOverlap(target,[payload],meal.id))return;
       const { error } = await db.rpc("update_meal_with_items", { p_meal: payload });
       if (error) throw error;
+      if(source==='planned'&&meal.source!=='planned')eatenSources.set(meal.id,meal.source);
       showDestination(target,target===date?'已儲存餐點修改':'已移到 '+visibleDate(target)+(future(target)?' · 未吃':''));
       }finally{form.inert=false;}
     });
     read = editItemFields(form, originals, editFoodPicker);
-    const updateDate=()=>{
-      const dest=form.elements.meal_date.value;
-      form.querySelector('[data-clock]').textContent=(dest?visibleDate(dest):'日期')+' · '+form.elements.time.value;
-      form.querySelector('[type=submit]').textContent=!dest||dest===date?'儲存修改':'移到 '+visibleDate(dest)+(future(dest)?' · 未吃':'');
-      get('diaryDialogDate').textContent=dest&&dest!==date?'將移動原餐點'+(future(dest)?'，並標記未吃':''):visibleDate(date);
-    };
-    form.elements.meal_date.oninput=form.elements.time.oninput=updateDate;
     editPortions(form,originals,['serving_weight_g',...keys]);
+    planned=mountMealAdjust(form,{meal,types,date,today:day,visibleDate,dialogDate:get('diaryDialogDate')});
   }
 
   function showDestination(date,message){

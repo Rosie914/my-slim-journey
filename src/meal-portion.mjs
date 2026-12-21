@@ -114,6 +114,8 @@ export function attachPortion(wrapper,refresh){
     draw(ref,value!==''&&Number.isFinite(+value)&&+value>0?+value:null);
   };
 }
+const editControls=new WeakMap();
+export const editPortionControl=row=>editControls.get(row)??null;
 export function editPortions(form,originals,fields,addedRow){
   const rows=addedRow?[addedRow]:form.querySelectorAll('[data-items] > .ms-item');
   for(const row of rows){
@@ -131,20 +133,25 @@ export function editPortions(form,originals,fields,addedRow){
     row.append(details);
     const recap=document.createElement('small');recap.className='meal-recap';slot.after(recap);
     const show=()=>{recap.textContent=['calories','protein_g','carbs_g','fat_g'].map((k,i)=>['','蛋白質 ','碳水 ','脂肪 '][i]+(get(k).value===''?'—':(+get(k).value)+(!i?' kcal':'g'))).join(' · ');};
-    const draw=amountPicker(slot,n=>{
+    const change=n=>{
       if(!(Number(n)>0))return;
-      const f=Number(n)/ref.count;
-      for(const k of fields)if(item[k]!=null&&item[k]!=='')get(k).value=String(Math.round(Number(item[k])*f*100)/100);
-      get('quantity').value=Number(n)===ref.count?item.quantity||n+' '+ref.unit:n+' '+ref.unit;
+      const original=Number(n)===round(ref.count);
+      const f=original?1:Number(n)/ref.count;
+      for(const k of fields)if(item[k]!=null&&item[k]!=='')get(k).value=String(original?item[k]:Math.round(Number(item[k])*f*100)/100);
+      get('quantity').value=original?(item.quantity??''):n+' '+ref.unit;
       draw(ref,n);show();
-      get('quantity').dispatchEvent(new Event('input',{bubbles:true}));
-    });
+      // A pure serving conversion retains the food source and AI confidence.
+      slot.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    const draw=amountPicker(slot,change);
+    editControls.set(row,{count:ref.count,get value(){return slot.querySelector('[data-amount]').value;},set:change});
     slot.querySelector('input').required=true;
     draw(ref,ref.count);show();
     details.addEventListener('input',e=>{
       if(!e.isTrusted)return;
       show();title.textContent=get('food_name').value||'食物';
       // Preserve explicit edits instead of rescaling the old nutritional basis.
+      editControls.delete(row);
       slot.remove();
     });
   }
