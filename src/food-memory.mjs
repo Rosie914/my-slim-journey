@@ -9,16 +9,18 @@ const numeric=v=>typeof v==='number'||(typeof v==='string'&&/^\d+(?:\.\d+)?$/.te
 const valid=v=>Number.isFinite(numeric(v))&&numeric(v)>=0;
 const words={'半':.5,'一':1,'兩':2,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10};
 const unitMap={克:'g',公克:'g',公斤:'g',kg:'g',毫升:'ml',公升:'ml',升:'ml',l:'ml',cc:'ml'};
-const unitPattern='公斤|公克|毫升|公升|kg|ml|cc|g|l|克|升|根|顆|個|碗|條|片|份|杯|支|塊|包|盤|串|球';
-const amountPattern='半|[二三四五六七八九十]分之[一二三四五六七八九]|[一兩二三四五六七八九十]|\\d+(?:\\.\\d+)?|\\d+\\/\\d+';
+const unitPattern='公斤|公克|毫升|公升|kg|ml|cc|g|l|克|升|根|顆|個|碗|條|片|份|杯|支|塊|包|盤|串|球|小口|口|匙|小匙|大匙|盒|瓶|罐|袋|尾|隻|捲|張|杓|粒';
+const amountPattern='[二三四五六七八九]?十[一二三四五六七八九]?|半|[二三四五六七八九十]分之[一二三四五六七八九]|[一兩二三四五六七八九十]|\\d+(?:\\.\\d+)?|\\d+\\/\\d+';
 function amountValue(value){
  if(Object.hasOwn(words,value))return words[value];
+ const tens=value.match(/^([二三四五六七八九])?十([一二三四五六七八九])?$/);
+ if(tens)return (words[tens[1]]||1)*10+(words[tens[2]]||0);
  const zh=value.match(/^([二三四五六七八九十])分之([一二三四五六七八九])$/);
  if(zh)return words[zh[2]]/words[zh[1]];
  const [a,b]=value.split('/');return b===undefined?Number(a):Number(a)/Number(b);
 }
 export function parseFoodPortion(value){
- const text=normalizeFood(value);
+ const text=normalizeFood(value).replaceAll('⁄','/');
  const match=text.match(new RegExp(`^(${amountPattern})(${unitPattern})(半)?$`));
  if(!match)return null;
  let n=amountValue(match[1]);
@@ -27,6 +29,34 @@ export function parseFoodPortion(value){
  const count=n*(['公斤','kg','公升','升','l'].includes(match[2])?1000:1);
  return Number.isFinite(count)&&count>=.001&&count<=10000?{count,unit:unitMap[match[2]]||match[2]}:null;
 }
+// Extract one explicit, independent serving. Preserve the original wording for
+// recipes, ranges, mixed dishes, instructions and numbers embedded in a name.
+const servingToken=new RegExp('(?:'+amountPattern+')\\s*(?:'+unitPattern+')(?:半)?','gi');
+export function manualFood(input){
+ const raw=String(input??'').trim();
+ const fallback={food_name:raw,quantity:'1 份'};
+ if(!raw||raw.length>120||/[，,、;；\n+＋~～–—×=：:]|分食|平分|共吃|剩下|剩餘|沒吃|各吃|一人|兩人|昨天|今天|明天/.test(raw))return fallback;
+ const text=raw.normalize('NFKC').replaceAll('⁄','/');
+ // Avoid treating the name 三杯雞 or 一口酥 as an amount.
+ const dish=text.match(/^(三杯雞|三杯杏鮑菇|三杯豆腐|一口酥|一口小泡芙)/);
+ if(dish){
+   const amount=parseFoodPortion(text.slice(dish[0].length));
+   return amount?{food_name:dish[0],quantity:portionText(amount)}:fallback;
+ }
+ if(/^一份子/.test(text))return fallback;
+ const tokens=Array.from(text.matchAll(servingToken));
+ if(tokens.length!==1)return fallback;
+ const {index,0:token}=tokens[0],end=index+token.length;
+ if(index!==0&&end!==text.length)return fallback;
+ const name=(index===0?text.slice(end):text.slice(0,index)).trim();
+ if(!name||!/[a-z\p{Script=Han}]/iu.test(name)||/[\d.\-到至~%/零一兩二三四五六七八九十百半又分之和與]$/.test(index?name:'')||
+    !index&&(/^[\d./\-~]/.test(name)||/^[a-z]/i.test(name)&&/[a-z]$/i.test(token)&&!/^\s/.test(text[end])))return fallback;
+ if(/早餐|午餐|晚餐|點心|吃了|喝了|吃掉|剩|分成|每人|[吃喝共約]$/.test(name))return fallback;
+ const portion=parseFoodPortion(token);
+ if(!portion||!['g','ml'].includes(portion.unit)&&portion.count>100)return fallback;
+ return {food_name:name,quantity:portionText(portion)};
+}
+
 const basics={香蕉:[100,89,1.1,22.8,.3,['根']],水煮蛋:[50,145,12.6,1.1,9.5,['顆','個']],雞蛋:[50,143,12.6,.7,9.5,['顆','個']],蘋果:[160,52,.3,13.8,.2,['顆','個']],白飯:[150,130,2.7,28.2,.3,['碗']],地瓜:[150,86,1.6,20.1,.1,['條']]};
 function splitPortion(segment,name){
  if(!name)return null;
@@ -96,7 +126,10 @@ export function resolveFoodMemory(text,personal=[],{date,today,mealType}={}){
  if(/今天|今日/.test(value)&&date!==today)return {kind:'unresolved',groups:[]};
  // Date/meal checks precede all local matches; no silently storing breakfast as dinner.
  const mealNames={早餐:'breakfast',午餐:'lunch',晚餐:'dinner',點心:'snack'};
- const segments=value.split(/[，,、；;\n]+/).map(s=>s.trim()).filter(Boolean);
+ const segments=value.split(/[，,、；;\n]+/).flatMap(part=>{
+  const foods=part.split('+');
+  return foods.length>1&&foods.every(t=>manualFood(t).food_name!==t.trim())?foods:[part];
+ }).map(s=>s.trim()).filter(Boolean);
  if(!segments.length||segments.length>12)return {kind:'unresolved',groups:[]};
  const groups=[];
  for(const original of segments){
@@ -133,4 +166,36 @@ export function rankPersonalFoods(entries,query='',mealType='',filter='all',limi
  return entries.filter(e=>e?.item?.food_name&&(filter==='all'||(filter==='favorite'?e.favorite:filter==='frequent'?e.recordDays>=2:e.type===mealType))&&(!q||names(e).some(n=>n.includes(q))))
  .sort((a,b)=>Number(names(b).includes(q))-Number(names(a).includes(q))||(filter==='frequent'?(b.recordDays||0)-(a.recordDays||0):0)||Number(!!b.favorite)-Number(!!a.favorite)||(q?0:Number(b.type===mealType)-Number(a.type===mealType))||(b.recordDays||0)-(a.recordDays||0)||(b.frequency||0)-(a.frequency||0)||(b.order||0)-(a.order||0))
  .filter(e=>{const k=JSON.stringify([normalizeFood(e.item.food_name),normalizeFood(e.brand),normalizeFood(e.item.quantity),...metrics.map(k=>e.item[k]??null)]);if(seen.has(k))return false;seen.add(k);return true;}).slice(0,limit);
+}
+
+// Only compare a clearly identified item. Do not convert bites to bowls,
+// infer the weight of a dumpling, or silently rescale the model's output.
+export function portionReminder(text,items){
+ const result=new Map();
+ const parts=String(text||'').split(/[，,、；;\n+＋]+/);
+ for(const part of parts){
+  const ref=manualFood(part);
+  if(ref.food_name===part.trim())continue;
+  const same=items.filter(item=>normalizeFood(item.food_name)===normalizeFood(ref.food_name));
+  if(same.length!==1)continue;
+  const item=same[0],expected=parseFoodPortion(ref.quantity),got=parseFoodPortion(item.quantity);
+  if(got&&expected.unit===got.unit&&Math.abs(got.count-expected.count)<.00001)continue;
+  result.set(item,'你填的是 '+ref.quantity+'，AI '+(item.quantity?'估為 '+item.quantity:'未標示份量')+'。請核對後再儲存。');
+ }
+ return result;
+}
+
+// For a mixed manual entry, every fragment must name its own explicit portion.
+// Missing references stay unfilled instead of borrowing nutrients from another unit.
+export function manualBatch(groups){
+ if(!Array.isArray(groups)||groups.length<2||groups.length>12)return null;
+ const items=[];
+ for(const group of groups){
+   const parsed=manualFood(group.text);
+   if(parsed.food_name===group.text.trim()||group.candidates.length>1||group.requireConfirmation)return null;
+   const candidate=group.candidates[0]?.item;
+   if(group.incompatible&&candidate)return null;
+   items.push(candidate||{...parsed,nutrition_source:'manual'});
+ }
+ return items;
 }

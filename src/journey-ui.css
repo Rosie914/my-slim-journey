@@ -278,3 +278,27 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app #anWeightStats .an-fat-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
 #app #anWeightStats .an-fat-summary span{white-space:nowrap}
 #app #anWeightStats .an-fat-summary strong{color:var(--journey-primary);font-weight:600}
+
+/* Keep portion checks beside the estimate and make incomplete fields easy to locate. */
+#app #diaryDialog .ms-smart-item .meal-portion-check{
+ margin:5px 0;padding:10px 12px;border-radius:12px;background:var(--journey-amber);
+ color:var(--journey-amber-ink);font-size:13px;line-height:1.55;overflow-wrap:anywhere
+}
+#app #diaryDialog .ms-smart-item .ms-item input[aria-invalid=true]{
+ background:#fff7f4;border-color:#be8278;box-shadow:0 0 0 1px #be82782e
+}
+#app #diaryDialog .ms-smart-item .ms-item input:focus-visible{
+ outline:2px solid var(--journey-sage-ink);outline-offset:1px
+}
+#app #diaryDialog .meal-basis-options button{
+ min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.15;font-variant-numeric:tabular-nums
+}
+
+#app #diaryDialog .ms-smart-item:has(.meal-basis-options) [data-nutrition-status]{display:none}
+#app #diaryDialog .ms-smart-item:has(.meal-basis-options) [data-reestimate]{
+ background:var(--journey-sage);color:var(--journey-sage-ink);font-weight:600;
+ min-height:44px;border:none;margin:8px 0 0;border-radius:13px
+}
+#app #diaryDialog .ms-smart-item:has(.meal-basis-options) .ms-item label{line-height:1.4}
+#app #diaryDialog .ms-smart-item:has(.meal-basis-options) .ms-item input{min-height:44px;margin:3px 0 0}
+#app #diaryDialog .ms-smart-item:has(.meal-basis-options) .ms-item .ms-grid{gap:8px}
