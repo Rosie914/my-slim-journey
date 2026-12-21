@@ -328,3 +328,22 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app #anCoach .coach-sample span span{margin-top:5px}
 #app #anCoach .coach-sample small{display:block;margin:0}
 #app #anCoach .coach-sample input:not(:checked)+span{color:var(--journey-muted)}
+
+#app #diaryDialog [data-prep] [hidden]{display:none!important}
+#app #diaryDialog [data-prep] [data-last-ratio]{width:100%;margin-bottom:5px;font-size:13px;min-height:44px;background:var(--journey-paper)}
+#app #diaryDialog [data-prep] .prep-box{margin-top:8px;padding:0 10px;border:1px solid #d9e5dd;border-radius:14px;background:#fffefb}
+#app #diaryDialog [data-prep] .prep-box summary{padding:12px 0;line-height:1.55;min-height:44px;font-size:13px;font-weight:600;color:var(--journey-sage-ink);cursor:pointer}
+#app #diaryDialog [data-prep] .prep-box label{display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:9px;align-items:center;min-height:48px;border-top:1px solid var(--journey-line);margin:0;padding:8px 0;cursor:pointer}
+#app #diaryDialog [data-prep] .prep-box input{grid-row:span 2;appearance:auto;accent-color:var(--journey-sage-ink);margin:0;width:21px;height:21px;min-height:21px}
+#app #diaryDialog [data-prep] .prep-box span{font-size:14px;color:var(--journey-ink);overflow-wrap:anywhere}
+#app #diaryDialog [data-prep] .prep-box small{font-size:12px;color:var(--journey-muted);overflow-wrap:anywhere}
+#app #diaryDialog [data-prep] .prep-box p{margin:0 0 6px}
+#app #diaryDialog [data-prep] .prep-rows button,#app #diaryDialog [data-prep] .prep-presets button{min-height:44px}
+#app #mealDiary .prep-jump{display:block;border:none;box-shadow:none;border-radius:var(--control-radius);background:var(--journey-sage);color:var(--journey-sage-ink);width:100%;font-size:14px;font-weight:600;min-height:44px;margin:6px 0}
+#app .journey-sync summary :is(.health-gaps,.health-read-result){display:block;color:var(--journey-muted);line-height:1.5;font-size:12px;font-weight:400;overflow-wrap:anywhere}
+#app .journey-sync summary .health-read-result{color:var(--journey-sage-ink);margin:3px 0}
+#app .journey-sync:is([data-state="check"],[data-state="error"]) summary .health-gaps{color:var(--journey-rose-ink)}
+
+#app #diaryDialog [data-prep].is-splitting [data-prep-toggle]::after{content:""}
+#app #diaryDialog .prep-box{scroll-margin:74px 0 104px}
+#app #mealDiary [data-group="lunch"]{scroll-margin-block:72px 96px}

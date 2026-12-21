@@ -17,11 +17,29 @@ export function healthDay(activity,date,weights,fats){
     status:[...status,weights==null?null:measurements[0]!==null,fats==null?null:measurements[1]!==null]};
 }
 
+const dayTW=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
+const clockTW=new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+export function activityStatus(activity,date,today=dayTW.format(new Date())){
+  if(activity==null)return {kind:'error',label:'讀取失敗',hint:'請點更新重試'};
+  const {count,values,status}=healthDay(activity,date);
+  const [,active,resting,total]=values;
+  const conflict=total!==null&&((active!==null&&active>total+1)||(resting!==null&&resting>total+1)||
+    (active!==null&&resting!==null&&Math.abs(active+resting-total)>1));
+  if(conflict)return {kind:'check',label:'熱量待核對',hint:'活動與靜態熱量和總消耗不一致，請在手機同步後再更新。'};
+  if(!count)return date>today?{kind:'future',label:'尚未到期',hint:''}:
+    {kind:'empty',label:'尚無活動摘要',hint:activity.workouts?.length?'已有運動紀錄，尚未收到 Apple 全天摘要。':'手機同步後，點更新讀取雲端紀錄。'};
+  if(count<4){
+    const missing=['步數','活動熱量','靜態熱量','總消耗'].filter((_,i)=>!status[i]);
+    return {kind:'partial',label:count+'/4 項',hint:'待同步 · '+missing.join('、')};
+  }
+  return {kind:'ready',label:date===today?'今日累計 4/4':'已取得 4/4 項',hint:''};
+}
+
 export function healthPanel(activity,date,weights,fats){
-  const {values,status,count}=healthDay(activity,date,weights,fats);
+  const {values,status}=healthDay(activity,date,weights,fats);
   const names=['步數','活動熱量','靜態熱量','總消耗','體重','體脂'];
   const units=[' 步',' kcal',' kcal',' kcal',' kg','%'];
-  const label=activity==null?'讀取失敗':count===4?'活動資料齊全':count?'部分活動資料':'尚無活動摘要';
+  const {kind,label,hint}=activityStatus(activity,date);
   const cells=names.map((name,i)=>{
     const v=values[i],ok=status[i];
     const desc=ok==null?'無法讀取':!ok?'尚無紀錄':v===null?'有紀錄':fmt.format(v)+units[i];
@@ -32,32 +50,36 @@ export function healthPanel(activity,date,weights,fats){
     <strong>近 7 天 · 活動資料</strong>
     <div>${dates.map(d=>{
       const day=healthDay(d===date?activity:activity.days.get(d)||{},d,weights,fats);
+      const check=activityStatus(d===date?activity:activity.days.get(d)||{},d).kind==='check';
       return `<button type="button" data-health-day="${d}" aria-pressed="${d===date}"
-        aria-label="${md(d)}，4 項活動資料中有 ${day.count} 項"><small>${Number(d.slice(8))}</small>
+        aria-label="${md(d)}，4 項活動資料中有 ${day.count} 項${check?"，熱量待核對":""}"><small>${Number(d.slice(8))}</small>
         <span aria-hidden="true">${day.status.slice(0,4).map(x=>`<i class="${x?'received':''}"></i>`).join('')}</span>
-        <b>${day.count}/4</b></button>`;
+        <b>${check?"核對":day.count+"/4"}</b></button>`;
     }).join('')}</div>
     <small>點日期查看。依序為步數、活動熱量、靜態熱量和總消耗。</small>
   </section>`:'';
-  return `<details class="journey-sync"><summary><span>Apple 健康 · ${md(date)} ${label}</span><small id="homeHealthStatus" role="status">讀取帳號同步時間…</small></summary>
+  return `<details class="journey-sync" data-state="${kind}"><summary><span>Apple 健康 · ${md(date)} ${label}</span>
+    ${hint?`<small class="health-gaps">${hint}</small>`:''}<small id="homeHealthStatus" role="status">讀取帳號同步時間…</small></summary>
     <div>${cells}</div>${coverage}
-    <p>體重與體脂也包含手動紀錄。帳號同步時間不代表這天的資料已齊全。</p>
-    <p>使用 Conduit 時，請在手機同步後點「更新」讀取雲端資料。</p>
+    <p>體重與體脂包含手動紀錄。同步時間適用於整個帳號。</p>
+    <p>使用 Conduit 時，先在手機同步，再點「更新」。</p>
     <button type="button" id="homeHealthShortcut">執行 Apple Fitness 捷徑</button>
   </details>`;
 }
 
-export function syncLabel(tokens){
-  if(!tokens.length)return '目前沒有啟用的同步連線';
+export function syncLabel(tokens,now=Date.now()){
+  if(!tokens.length)return '查無啟用中的同步連線';
   let success=0,failure=0;
   for(const token of tokens){
-    const at=Date.parse(token.last_sync_at);
-    if(Number.isFinite(at))success=Math.max(success,at);
-    const used=Date.parse(token.last_used_at);
-    if(token.last_sync_error&&Number.isFinite(used))failure=Math.max(failure,used);
+    const at=Date.parse(token.last_sync_at),used=Date.parse(token.last_used_at);
+    if(Number.isFinite(at)&&at<=now+60000)success=Math.max(success,at);
+    if(token.last_sync_error&&Number.isFinite(used)&&used<=now+60000)failure=Math.max(failure,used);
   }
-  const last=success?'上次成功 '+when.format(success):'尚無成功同步時間';
-  return failure>success?'最近一次同步未完成 · '+last:success?'帳號最近同步 '+when.format(success):'已建立連線，尚無成功同步時間';
+  if(!success)return failure?'最近同步未完成 · 尚無成功紀錄':'已連線 · 尚無成功同步紀錄';
+  const today=dayTW.format(now),date=dayTW.format(success);
+  const stamp=date===today?'今天 '+clockTW.format(success):
+    date===shiftDay(today,-1)?'昨天 '+clockTW.format(success):when.format(success);
+  return (failure>success?'同步未完成 · 上次成功 ':'帳號同步 · ')+stamp;
 }
 const syncReads=new WeakMap();
 export async function refreshSyncStamp(db,uid,el){

@@ -1,7 +1,7 @@
 import {summarizeDay} from './activity-dedupe.js';
 import {dateToolbar,paintDateToolbar,measurementDrafts} from './date-toolbar.mjs';
 import {lastWorkout,workoutDrafts} from './workout-draft.mjs';
-import {refreshSyncStamp} from './journey-review.mjs';
+import {refreshSyncStamp,activityStatus} from './journey-review.mjs';
 import {readWorkoutFavorites,saveWorkoutFavorite,removeWorkoutFavorite,favoriteWorkoutChoices} from "./workout-favorites.mjs";
 import {durationWheelMarkup,mountDurationWheel} from "./duration-wheel.mjs";
 import "./duration-wheel.css";
@@ -336,7 +336,9 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
   }
   function drawDay(){
    const entries=list.filter(item=>localDate(item.logged_at)===selected);
-   const {workouts,minutes,steps,dailySteps,activeCalories,workoutCalories,dailySummaryCount,totalCalories,suppressed}=totalsForDay(entries);
+   const result=totalsForDay(entries);
+   const {workouts,minutes,steps,dailySteps,activeCalories,workoutCalories,dailySummaryCount,totalCalories,suppressed}=result;
+   const check=activityStatus(result,selected);
    const originals=entries.filter(item=>item.activity_type!==summaryName);
    const overlaps=new Set(suppressed.map(pair=>pair.entry));
    $('anActivityDayTitle').textContent=selected===today?'今日運動':`${dateLabel(selected)}運動`;
@@ -345,7 +347,9 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    stats.innerHTML=`<div class="an-step-hero"><div><span>當日步數</span><strong>${steps==null?'—':Math.round(steps).toLocaleString('zh-TW')}<small>${steps==null?'':'步'}</small></strong></div><span class="an-health-badge">${dailySteps==null&&steps!=null?'運動紀錄':'Apple 健康'}</span></div>
     <div class="msj-activity-day-total"><span><b>${selected===today?'今日目前累積總消耗':'Apple Fitness 全天總消耗'}</b><small>Apple TOTAL · 靜態＋活動</small></span><strong>${totalCalories==null?'尚未同步':Math.round(totalCalories).toLocaleString('zh-TW')+' <small>kcal</small>'}</strong></div>
     <div class="an-activity-metrics"><div><small>運動次數</small><b>${workouts.length}</b></div><div><small>運動分鐘</small><b>${minutes} 分</b></div><div><small>全天活動熱量</small><b>${activeCaloriesLabel}</b></div><div><small>單次運動消耗</small><b>${workoutCaloriesLabel}</b></div></div>`;
-   dayNotice.textContent=dailySummaryCount>1?`提醒：這天有 ${dailySummaryCount} 筆 Apple 健康每日摘要，步數與活動熱量採各自最新的有效值。`:'';
+   dayNotice.textContent=['partial','check'].includes(check.kind)?check.hint:'';
+   if(dayNotice.textContent&&(dailySummaryCount>1||overlaps.size))dayNotice.textContent+=' · ';
+   dayNotice.textContent+=dailySummaryCount>1?`提醒：這天有 ${dailySummaryCount} 筆 Apple 健康每日摘要，步數與活動熱量採各自最新的有效值。`:'';
    dayNotice.textContent+=overlaps.size?`有 ${overlaps.size} 筆疑似重複，日報和週報只計一次。`:'';
    history.innerHTML=originals.length?`<h3 class="an-list-title">運動項目</h3>${originals.map((item,index)=>`<div class="an-record-row an-workout-record"><div class="an-record-icon" aria-hidden="true">${index+1}</div><div class="an-record-copy"><b>${esc(item.activity_type)}</b><small>${overlaps.has(item)?"疑似重複 · 未計入統計 · ":""}${n(item.duration_minutes)} 分鐘${item.calories_burned==null?'':` · ${n(item.calories_burned)} kcal`}${item.steps==null?'':` · ${n(item.steps).toLocaleString('zh-TW')} 步`}${item.notes?` · ${esc(item.notes)}`:''}</small></div><div class="an-activity-actions"><button type="button" class="an-edit-activity" data-id="${esc(item.id)}">編輯</button><button type="button" class="an-delete-activity" data-id="${esc(item.id)}" aria-label="刪除 ${esc(item.activity_type)}">刪除</button></div></div>`).join('')}`:`<div class="an-empty-state an-workout-empty"><span aria-hidden="true">◇</span><b>這一天沒有運動項目</b><small>步數仍會在 Apple 健康同步後顯示</small></div>`;
   }
@@ -410,7 +414,8 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    loadStatus.textContent='正在讀取雲端的 Apple 健康資料…';
    try{
     await Promise.all([loadMonth(),loadSyncStatus(),refreshQuick()]);if(monthState!=='ready')return;
-    loadStatus.textContent='已更新雲端紀錄。若數值未變，請確認手機已完成同步。';
+    if(!button.isConnected)return;
+    loadStatus.textContent='已重新讀取雲端紀錄';
    }catch(error){loadStatus.textContent=`更新失敗：${error.message}`}
    finally{button.disabled=false;button.classList.remove('is-loading');button.textContent='更新'}
   };

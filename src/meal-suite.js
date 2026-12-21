@@ -12,7 +12,7 @@ import {mountMealSearch} from './meal-recall.mjs';
 import {photoChoices,photoCards,requestCorrection,reviewChanges,changesFor} from "./meal-review.mjs";
 import {checkPhotoSelection} from "./photo-queue-guard.mjs";
 import {mountDrafts} from './meal-drafts.mjs';
-import {mealIdeas,findCombos,showBreakfast,mountPrep} from './meal-prep.mjs';
+import {mealIdeas,findCombos,showBreakfast,mountPrep,rememberRatio} from './meal-prep.mjs';
 import {mountRepeat,repeatOverlap} from './meal-repeat.mjs';
 import {intakeState,makeBin,rememberDay} from './diary-actions.mjs';
 import {attachPortion,editPortions,pickerSuggestions,pantry,basis} from './meal-portion.mjs';
@@ -826,6 +826,7 @@ export function initMealSuite(db, uid, config = {}) {
     let count=0;
     try {
       const jobs=mealOutboxJobs();if(!jobs.length)return;
+      let lunchDate=null;
       const auth=await db.auth.getUser();
       if(auth.error||auth.data?.user?.id!==uid)throw Error('請以原帳號重新登入，再同步餐點。');
       for(const job of jobs) {
@@ -836,8 +837,30 @@ export function initMealSuite(db, uid, config = {}) {
         if(error||data?.ok!==true)throw Error('同步未確認；已保留原始餐點，請連線後重試。若持續失敗，請確認網路與登入狀態。');
         localStorage.removeItem(mealOutboxPrefix+job.id);
         count+=job.meals.length;
+        if(job.lunchId&&job.meals.length===2&&job.meals[1].source==='planned'&&
+          job.meals[1].meal_type==='lunch'&&Number.isFinite(Date.parse(job.meals[1].eaten_at))){
+          lunchDate=dateFormatter.format(new Date(job.meals[1].eaten_at));
+        }
       }
-      if(count&&body.isConnected) refresh(`已同步 ${count} 筆餐點。`);
+      if(count&&body.isConnected){
+        refresh(`已同步 ${count} 筆餐點。`);
+        if(lunchDate&&selected===shiftDay(lunchDate,-1)){
+          const jump=document.createElement('button');
+          jump.type='button';jump.className='prep-jump';
+          jump.textContent='查看 '+visibleDate(lunchDate)+' 便當 ›';
+          jump.onclick=async()=>{
+            if(busy||dialog.open||!diary.isConnected)return;
+            const target=lunchDate;
+            await selectDate(target,true);
+            if(!diary.isConnected||selected!==target||dialog.open)return;
+            const group=diary.querySelector('[data-group="lunch"]');
+            const records=group?.querySelector('details.diary-records');
+            if(records)records.open=true;
+            (group||banner).scrollIntoView({block:'center'});
+          };
+          banner.append(jump);
+        }
+      }
       drawMealSync();
     } catch(e) {
       const message=e.message||'同步暫未完成，請重試。';
@@ -1098,7 +1121,7 @@ export function initMealSuite(db, uid, config = {}) {
     const status = message => { if(live()) q('[data-smart-status]').textContent = message; };
     const removed=[];
     const breakfast=q('[data-breakfast-ideas]');
-    const prep=mountPrep({root,list,saved:draft.prep,nextLabel:visibleDate(shiftDay(date,1)),update:updateBasket});
+    const prep=mountPrep({root,list,uid,saved:draft.prep,nextLabel:visibleDate(shiftDay(date,1)),update:updateBasket});
     let ideaHistory=[],ideaType=null,foodView=false;
     let carried=draft.carried===true,dinnerItems=[];
     const dinnerButton=q('[data-last-dinner]');
@@ -1201,7 +1224,7 @@ export function initMealSuite(db, uid, config = {}) {
         return strict ? readItem(row,original) : snapshot(row,original);
       });
     }
-    const controls = wrapper => ({portionReminder:wrapper.querySelector('.meal-portion-check')?.dataset.message,requestedQuantity:wrapper.querySelector('.meal-portion-check')?.dataset.quantity,shared:wrapper.querySelector("[data-share-pot]").checked,...Object.fromEntries(['mode','factor','base-count','eat-count','unit','share-total','share-own','package-size','remaining'].map(k=>[k,wrapper.querySelector(`[data-${k}]`).value]))});
+    const controls = wrapper => ({packLunch:wrapper.dataset.packLunch!=='false',portionReminder:wrapper.querySelector('.meal-portion-check')?.dataset.message,requestedQuantity:wrapper.querySelector('.meal-portion-check')?.dataset.quantity,shared:wrapper.querySelector("[data-share-pot]").checked,...Object.fromEntries(['mode','factor','base-count','eat-count','unit','share-total','share-own','package-size','remaining'].map(k=>[k,wrapper.querySelector(`[data-${k}]`).value]))});
     function positive(value) { const n=Number(value); if (!Number.isFinite(n)||n<=0) throw Error('份量必須大於 0'); return n; }
     function actual(wrapper, strict=false, reference=null) {
       const row=wrapper.querySelector('.ms-item'), original=entries[Number(row.dataset.originalIndex)]||{};
@@ -1849,7 +1872,7 @@ export function initMealSuite(db, uid, config = {}) {
         if(items.length>100)throw Error('每餐最多 100 項食物。');
         if(items.some(item=>keys.slice(0,4).some(key=>item[key]==null)))throw Error('請補齊熱量、蛋白質、碳水及脂肪；未知值不可當成 0。可先保留草稿。');
         let path=null;const online=navigator.onLine!==false;
-        if(carried){
+        if(carried||active){
           const batch=[{meal_type:mealType,items}];
           const pending=waitingMeals(mealOutboxJobs(),date);
           if(online){
@@ -1860,17 +1883,23 @@ export function initMealSuite(db, uid, config = {}) {
         if(active){
           const kcal=foods=>number.format(foods.reduce((s,x)=>s+x.calories,0));
           const shared=portioned(true).filter((x,i)=>flags[i]).map(x=>[x.food_name,x.quantity].filter(Boolean).join(' ')).join('、');
-          if(!confirm('確認以下是整鍋份量，尚未分食？\n'+shared+'\n我的這餐 '+kcal(items)+' kcal'+(packed?'\n'+visibleDate(shiftDay(date,1))+' 午餐 '+kcal(lunch)+' kcal · 未吃':'')))return;
-          if(packed&&online&&!await confirmOverlap(shiftDay(date,1),[packed]))return;
+          if(!confirm('確認以下是整鍋份量，尚未分食？\n'+shared+'\n我的這餐 '+kcal(items)+' kcal'+(packed?'\n'+visibleDate(shiftDay(date,1))+' 午餐 '+kcal(lunch)+' kcal · 未吃\n'+lunch.map(x=>[x.food_name,x.quantity].filter(Boolean).join(' ')).join('、'):'')))return;
+          if(packed){
+            const dest=shiftDay(date,1),pending=waitingMeals(mealOutboxJobs(),dest);
+            if(online){
+              if(!await confirmOverlap(dest,[packed],null,pending))return;
+            }else if(!approveOverlap(dest,pending,[packed]))return;
+          }
         }
         const source=photoAttached?'ai_photo':items.some(item=>item.nutrition_source==='ai_estimate')?'ai_text':'manual';
         if(photoAttached&&photoFile){
           if(!online){if(!confirm('目前離線，將同步食物及營養紀錄，但不會保存原始照片。確定繼續？'))return;}
           else{path=`${uid}/${Date.now()}-${crypto.randomUUID()}.${photoFile.type.split('/')[1]}`;const {error}=await db.storage.from('meal-photos').upload(path,photoFile,{contentType:photoFile.type});if(error)throw error;}
         }
-        const meals=[{meal_type:mealType,source:sourceFor(date,isPlanned?'planned':source),eaten_at:new Date(date+'T'+time.value+':00+08:00').toISOString(),photo_path:path,items}];
-        if(packed)meals.push(packed);
-        try{enqueueMeal(requestId,meals);}catch(error){if(path)await db.storage.from('meal-photos').remove([path]).catch(()=>{});throw error;}
+        const outgoing=[{meal_type:mealType,source:sourceFor(date,isPlanned?'planned':source),eaten_at:new Date(date+'T'+time.value+':00+08:00').toISOString(),photo_path:path,items}];
+        if(packed)outgoing.push(packed);
+        try{enqueueMeal(requestId,outgoing);}catch(error){if(path)await db.storage.from('meal-photos').remove([path]).catch(()=>{});throw error;}
+        if(active)rememberRatio(uid,prep.snapshot().shares);
         // Clear drafts only after the immutable request is stored successfully.
         try{sessionStorage.removeItem(draftKey);localStorage.removeItem(offlineKey);}catch{}
         closeScanner();dialog.close();showMessage(online?'餐點已排入同步，等待伺服器確認。':'已儲存至此裝置，連線後在飲食頁自動同步。');

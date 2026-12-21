@@ -6,7 +6,7 @@ import {mountIdentityLinks} from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
 import "./identity-links.css";
 import {summarizeDailyMap} from "./activity-dedupe.js";
-import {healthPanel,refreshSyncStamp} from './journey-review.mjs';
+import {healthPanel,refreshSyncStamp,activityStatus} from './journey-review.mjs';
 import {mealDrafts} from './meal-drafts.mjs';
 import { installHomeSwipe } from "./home-swipe.js";
 import {mountDailyQuickActions,openMealGroupAfterRender} from "./daily-quick-actions.js";
@@ -180,11 +180,12 @@ function changeHomeDay(offset, options={}) {
   if(currentTab!=="home"||!overview||!Number.isInteger(offset)||!offset||!/^\d{4}-\d{2}-\d{2}$/.test(selected||""))return;
   selectHomeDay(shiftHomeDate(selected,offset),options);
 }
-function selectHomeDay(next,{preserveScroll=true,keepHealth=false}={}) {
+function selectHomeDay(next,{preserveScroll=true,keepHealth=false,refreshHealth=false}={}) {
   const overview=app.querySelector("#overview-page");
   if(currentTab!=="home"||!overview||!/^\d{4}-\d{2}-\d{2}$/.test(next||""))return;
   overviewDate=next===homeDate.format(new Date())?null:next;
   const keepOpen=(keepHealth||overview.dataset.date===next)&&overview.querySelector('.journey-sync')?.open;
+  const priorHealth=overview.querySelector('.journey-sync>div')?.textContent;
   const oldY=window.scrollY;
   const display=overview.querySelector(".overview-date time");
   if(display){display.dateTime=next;display.textContent=dayCaption(next,homeDate.format(new Date()));}
@@ -202,6 +203,16 @@ function selectHomeDay(next,{preserveScroll=true,keepHealth=false}={}) {
   void (async()=>{
     try{
       await showApp();
+      if(refreshHealth&&currentTab==='home'&&appRenderGeneration===expectedGeneration){
+        const panel=app.querySelector('.journey-sync');
+        if(panel&&panel.dataset.state!=='error'){
+          const result=document.createElement('small');
+          result.className='health-read-result';result.setAttribute('role','status');
+          result.textContent=priorHealth===panel.querySelector(':scope > div')?.textContent?
+            '已讀取雲端 · 當日數值未變':'已讀取雲端 · 當日數值有更新';
+          panel.querySelector('summary').append(result);
+        }
+      }
       if(keepOpen&&currentTab==='home'&&appRenderGeneration===expectedGeneration){
         const panel=app.querySelector('.journey-sync');if(panel)panel.open=true;
       }
@@ -774,15 +785,16 @@ function renderHomeEnergyPlan(goal, recordedActivity, date,weights,fats) {
   const workout = valid(recordedActivity?.workoutCalories);
   const steps = valid(recordedActivity?.steps);
   const workoutTarget = homeActivityTarget(goal) ?? 150;
-  const validSplit = total !== null && total > 0 && staticEnergy !== null && activeEnergy !== null;
+  const energyConflict=activityStatus(recordedActivity,date).kind==='check';
+  const validSplit = !energyConflict && total !== null && total > 0 && staticEnergy !== null && activeEnergy !== null;
   const fmtKcal = x => x === null ? '—' : homeNumber.format(Math.round(x));
   const stack = validSplit ? `<div class="msj-energy-breakdown" role="img" aria-label="Apple 全天總消耗 ${fmtKcal(total)} kcal，靜態 ${fmtKcal(staticEnergy)} kcal，活動 ${fmtKcal(activeEnergy)} kcal；已記錄運動不再相加">
       <div class="msj-energy-breakdown-head"><strong>全天熱量組成</strong><small>靜態＋活動＝TOTAL</small></div>
       <div class="msj-energy-breakdown-bar" aria-hidden="true"><span class="msj-energy-resting" style="width:${Math.max(0,Math.min(100,staticEnergy/total*100))}%"></span><span class="msj-energy-active" style="width:${Math.max(0,Math.min(100,activeEnergy/total*100))}%"></span></div>
       <div class="msj-energy-breakdown-legend"><span><i class="msj-resting-dot"></i>靜態 ${fmtKcal(staticEnergy)} kcal</span><span><i class="msj-active-dot"></i>活動 ${fmtKcal(activeEnergy)} kcal</span></div>
     </div>` : total !== null
-      ? `<p class="msj-energy-data-note">已取得 Apple TOTAL ${fmtKcal(total)} kcal；活動／靜態熱量尚未同步，暫不猜測各自比例。</p>`
-      : `<p class="msj-energy-data-note">${recordedActivity == null ? "目前無法讀取健康資料，請按更新重試。" : "當日總消耗尚未收到，展開 Apple 健康可查看各項紀錄。"}</p>`;
+      ? (energyConflict||total===0?'':'<p class="msj-energy-data-note">尚無完整的靜態與活動熱量分項。</p>')
+      : '';
   const workoutNote = workout === null ? '尚無單次運動消耗紀錄' :
     activeEnergy !== null && workout <= activeEnergy + 5
       ? `其中已記錄運動 ${fmtKcal(workout)} kcal，包含於活動消耗，不額外相加。`
@@ -1342,7 +1354,7 @@ async function showApp() {
     homeHealthRefresh.disabled = true;
     homeHealthRefresh.textContent = "更新中";
     if (status) status.textContent = "正在讀取已上傳的健康資料…";
-    selectHomeDay(overviewDate||homeDate.format(new Date()),{preserveScroll:true});
+    selectHomeDay(overviewDate||homeDate.format(new Date()),{preserveScroll:true,refreshHealth:true});
   };
 
   const analyticsTab = currentTab;
