@@ -8,7 +8,7 @@ import {summarizeDailyMap} from "./activity-dedupe.js";
 import {healthPanel,refreshSyncStamp} from './journey-review.mjs';
 import {mealDrafts} from './meal-drafts.mjs';
 import { installHomeSwipe } from "./home-swipe.js";
-import {mountDailyQuickActions,openMealGroupAfterRender,mountActivityDedupeView} from "./daily-quick-actions.js";
+import {mountDailyQuickActions,openMealGroupAfterRender} from "./daily-quick-actions.js";
 import "./activity-compact.css";
 import "./coach-deficit.css";
 import { mountCoachDeficit } from "./coach-deficit.js";
@@ -1357,7 +1357,6 @@ async function showApp() {
     activity: async () => {
       const focusDate=activityDeepLink; activityDeepLink=null;
       await pageModules.initAnalytics(supabase, analyticsUser, analyticsTab, {}, {selectedDate:focusDate});
-      if (renderIsCurrent()) mountActivityDedupeView(supabase, analyticsUser);
     },
     weight: async () => {
       const focusDate=weightDeepLink; weightDeepLink=null;
@@ -1786,9 +1785,15 @@ async function showApp() {
   }
 
   if (pageReady && currentTab === "meals") {
-    const mealWeight = latestWeight?.weight_kg;
-    const goal = loadNutritionTrend(supabase, analyticsUser).catch(() => null)
-      .then(weightTrend => calculateNutrition({ ...nutritionProfile, _weightTrend: weightTrend }, mealWeight));
+    const goal = async selected => {
+      const today = homeDate.format(new Date());
+      const reference = selected > today ? today : selected;
+      const [weightTrend, weight] = await startupDeadline(Promise.all([
+        loadNutritionTrend(supabase, analyticsUser, reference).catch(() => null),
+        loadWeightAsOfDate(analyticsUser, reference)
+      ]), 10000, "目標讀取逾時");
+      return calculateNutrition({ ...nutritionProfile, _weightTrend: weightTrend }, weight, reference);
+    };
     const diaryRoot = app.querySelector("#mealDiary");
     if (diaryRoot) diaryRoot.dataset.msjSelectedDate = diarySelection || homeDate.format(new Date());
     pageModules.initMealSuite(supabase, analyticsUser, {
@@ -1800,7 +1805,7 @@ async function showApp() {
       goal
     });
     pageModules.mountDiaryQuickActions();
-    pageModules.mountDiaryNutritionCharts(supabase, analyticsUser, { goal });
+    pageModules.mountDiaryNutritionCharts(supabase, analyticsUser);
     if (mealDeepLink) {
       if(mealDeepLink==='open-drafts')diaryRoot?.querySelector('#diaryDrafts')?.click();
       else if (mealDeepLink === 'nutrition-summary') openDiaryNutritionAfterRender();

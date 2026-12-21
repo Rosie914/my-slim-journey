@@ -1,6 +1,6 @@
 import {slotButtons} from './meal-flow.mjs';
 import {homeQuickMealType} from "./home-quick-route.mjs";
-import {summarizeDay,shiftDate} from './activity-dedupe.js';
+import {shiftDate} from './activity-dedupe.js';
 
 const h = v => String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
 const mealTypes={breakfast:'早餐',lunch:'午餐',dinner:'晚餐',snack:'點心',other:'其他'};
@@ -162,72 +162,4 @@ export function openMealGroupAfterRender(type){
     if(match){done=true;match.querySelector('details')?.setAttribute('open','');match.scrollIntoView({block:'start',behavior:'smooth'});clearTimeout(timeout);observer.disconnect();}
   };
   const observer=new MutationObserver(open);observer.observe(root,{childList:true});open();
-}
-
-// Display a de-duplicated workout subtotal in Activity, leaving source records
-// intact for auditing and editing. The existing activity Move metric stays separate.
-export function mountActivityDedupeView(db,uid){
-  const stats=document.getElementById('anActivityStats');if(!stats)return;
-  const week=document.getElementById('anActivityWeekStats');
-  const notice=document.createElement('p');notice.className='msj-activity-dedupe-notice';
-  stats.insertAdjacentElement('afterend',notice);
-  let seq=0,weekSeq=0;
-  const getSelected=()=>{
-    const m=(document.getElementById('anActivitySelected')?.textContent||'').match(/\d{4}[/-]\d\d[/-]\d\d/);
-    return m?m[0].replaceAll('/','-'):today();
-  };
-  async function loadRows(from,to){return await ensureRows(db.from('activity_logs')
-    .select('id,activity_type,duration_minutes,calories_burned,steps,logged_at,created_at,notes,total_calories,resting_calories')
-    .eq('user_id',uid).gte('logged_at',start(from)).lt('logged_at',end(to)).order('logged_at').limit(700));}
-  async function patchDay(){
-    const version=++seq,day=getSelected();
-    try{
-      const rows=await loadRows(day,day);if(version!==seq||!stats.isConnected||getSelected()!==day)return;
-      const result=summarizeDay(rows);
-      // Apple TOTAL belongs to the daily summary, not workout rows.
-      const total=result.totalCalories;
-      const activityMetrics=stats.querySelector('.an-activity-metrics');
-      if(activityMetrics){
-        let totalTile=stats.querySelector('.msj-activity-day-total');
-        if(!totalTile){totalTile=document.createElement('div');totalTile.className='msj-activity-day-total';activityMetrics.before(totalTile);}
-        const html=`<span><b>${day===today()?'今日目前累積總消耗':'Apple Fitness 全天總消耗'}</b><small>Apple TOTAL · 靜態＋活動（不再加運動）</small></span><strong>${total===null?'尚未同步':Math.round(total).toLocaleString('zh-TW')+' <small>kcal</small>'}</strong>`;
-        if(totalTile.innerHTML!==html)totalTile.innerHTML=html;
-      }
-      const metrics=stats.querySelectorAll('.an-activity-metrics > div');
-      if(metrics.length>=4){
-        metrics[0].querySelector('b').textContent=String(result.workouts.length);
-        metrics[1].querySelector('b').textContent=`${Math.round(result.minutes)} 分`;
-        metrics[3].querySelector('small').textContent='單次運動消耗（去重）';
-        metrics[3].querySelector('b').textContent=result.workoutCalories===null?'—':`${Math.round(result.workoutCalories).toLocaleString('zh-TW')} kcal`;
-      }
-      notice.textContent=result.suppressed.length?`已辨識 ${result.suppressed.length} 筆與 Apple 健康重疊的運動；統計只計一次，原始紀錄仍保留於明細。`:
-        'Apple 健康全天活動熱量已含運動，不會與單次運動消耗直接相加。';
-    }catch(e){if(version===seq)notice.textContent='無法驗證運動去重；請勿將全天活動熱量與運動熱量相加。';}
-  }
-  async function patchWeek(){
-    const version=++weekSeq,day=getSelected();
-    const dow=new Date(`${day}T00:00:00Z`).getUTCDay();
-    const monday=shiftDate(day,-((dow+6)%7)),sunday=shiftDate(monday,6);
-    try{
-      const rows=await loadRows(monday,sunday);if(version!==weekSeq||!week?.isConnected||getSelected()!==day)return;
-      const sums=new Map();
-      for(const row of rows){const d=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.logged_at));
-        if(!sums.has(d))sums.set(d,[]);sums.get(d).push(row);}
-      const dailies=[...sums.values()].map(summarizeDay);
-      const calories=dailies.map(d=>d.workoutCalories).filter(x=>x!==null);
-      const nodes=week.querySelectorAll(':scope > div');
-      if(nodes.length>=5){
-        nodes[0].querySelector('b').textContent=Math.round(dailies.reduce((a,d)=>a+d.minutes,0));
-        nodes[3].querySelector('small').textContent=`單次運動消耗（去重，${calories.length} 天）`;
-        nodes[3].querySelector('b').textContent=calories.length?`${Math.round(calories.reduce((a,b)=>a+b,0)).toLocaleString('zh-TW')} kcal`:'—';
-        nodes[4].querySelector('b').textContent=`${dailies.filter(d=>d.workouts.length).length}/7`;
-      }
-    }catch{/* Main Activity view still shows source-by-source values. */}
-  }
-  const ob=new MutationObserver(()=>void patchDay());ob.observe(stats,{childList:true});
-  const wb=new MutationObserver(()=>void patchWeek());if(week)wb.observe(week,{childList:true});
-  void patchDay();void patchWeek();
-  // Disconnect automatically when navigating; no background polling.
-  const disconnectObserver=new MutationObserver(()=>{if(!stats.isConnected){ob.disconnect();wb.disconnect();disconnectObserver.disconnect();}});
-  const app=document.getElementById('app');if(app)disconnectObserver.observe(app,{childList:true});
 }

@@ -218,7 +218,8 @@ function renderDaySummary(meals, selected, goal) {
       ||!Number.isFinite(Number(item[key]))||Number(item[key])<0?null:Number(item[key]));
     return values.some(value => value === null) ? null : values.reduce((sum, value) => sum + value, 0);
   };
-  const compare = selected === day() && goal?.ready;
+  const compare = goal?.ready === true;
+  const referenceTarget = compare && selected !== day();
   const intake = total("calories");
   const target = Number(goal?.calorieTarget);
   const scale = Math.max(intake ?? 0, target * 1.25);
@@ -248,7 +249,7 @@ function renderDaySummary(meals, selected, goal) {
   </div>
   <div class="diary-macro-list">${macros.map(macro => {
     const actual = total(macro.key);
-    const macroTarget = compare && Number(macro.target) > 0 ? Number(macro.target) : null;
+    const macroTarget = compare && Number.isFinite(Number(macro.target)) && Number(macro.target) > 0 ? Number(macro.target) : null;
     const percent = macroTarget && actual != null ? actual / macroTarget * 100 : 0;
     const barScale = Math.max(125, Math.ceil(percent / 25) * 25);
     const fillWidth = Math.min(percent, 100) * 100 / barScale;
@@ -261,7 +262,7 @@ function renderDaySummary(meals, selected, goal) {
         <i style="left:${10000 / barScale}%" aria-hidden="true"></i>
       </div>` : ""}
     </div>`;
-  }).join("")}</div>${missingLabels.length ? `<p class="diary-note">部分食物尚未填寫${missingLabels.join("、")}；未填欄位不會當作 0 計算。</p>` : ""}${incompleteMeals.length ? `<details class="diary-missing-meals"><summary>${incompleteMeals.length} 筆餐點營養資料不完整 · 點選補齊</summary>
+  }).join("")}</div>${referenceTarget?`<p class="diary-note msj-history-target-caption" data-target-reference>${planned?"暫以今天的目標作參考":"依目前設定與截至當日的體重資料回算"}</p>`:""}${goal?.unavailable?'<p class="diary-note" role="status">目標暫時無法讀取，請點更新再試。</p>':""}${missingLabels.length ? `<p class="diary-note">部分食物尚未填寫${missingLabels.join("、")}；未填欄位不會當作 0 計算。</p>` : ""}${incompleteMeals.length ? `<details class="diary-missing-meals"><summary>${incompleteMeals.length} 筆餐點營養資料不完整 · 點選補齊</summary>
     <div>${incompleteMeals.map(({ meal, missing, foods }) => `<button type="button" data-fill-meal="${esc(meal.id)}">
       補齊${types[meal.meal_type] || types.other} · ${esc(foods || "餐點")}<small>缺少${missing.map(key => nutritionLabels[key]).join("、")}</small>
     </button>`).join("")}</div></details>` : ""}`;
@@ -498,7 +499,7 @@ export function initMealSuite(db, uid, config = {}) {
     host.innerHTML=renderMeals(meals,!future(selected),selected);
     paintSummary(selected,currentGoal);
   }
-  let currentGoal=null;
+  let currentGoal=null,goalRequest=0;
   const bin=makeBin({db,uid,diary,openView,esc,types,
     dayLabel:d=>dateFormatter.format(d),clock:d=>timeFormatter.format(d),
     busy:()=>busy,lock:setBusy,
@@ -647,7 +648,10 @@ export function initMealSuite(db, uid, config = {}) {
   }
   async function loadDay(quiet=false) {
     const version = ++dateRequest;
-    const date = selected;
+    const date = selected, goalVersion=++goalRequest;
+    const target=config.goal?Promise.resolve()
+      .then(()=>typeof config.goal==='function'?config.goal(date):config.goal)
+      .catch(()=>({unavailable:true})):null;
     if(!quiet){
       get('diaryBatchBar').hidden=true;
       dayLoading=true;lastRead=0;readIssue="";readStatus();
@@ -665,22 +669,24 @@ export function initMealSuite(db, uid, config = {}) {
       const next=future(date)?rows.filter(meal=>meal.source==='planned'):rows;
       const unchanged=quiet&&JSON.stringify(meals)===JSON.stringify(next)&&!get('diaryMeals').querySelector('[data-retry]');
       lastRead=Date.now();readIssue='';readStatus();
-      if(unchanged&&get('diarySummary').childElementCount)return;
-      const collapsed=quiet?[...get('diaryMeals').querySelectorAll('.diary-records:not([open])')].map(el=>el.closest('[data-group]')?.dataset.group):[];
-      meals=next;
-      get("diaryCopyYesterday").hidden = false;
-      currentGoal=null;
-      paintMeals();
-      for(const group of get('diaryMeals').querySelectorAll('[data-group]')){
-        if(collapsed.includes(group.dataset.group))group.querySelector('.diary-records')?.removeAttribute('open');
-      }
-      if(config.goal){
-        const goal=await Promise.resolve(config.goal).catch(()=>null);
-        if(version===dateRequest&&diary.isConnected){
-          currentGoal=goal;
-          paintSummary(date,goal);
+      if(!unchanged||!summaryHost.childElementCount){
+        const collapsed=quiet?[...get('diaryMeals').querySelectorAll('.diary-records:not([open])')].map(el=>el.closest('[data-group]')?.dataset.group):[];
+        meals=next;
+        get("diaryCopyYesterday").hidden = false;
+        currentGoal=null;
+        paintMeals();
+        for(const group of get('diaryMeals').querySelectorAll('[data-group]')){
+          if(collapsed.includes(group.dataset.group))group.querySelector('.diary-records')?.removeAttribute('open');
         }
       }
+      // Meal actions can repaint the list while the weight lookup is pending.
+      // Only a new date request may supersede this target.
+      if(target)void target.then(goal=>{
+        if(goalVersion!==goalRequest||!diary.isConnected||date!==selected)return;
+        if(unchanged&&JSON.stringify(currentGoal)===JSON.stringify(goal))return;
+        currentGoal=goal;
+        paintSummary(date,goal);
+      });
     } catch {
       if (version === dateRequest && diary.isConnected) {
         readIssue='更新失敗，請重試';readStatus();
@@ -1139,13 +1145,14 @@ export function initMealSuite(db, uid, config = {}) {
         ideaType=mealType;
         dinnerItems=mealType==='lunch'?priorFoods(ideaHistory,date,'dinner'):[];
         dinnerButton.querySelector('small').textContent=dinnerItems.map(f=>f.food_name).join('、');
-        const combos=mealIdeas(ideaHistory,date,day(),mealType);
-        const singles=regularFoods(ideaHistory,date,day(),mealType);
+        const history=date===selected?[...ideaHistory,...meals]:ideaHistory;
+        const combos=mealIdeas(history,date,day(),mealType);
+        const singles=regularFoods(history,date,day(),mealType);
         const distinct=singles.some(s=>!combos.some(c=>c.items.length===1&&c.items[0].food_name===s.items[0].food_name));
         const individual=singles.length&&(foodView||!combos.length);
         showBreakfast(breakfast,individual?singles:combos,items=>{
           if(busy||saving||!live()||breakfast.hidden)return;
-          add(items);status('已帶入上次份量，確認後再儲存。');
+          add(items);status('已帶入過去紀錄，確認份量後再儲存。');
         },types[mealType]+(individual?'常吃單品':'常搭配'));
         if(combos.length&&distinct){
           const head=breakfast.querySelector('strong');

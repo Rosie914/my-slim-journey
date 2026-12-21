@@ -1,10 +1,9 @@
 import {parseFoodPortion,normalizeFood} from './food-memory.mjs';
 
 const numbers=['calories','protein_g','carbs_g','fat_g','fiber_g','sugar_g','sodium_mg','serving_weight_g'];
-const localDay=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'});
+import {frequentMeals} from './meal-flow.mjs';
 const tidy=n=>Math.round(n*10000)/10000;
-const dayMs=86400000;
-const energy=foods=>foods.some(x=>x.calories==null)?'熱量待補':Math.round(foods.reduce((t,x)=>t+Number(x.calories),0))+' kcal';
+const energy=foods=>foods.some(x=>x.calories==null||String(x.calories).trim()===''||!Number.isFinite(Number(x.calories))||Number(x.calories)<0)?'熱量待補':Math.round(foods.reduce((t,x)=>t+Number(x.calories),0))+' kcal';
 
 // Rank meals of the selected type by distinct days. Keep one complete, recent example
 // per combination rather than merging portions or items from different meals.
@@ -12,28 +11,7 @@ export function breakfastIdeas(history,selected,today){
   return mealIdeas(history,selected,today,'breakfast');
 }
 export function mealIdeas(history,selected,today,type){
-  const before=Date.parse(selected<today?selected:today);
-  const groups=new Map();
-  for(const meal of history){
-    if(meal.meal_type!==type||meal.source==='planned')continue;
-    const at=Date.parse(meal.eaten_at);
-    if(!Number.isFinite(at))continue;
-    const date=localDay.format(at),age=(before-Date.parse(date))/dayMs;
-    if(!(age>=1&&age<=28))continue;
-    const foods=meal.meal_items;
-    if(!Array.isArray(foods)||!foods.length||foods.length>100||foods.some(x=>!normalizeFood(x?.food_name)))continue;
-    const id=JSON.stringify(foods.map(x=>[normalizeFood(x.brand),normalizeFood(x.food_name)]).sort());
-    const group=groups.get(id)||{at:-Infinity,days:new Set()};
-    group.days.add(date);
-    if(at>group.at){
-      group.at=at;
-      group.items=foods.map(x=>Object.fromEntries(['food_name','quantity','nutrition_source','confidence',...numbers].map(k=>[k,x[k]??null])));
-    }
-    groups.set(id,group);
-  }
-  return [...groups.values()].filter(g=>g.items.length>1||g.days.size>=2)
-    .sort((a,b)=>b.days.size-a.days.size||b.at-a.at).slice(0,2)
-    .map(g=>({items:g.items,days:g.days.size}));
+  return frequentMeals(history,selected,today,type);
 }
 
 export function showBreakfast(host,ideas,onSelect,title="早餐常搭配"){
@@ -45,7 +23,7 @@ export function showBreakfast(host,ideas,onSelect,title="早餐常搭配"){
     const label=document.createElement('span'),name=document.createElement('b'),meta=document.createElement('small');
     name.textContent=idea.items.map(x=>x.food_name).join(' ＋ ')+
       (idea.items.length===1&&idea.items[0].quantity?' · '+idea.items[0].quantity:'');
-    const reason=idea.same>=2?'近 4 個週'+idea.weekday+'吃過 '+idea.same+' 次':
+    const reason=idea.same>=2?'近 4 週有 '+idea.same+' 個週'+idea.weekday+'吃過':
       idea.days>1?'近 4 週吃過 '+idea.days+' 天':'最近吃過';
     meta.textContent=reason+' · '+energy(idea.items);
     const plus=document.createElement('i');plus.textContent='＋';plus.setAttribute('aria-hidden','true');
