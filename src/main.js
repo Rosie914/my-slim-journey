@@ -255,18 +255,52 @@ function showMessage(message) {
   alert(message);
 }
 
+function coachJumpBar() {
+  const links = [
+    ["deficit","熱量赤字","M3 20h18M6 16v-5m6 5V4m6 12V8"],
+    ["review","近期回顧","M4 10a8.5 8.5 0 1 1 2 8M4 5v5h5m3-3v6l3 2"],
+    ["ai","AI 建議","M12 3l2.1 6.9L21 12l-6.9 2.1L12 21l-2.1-6.9L3 12l6.9-2.1z"]
+  ];
+  return `<div role="navigation" class="coach-jumps" aria-label="跳至 Coach 分析" aria-busy="true">${links.map(([key,label,path]) =>
+    `<button type="button" data-coach-jump="${key}" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>${label}</button>`
+  ).join("")}</div>`;
+}
+
+function bindCoachJumps(openDeficit) {
+  const bar = app.querySelector(".coach-jumps");
+  if (!bar) return;
+  const targets = {deficit:".coach-deficit", review:".msj-coach-additional", ai:".coach-ai"};
+  bar.removeAttribute("aria-busy");
+  for (const button of bar.querySelectorAll("[data-coach-jump]")) {
+    const key = button.dataset.coachJump;
+    const panel = app.querySelector("#anCoach " + targets[key]);
+    if (!panel) {button.hidden = true; continue;}
+    button.disabled = false;
+    button.onclick = () => {
+      if (key === "review") panel.open = true;
+      const heading = panel.querySelector("summary,h3") || panel;
+      if (heading.tagName !== "SUMMARY") heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      panel.scrollIntoView({block:"start"});
+    };
+    // Respect any scrolling or edits made while the selected week was loading.
+    if (openDeficit && key === "deficit" && window.scrollY < 2 && document.activeElement === document.body &&
+        !app.querySelector("#coachStagePanel[open], #coachGoalEditor[open], #coachGoalPreview details[open]")) button.click();
+  }
+}
+
 function renderCoachNutritionPreview(goal) {
   return `<section class="card settings-goal-preview" id="coachGoalPreview">
-    <div class="settings-goal-heading"><div><p class="eyebrow">DIET COACH</p><h2>Diet Plan</h2></div>
-      ${goal.ready ? `<span class="nutrition-goal-tag">${goal.manual ? "手動熱量" : "階段自動"}</span>` : ""}</div>
+    <div class="settings-goal-heading"><h2>每日營養目標</h2>
+      ${goal.ready ? `<span class="nutrition-goal-tag">${goal.manual ? "手動設定" : goal.intakeBasis === "bmr" ? "依 BMR 估算" : goal.intakeBasis === "gain" ? "增肌估算" : "依 TDEE 估算"}</span>` : ""}</div>
     ${goal.ready ? `<div class="settings-goal-stats">
       <div><span>每日熱量</span><b>${goal.calorieTarget.toLocaleString("zh-TW")} kcal</b></div>
       <div><span>蛋白質</span><b>${goal.protein} g</b></div>
       <div><span>碳水</span><b>${goal.carbs} g</b></div>
       <div><span>脂肪</span><b>${goal.fat} g</b></div>
     </div>
-    <p class="muted">${goal.stageName ? `套用階段「${escapeHTML(goal.stageName)}」：${goal.targetWeight} kg · ${escapeHTML(goal.targetDate)}，剩 ${goal.daysRemaining} 天。` : "沒有進行中的階段，減脂模式會以維持熱量作為估算。"}</p>
-    ${goal.manual ? '<p class="muted">目前自訂熱量會覆蓋階段自動熱量；清空「自訂熱量」並儲存即可恢復連動。</p>' : `<p class="muted">自動熱量參考 ${goal.automaticTarget} kcal；依個人資料、目前體重與近期體重趨勢估算。</p>`}
+    <p class="muted">${goal.targetDate ? `${escapeHTML(goal.stageName || "目前階段")} · ${goal.targetWeight} kg · ${escapeHTML(goal.targetDate)}，剩 ${goal.daysRemaining} 天` : "目前沒有進行中的階段。"}</p>
+    ${goal.manual ? '<p class="muted">清空「自訂熱量」並儲存，即可恢復自動估算。</p>' : ""}
     <details class="settings-goal-details"><summary>查看計算依據與提醒</summary>${renderNutritionBasis(goal)}${goal.warnings.map(warning => `<p class="muted" role="status">${escapeHTML(warning)}</p>`).join("")}</details>`
     : `<p class="muted">${escapeHTML(goal.reason || `補齊${goal.missing.map(escapeHTML).join("、")}後即可預覽目標。`)}</p>`}
   </section>`;
@@ -1177,7 +1211,7 @@ async function showApp() {
           : stage.target_date === firstDate ? "今天到期"
           : stagePace(fromWeight, fromDate, stage.target_weight_kg, stage.target_date);
         return `<div class="stage-row">
-          <h3>${escapeHTML(stage.stage_name)}${isCurrent ? '<span class="stage-active-tag">目前套用</span>' : ''}</h3>
+          <h3>${escapeHTML(stage.stage_name || "未命名階段")}${isCurrent ? '<span class="stage-active-tag">目前套用</span>' : ''}</h3>
           <p>目標：${Number(stage.target_weight_kg).toFixed(1)} kg · ${escapeHTML(stage.target_date.replaceAll("-", "/"))}</p>
           <p class="stage-pace">${escapeHTML(pace)}</p>
           <button type="button" class="edit-stage" data-id="${escapeHTML(stage.id)}">修改</button>
@@ -1185,9 +1219,10 @@ async function showApp() {
         </div>`;
       }).join("");
       content = `
+        ${coachJumpBar()}
         ${renderCoachNutritionPreview(nutritionPreview)}
         <details class="card settings-panel coach-stage-panel" id="coachStagePanel">
-          <summary><span>減重目標階段</span><small>${activeStage ? `${escapeHTML(activeStage.stage_name)} · ${Number(activeStage.target_weight_kg).toFixed(1)} kg` : stages.length ? `${stages.length} 個階段` : "尚未設定"}</small></summary>
+          <summary><span>減重目標階段</span><small>${activeStage ? `${escapeHTML(activeStage.stage_name || "目前階段")} · ${Number(activeStage.target_weight_kg).toFixed(1)} kg` : stages.length ? `${stages.length} 個階段` : "尚未設定"}</small></summary>
           <div class="settings-panel-body">
           <p class="muted">階段會依目標日期排序；每週變化是依目前體重或上一階段目標換算的速率參考。</p>
 
@@ -1381,11 +1416,14 @@ async function showApp() {
     },
     reports: () => renderReportInsights(supabase, analyticsUser, nutritionProfile, latestWeight, openDiaryDay),
     coach: async () => {
-      await renderCoachGuidance(supabase, analyticsUser, nutritionProfile, latestWeight,openDiaryDay);
-      if (renderIsCurrent()) {
-        const asOfDate = coachDeepLinkDate;
-        coachDeepLinkDate = null;
+      const asOfDate = coachDeepLinkDate;
+      coachDeepLinkDate = null;
+      try {
+        await renderCoachGuidance(supabase, analyticsUser, nutritionProfile, latestWeight,openDiaryDay);
+        if (!renderIsCurrent()) return;
         await mountCoachDeficit(supabase, analyticsUser, nutritionProfile, latestWeight, asOfDate);
+      } finally {
+        if (renderIsCurrent()) bindCoachJumps(Boolean(asOfDate));
       }
     }
   };
@@ -1401,6 +1439,10 @@ async function showApp() {
       const target=button.dataset.setupTarget;
       const owner=currentUser?.id;
       const openTarget=()=>{if(!target||currentUser?.id!==owner||currentTab!==next)return;const node=app.querySelector(`#${target}`);const details=node?.closest('details');if(details)details.open=true;node?.scrollIntoView({block:'start'});};
+      if (button.matches('.app-tabs [aria-current="page"]')) {
+        window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+        return;
+      }
       if (currentTab === next) {openTarget();return;}
       if (next === "settings") settingsReturnTab = currentTab;
       if (button.closest(".home-dashboard") && next === "coach") coachDeepLinkDate = overviewDate || homeDate.format(new Date());

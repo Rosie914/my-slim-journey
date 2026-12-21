@@ -128,9 +128,12 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 }
 #app #mealDiary .diary-overview{padding:15px}
 #app #mealDiary .diary-title h2{font-size:18px;color:var(--espresso)}
-#app #mealDiary #diaryAdd{padding:9px 16px;box-shadow:none;font-size:15px}
-#app #mealDiary .recall-sync{margin:2px 0 6px}
-#app #mealDiary #diaryRefresh{background:none;font-size:13px;gap:4px;padding:6px 10px}
+#app #mealDiary .diary-day-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+#app #mealDiary .diary-day-head>div:first-child{flex:1 1 86px;min-width:0}
+#app #mealDiary #diaryReadAt{display:block;font-size:12px;line-height:1.4;color:var(--journey-muted);overflow-wrap:anywhere}
+#app #mealDiary .diary-day-actions{display:flex;gap:6px;align-items:center;margin-left:auto}
+#app #mealDiary #diaryAdd{padding:9px 13px;box-shadow:none;font-size:15px;min-height:44px;border:0;background:var(--journey-primary);color:white;border-radius:var(--control-radius);margin:0;width:auto}
+#app #mealDiary #diaryRefresh{padding:6px 10px}
 #app #mealDiary .meal-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
 #app #mealDiary .meal-shortcuts :is(button,#diaryBin,#diaryHistory){
  display:flex;align-items:center;justify-content:center;gap:6px;flex-direction:column;color:var(--journey-neutral-ink);
@@ -347,3 +350,47 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app #diaryDialog [data-prep].is-splitting [data-prep-toggle]::after{content:""}
 #app #diaryDialog .prep-box{scroll-margin:74px 0 104px}
 #app #mealDiary [data-group="lunch"]{scroll-margin-block:72px 96px}
+
+/* Keep frequent daily actions in thumb-sized groups on narrow screens. */
+#app #msjDailyQuick .msj-quick-title{margin-bottom:10px}
+#app #msjDailyQuick .msj-quick-grid button{min-height:72px;padding:9px 3px;gap:5px;border:0;border-radius:15px}
+#app #msjDailyQuick .msj-quick-grid button b{font-size:14px;font-weight:650}
+#app #msjDailyQuick .msj-quick-icon{margin:0;width:26px;height:26px}
+#app .an-day-card .an-record-row .an-activity-actions button{border-radius:var(--control-radius);font-size:13px;padding:8px;line-height:1.4}
+#app .an-day-card .an-record-row .an-record-copy small{color:var(--journey-muted);line-height:1.5}
+@media(min-width:360px){
+ #app .an-day-card .an-record-row{grid-template-columns:34px minmax(0,1fr) auto;align-items:center}
+ #app .an-day-card .an-record-row .an-activity-actions{grid-column:3;flex-wrap:nowrap}
+}
+@media(max-width:359px){
+ #app .an-day-card .an-record-row .an-activity-actions{grid-column:1/-1;justify-content:flex-end}
+ #app #mealDiary #diaryRefresh{padding-inline:7px}
+ #app #mealDiary #diaryAdd{padding-inline:9px;font-size:14px}
+}
+#app .coach-jumps{display:flex;gap:6px;margin-bottom:12px}
+#app .coach-jumps button{display:flex;justify-content:center;align-items:center;gap:5px;min-width:0;
+ flex:1;min-height:46px;padding:7px 2px;margin:0;border-radius:var(--control-radius);box-shadow:none;
+ border:1px solid var(--journey-line);background:var(--surface);color:var(--journey-lilac-ink);
+ font-size:14px;font-weight:650;line-height:1.4}
+#app .coach-jumps button[hidden],#app .coach-jumps:not(:has(button:not([hidden]))){display:none}
+#app .coach-jumps button:active{background:var(--journey-lilac)}
+#app .coach-jumps button:disabled{opacity:.6}
+#app .coach-jumps svg{width:18px;height:18px;flex:none}
+#app #coachGoalPreview .settings-goal-heading{align-items:center;gap:5px;flex-wrap:wrap}
+#app #coachGoalPreview .settings-goal-heading h2{font-size:18px;margin:0;color:var(--journey-ink)}
+#app #coachGoalPreview .nutrition-goal-tag{background:var(--journey-neutral);color:var(--journey-neutral-ink);font-size:12px;padding:5px 9px;border-radius:12px}
+#app #coachGoalPreview>.muted,#app .coach-disclaimer{color:var(--journey-muted);font-size:13px;line-height:1.6}
+#app #coachGoalPreview .settings-goal-details{padding-top:0}
+#app #coachGoalPreview .settings-goal-details>summary,#app #anCoach .msj-coach-additional>summary{font-size:15px;min-height:44px;line-height:1.5;padding-block:11px;color:var(--journey-lilac-ink)}
+#app .card.coach-insights{padding:0;box-shadow:none;border:0;background:none}
+#app #anCoach>:is(.coach-deficit,.coach-ai,.msj-coach-additional){scroll-margin-top:calc(12px + env(safe-area-inset-top,0px));background:var(--surface);padding:16px;border:1px solid var(--journey-line);border-radius:20px;margin:0 0 12px;box-shadow:var(--panel-shadow)}
+#app #anCoach .msj-coach-additional{padding-block:6px}
+#app #anCoach .msj-coach-additional[open]{padding-bottom:16px}
+#app #anCoach .coach-ai>h3,#app #anCoach .coach-deficit-head h3{color:var(--journey-ink);font-size:18px;margin:0}
+#app #anCoach .coach-ai>.muted{color:var(--journey-muted);line-height:1.6}
+#app .coach-disclaimer{padding-inline:6px;margin:8px 0 16px}
+@media(max-width:359px){
+ #app .coach-jumps button{font-size:13px;gap:3px}
+ #app .coach-jumps svg{width:16px;height:16px}
+ #app #anCoach>:is(.coach-deficit,.coach-ai,.msj-coach-additional){padding-inline:11px}
+}

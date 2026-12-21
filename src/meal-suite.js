@@ -325,10 +325,12 @@ export function renderMealSuite() {
       <p id="diaryLegend" class="diary-note" role="status"></p>
     </section>
     <section class="card diary-overview">
-      <div class="diary-title"><h2 id="diarySummaryTitle">當日飲食</h2><button type="button" id="diaryAdd">＋ 記飲食</button></div>
+      <div class="diary-title diary-day-head">
+        <div><h2 id="diarySummaryTitle">當日飲食</h2><small id="diaryReadAt" role="status"></small></div>
+        <div class="diary-day-actions"><button type="button" id="diaryRefresh">更新</button><button type="button" id="diaryAdd" aria-label="新增飲食">＋ 新增</button></div>
+      </div>
       <p id="diaryMessage" class="diary-note" role="status" hidden></p>
       <button type="button" id="diaryDrafts" hidden></button>
-      <div class="recall-sync"><small id="diaryReadAt" role="status"></small><button type="button" id="diaryRefresh">更新</button></div>
       <div class="meal-shortcuts"><button type="button" id="diaryHistory">找餐點</button><button type="button" id="diaryBin">最近刪除</button></div>
       <div data-meal-toast role="status" aria-live="polite" hidden></div>
       <div id="diarySummary"></div>
