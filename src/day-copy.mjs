@@ -1,3 +1,4 @@
+import {repeatedIndexes} from './meal-carry.mjs';
 import {normalizeFood} from './food-memory.mjs';
 
 // Compare within the chosen meal type so a food at lunch does not hide it at dinner.
@@ -74,8 +75,9 @@ export function guardDayCopy(form,entries,model,context,readDest){
   const notice=q('[data-day-duplicates]'),retry=q('[data-dest-retry]'),all=q('[data-whole]');
   const list=[...form.querySelectorAll('.repeat-meal')].map((el,i)=>{
     const type=el.querySelector('select');
+    const duplicate=context.carry?repeatedIndexes(entries[i].meal_items):new Set();
     const items=[...el.querySelectorAll('[data-pick]')].map((input,j)=>({
-      input,name:entries[i].meal_items[j].food_name,row:input.closest('.repeat-food'),auto:false
+      input,repeated:duplicate.has(j),name:entries[i].meal_items[j].food_name,row:input.closest('.repeat-food'),auto:false
     }));
     el.querySelector('[data-group]').addEventListener('change',()=>items.forEach(it=>it.auto=false));
     for(const it of items)it.input.addEventListener('change',()=>it.auto=false);
@@ -94,7 +96,7 @@ export function guardDayCopy(form,entries,model,context,readDest){
   }
   function update(){
     for(const group of list)for(const it of group.items){
-      const match=seen(group.type.value,it.name);
+      const match=it.repeated||seen(group.type.value,it.name);
       const was=it.row.hasAttribute('data-overlap');
       if(match&&!was&&it.input.checked){it.input.checked=false;it.auto=true;}
       if(!match&&it.auto){it.input.checked=true;it.auto=false;}
