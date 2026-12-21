@@ -170,38 +170,6 @@ function renderPastDayProgress(diary, rows, selected, goal) {
   }
 }
 
-// A compact day switcher, next to the existing calendar label. It uses the
-// diary's own calendar actions (and thus its existing Supabase loading flow).
-function shiftDate(date, offset) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) return null;
-  const value = new Date(date + 'T00:00:00Z');
-  if (!Number.isFinite(value.getTime())) return null;
-  value.setUTCDate(value.getUTCDate() + offset);
-  return value.toISOString().slice(0,10);
-}
-
-function mountDiaryDayNavigation(diary) {
-  const label = diary.querySelector('#diarySelected');
-  const toolbar = diary.querySelector('.diary-calendar-footer');
-  const calendar = diary.querySelector('#diaryCalendarGrid');
-  const toggle = diary.querySelector('#diaryCalendarToggle');
-  if (!label || !toolbar || !calendar || !toggle || diary.querySelector('.msj-day-nav')) return;
-  const nav=document.createElement('div');
-  nav.className='msj-day-nav';
-  nav.setAttribute('role','group');
-  nav.setAttribute('aria-label','切換飲食日期');
-  nav.innerHTML='<button type="button" data-day-change="-1" aria-label="前一天" title="前一天">‹</button><button type="button" data-day-change="1" aria-label="後一天" title="後一天">›</button>';
-  nav.insertBefore(label, nav.lastElementChild);
-  toolbar.prepend(nav);
-
-  nav.addEventListener('click',event=>{
-    const button=event.target.closest('[data-day-change]');
-    if(button)diary.dispatchEvent(new CustomEvent('msj:diary-day-step',{detail:Number(button.dataset.dayChange)}));
-  });
-  // Date state and scroll restoration are owned by meal-suite.js.
-
-}
-
 /**
  * Called once per diary mount. Re-reads only that selected date after the existing
  * diary has rendered; all writes, meal editing and deletion stay in meal-suite.js.
@@ -211,7 +179,6 @@ export function mountDiaryNutritionCharts(db, uid, options = {}) {
   const host = diary?.querySelector('#diaryMeals');
   if (!host || !db || !uid || host.dataset.msjNutritionMounted === 'true') return;
   host.dataset.msjNutritionMounted = 'true';
-  mountDiaryDayNavigation(diary);
   let resolvedGoal = null;
   // The regular diary renders immediately; the nutrition target may load later.
   // Never block the meal list while waiting for the goal.

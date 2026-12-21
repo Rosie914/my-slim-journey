@@ -1,3 +1,4 @@
+import {dateToolbar,paintDateToolbar} from './date-toolbar.mjs';
 import {priorFoods,waitingMeals,lunchAfter,carryEntry,carryPanel,repeatedIndexes} from './meal-carry.mjs';
 import {mountMealAdjust,editSource} from './meal-adjust.mjs';
 import {matchesForEstimate,repeatedEstimates,drawComparison} from './meal-compare.mjs';
@@ -291,7 +292,7 @@ function renderMeals(meals, canToggle = false, date=day()) {
           <button type="button" class="diary-entry-content" data-meal-action="edit" data-id="${id}" aria-label="編輯 ${esc(title)}">
           <b>${esc(title)}</b><small>${esc(timeFormatter.format(new Date(meal.eaten_at)))} · ${energy(foods)}${incomplete?' · 待補營養':''}</small></button>
           ${canToggle?`<button type="button" class="diary-eaten-toggle" data-meal-action="toggle-eaten" aria-label="${esc(title)}，${label}，切換為${planned?'已吃':'未吃'}" aria-pressed="${!planned}" data-id="${id}">${planned?'○ 未吃':'✓ 已吃'}</button>`:'<small class="meal-later">預計</small>'}
-          <details class="diary-entry-menu"><summary aria-label="餐點選項">•••</summary>
+          <details class="diary-entry-menu"><summary aria-label="${esc(title)}，餐點選項">•••</summary>
             <button type="button" data-meal-action="edit" data-id="${id}">${incomplete?'補齊營養':'編輯餐點'}</button>
             <button type="button" data-meal-action="favorite" data-id="${id}">加入常吃</button>
             ${type==='dinner'&&!planned&&foods.length?`<button type="button" data-meal-action="pack" data-id="${id}">隔天便當</button>`:''}
@@ -309,11 +310,7 @@ function renderMeals(meals, canToggle = false, date=day()) {
 export function renderMealSuite() {
   return `<main class="diary" id="mealDiary">
     <section class="card diary-calendar">
-      <div class="diary-calendar-toolbar">
-        <button type="button" id="diaryPrevious" class="diary-icon" aria-label="上一個月">‹</button>
-        <button type="button" id="diaryCalendarToggle" class="diary-month" aria-expanded="true" aria-controls="diaryCalendarGrid"></button>
-        <button type="button" id="diaryNext" class="diary-icon" aria-label="下一個月">›</button>
-      </div>
+      ${dateToolbar('diary')}
       <div id="diaryModes" role="group" aria-label="月曆顯示內容">
         <button type="button" data-mode="records">紀錄</button>
         <button type="button" data-mode="calories">熱量</button>
@@ -322,7 +319,6 @@ export function renderMealSuite() {
       <div id="diaryCalendarGrid" class="diary-calendar-grid" aria-label="選擇飲食日期；使用方向鍵切換日期"></div>
       <div class="diary-calendar-footer">
         <span id="diarySelected" aria-live="polite"></span>
-        <button type="button" id="diaryToday" class="diary-link">回到今天</button>
       </div>
       <p id="diaryLegend" class="diary-note" role="status"></p>
     </section>
@@ -330,7 +326,7 @@ export function renderMealSuite() {
       <div class="diary-title"><h2 id="diarySummaryTitle">當日飲食</h2><button type="button" id="diaryAdd">＋ 記飲食</button></div>
       <p id="diaryMessage" class="diary-note" role="status" hidden></p>
       <button type="button" id="diaryDrafts" hidden></button>
-      <div class="recall-sync"><small id="diaryReadAt" role="status"></small><button type="button" id="diaryRefresh">↻ 更新</button></div>
+      <div class="recall-sync"><small id="diaryReadAt" role="status"></small><button type="button" id="diaryRefresh">更新</button></div>
       <div class="meal-shortcuts"><button type="button" id="diaryHistory">找餐點</button><button type="button" id="diaryBin">最近刪除</button></div>
       <div data-meal-toast role="status" aria-live="polite" hidden></div>
       <div id="diarySummary"></div>
@@ -417,7 +413,7 @@ export function initMealSuite(db, uid, config = {}) {
   let selected = config.selectedDate || day();
   diary.dataset.msjSelectedDate=selected;
   let month = selected.slice(0, 7);
-  let calendarOpen = true;
+  let calendarOpen = false;
   let markers = new Map(), meals = [];
   let monthMode='records',markerStatus='讀取月曆中…';
   const modeButtons=get('diaryModes');
@@ -437,12 +433,10 @@ export function initMealSuite(db, uid, config = {}) {
   }
 
   function drawCalendar() {
-    const [year, monthNumber] = month.split("-");
-    calendarToggle.textContent = calendarOpen ? `${year} 年 ${Number(monthNumber)} 月 ▾` : `${visibleDate(selected)} ▸`;
-    calendarToggle.setAttribute("aria-expanded", String(calendarOpen));
+    paintDateToolbar(calendarToggle,selected,day(),calendarOpen,month);
+    get('diarySelected').parentElement.hidden=!calendarOpen;
     grid.hidden = !calendarOpen;
     get("diaryLegend").hidden = !calendarOpen;
-    get("diaryToday").hidden = selected === day();
     modeButtons.hidden=!calendarOpen;
     if(calendarOpen){
       for(const button of modeButtons.children)button.setAttribute('aria-pressed',String(monthMode===button.dataset.mode));
@@ -450,7 +444,7 @@ export function initMealSuite(db, uid, config = {}) {
       grid.innerHTML=calendarGrid(month,selected,day(),markers,monthMode);
       get('diaryLegend').textContent=markerStatus||monthCaption(markers,monthMode);
     }
-    get("diarySelected").textContent = visibleDate(selected) + (future(selected) ? " · 預計飲食" : "");
+    get("diarySelected").textContent = "已選 "+selected.replaceAll("-","/") + (future(selected) ? " · 預計飲食" : "");
   }
 
   async function loadMarkers() {
@@ -593,7 +587,20 @@ export function initMealSuite(db, uid, config = {}) {
   get('diaryMeals').addEventListener('toggle',event=>{
     if(!event.target.matches('.diary-entry-menu[open]'))return;
     for(const other of get('diaryMeals').querySelectorAll('.diary-entry-menu[open]'))if(other!==event.target)other.open=false;
+    const menu=event.target;
+    requestAnimationFrame(()=>{
+      if(menu.isConnected&&menu.open)menu.lastElementChild?.scrollIntoView({block:'nearest',inline:'nearest'});
+    });
   },true);
+  diary.addEventListener('click',event=>{
+    const menu=diary.querySelector('.diary-entry-menu[open]');
+    if(menu&&!menu.contains(event.target))menu.open=false;
+  });
+  diary.addEventListener('keydown',event=>{
+    if(event.key!=='Escape'||dialog.open)return;
+    const menu=diary.querySelector('.diary-entry-menu[open]');
+    if(menu){event.preventDefault();menu.open=false;menu.querySelector('summary').focus({preventScroll:true});}
+  });
 
   async function toggleMeal(meal,button){
     const target=intakeState(meal,!future(selected));
@@ -633,7 +640,7 @@ export function initMealSuite(db, uid, config = {}) {
     const queued=pending?pending+' 筆待同步':'';
     get('diaryReadAt').textContent=[offline?'離線':readIssue||stamp,queued].filter(Boolean).join(' · ');
     const button=get('diaryRefresh');
-    button.textContent=mealSyncRunning?'同步中…':refreshing?'更新中…':pending?'重試同步':'↻ 更新';
+    button.textContent=mealSyncRunning?'同步中…':refreshing?'更新中…':pending?'重試同步':'更新';
     button.disabled=mealSyncRunning||refreshing||dayLoading;
   }
   async function loadDay(quiet=false) {
@@ -1029,10 +1036,10 @@ export function initMealSuite(db, uid, config = {}) {
     const validLegacy=legacy?.version===2&&legacy.date===date&&(!type||!legacy.mealType||legacy.mealType===type)&&(legacy.text||legacy.reviewItems?.length);
     openView('menu', `<section class="ms-smart" data-smart>
       <div class="ms-smart-meals" role="group" aria-label="餐別">${Object.entries(types).map(([key,label])=>`<button type="button" data-meal="${key}" aria-pressed="false">${label}</button>`).join('')}</div>
-      <details class="meal-when"><summary>用餐時間 <span data-clock>${esc(draft.time || timeFormatter.format(new Date()))}</span> ⌄</summary><label class="ms-smart-time">調整時間<input type="time" data-time value="${esc(draft.time || timeFormatter.format(new Date()))}" required></label></details>
+      <details class="meal-when"><summary>用餐時間 <span data-clock>${esc(draft.time || timeFormatter.format(new Date()))}</span></summary><label class="ms-smart-time">調整時間<input type="time" data-time value="${esc(draft.time || timeFormatter.format(new Date()))}" required></label></details>
       <div data-legacy-recovery class="ms-v43-recovery" ${validLegacy?'':'hidden'}><p>找到這一天的舊版未儲存草稿。</p><button type="button" data-import-legacy>恢復舊版草稿</button></div><div class="ms-smart-input">
         <div class="meal-search"><textarea id="msSmartQuery" aria-label="輸入食物或份量" rows="1" maxlength="2000" placeholder="搜尋食物，例：水餃 6 顆">${esc(draft.query||'')}</textarea><button type="button" data-search>查資料庫</button></div>
-        <div class="meal-tools"><button type="button" data-manual>手動新增</button><button type="button" data-ai>✦ AI 辨識</button><label class="ms-smart-photo" for="msSmartPhoto">拍照辨識</label><input id="msSmartPhoto" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></div><details class="ms-v43-secondary-tools"><summary>更多 · 條碼、營養標示、菜單</summary><div class="ms-smart-tools"><button type="button" data-barcode class="diary-link">掃描／輸入條碼</button><label class="ms-smart-photo" for="msLabelPhoto">拍攝營養標示</label><input id="msLabelPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><label class="ms-smart-photo" for="msMenuPhoto">拍攝餐廳菜單</label><input id="msMenuPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><label class="ms-smart-photo" for="msBarcodePhoto">拍攝條碼照片</label><input id="msBarcodePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><button type="button" data-label class="diary-link">營養標示手填</button></div><p data-ai-usage class="diary-note"></p></details><div data-menu-preview hidden class="ms-menu-preview"><small data-menu-file></small><button type="button" data-menu-analyze>辨識菜單</button></div>
+        <div class="meal-tools"><button type="button" data-manual>手動新增</button><button type="button" data-ai>AI 文字</button><label class="ms-smart-photo" for="msSmartPhoto">拍照辨識</label><input id="msSmartPhoto" type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,image/heif"></div><details class="ms-v43-secondary-tools"><summary>更多 · 條碼、營養標示、菜單</summary><div class="ms-smart-tools"><button type="button" data-barcode class="diary-link">掃描／輸入條碼</button><label class="ms-smart-photo" for="msLabelPhoto">拍攝營養標示</label><input id="msLabelPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><label class="ms-smart-photo" for="msMenuPhoto">拍攝餐廳菜單</label><input id="msMenuPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><label class="ms-smart-photo" for="msBarcodePhoto">拍攝條碼照片</label><input id="msBarcodePhoto" type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif"><button type="button" data-label class="diary-link">營養標示手填</button></div><p data-ai-usage class="diary-note"></p></details><div data-menu-preview hidden class="ms-menu-preview"><small data-menu-file></small><button type="button" data-menu-analyze>辨識菜單</button></div>
         <div data-photo-context hidden><label>照片補充（選填）<input data-photo-hint maxlength="500" value="${esc(draft.photoHint||'')}" placeholder="例：炒飯吃三分之一，水餃吃4顆"></label><p class="diary-note">若已說明實際吃下的份量，辨識後可保留原份。</p></div><section data-scanner hidden><video data-scan-video muted playsinline autoplay></video><button type="button" data-stop-scan class="diary-link">停止掃描</button></section><section data-barcode-photo-panel hidden><small data-barcode-filename></small><p class="diary-note" data-barcode-photo-note>優先在裝置辨識，不會自動傳送照片。</p><button type="button" data-barcode-ai hidden>使用 AI 讀取條碼數字</button><button type="button" data-barcode-confirm hidden>確認條碼並查詢商品</button></section><div data-photo-preview class="msj-photo-queue" aria-live="polite" hidden></div><button type="button" data-photo-analyze hidden>辨識照片</button><button type="button" data-photo-drop-pending class="diary-link" hidden>取消尚未辨識的照片</button><details data-ai-diagnostics hidden><summary>最近辨識問題</summary><div data-ai-issue-list></div></details>
       </div>
       <p data-smart-status class="diary-note" role="status" aria-live="polite"></p><div class="ms-sync-panel"><small data-sync-status role="status"></small><button type="button" data-sync-retry class="diary-link" hidden>重試同步</button></div>
@@ -1040,7 +1047,7 @@ export function initMealSuite(db, uid, config = {}) {
       <section data-saved-meals hidden aria-label="已存組合"></section><section data-breakfast-ideas hidden aria-label="常吃建議"></section><section data-memory-review class="ms-memory-review" aria-label="確認食物記憶" hidden></section><section data-menu-results aria-label="菜單辨識結果" hidden></section><section data-smart-basket><div class="ms-v43-basket-head"><h3 tabindex="-1" data-basket-title>本餐清單</h3><button type="button" class="diary-link" data-more-food>＋ 加食物</button></div><p data-empty class="diary-note">點選食物右側的 ＋，可以連續新增。</p><button type="button" data-undo-correct hidden>↶ 還原上次修正</button><p data-repeat-note role="status" hidden></p><div data-prep></div><div data-smart-items></div><small data-macros></small>
       <details class="keep-combo"><summary data-combo-save>將本餐存成組合</summary>
         <div><input maxlength="60" data-combo-name aria-label="組合名稱" placeholder="組合名稱"><button type="button" data-keep>儲存組合</button></div>
-      </details><small data-keep-message role="status"></small><details class="msj-review-summary" data-basket-review hidden><summary data-basket-review-title>營養核對</summary><p class="diary-note">以下只提醒可能的份量、標示或估算差異，不會自動修改紀錄。</p><div data-basket-review-list></div></details><details class="ms-v43-correction" data-correction-panel><summary>✦ AI 修正餐點</summary><p class="diary-note">只修正你指定的食物；先依目前實際食用量送出，不會再次分攤。</p><textarea data-correction rows="2" maxlength="450" placeholder="例如：雞腿去皮、飯只吃兩口">${esc(draft.correction||'')}</textarea><div class="ms-v43-correction-actions"><button type="button" data-correct>預覽修正</button></div></details></section>
+      </details><small data-keep-message role="status"></small><details class="msj-review-summary" data-basket-review hidden><summary data-basket-review-title>營養核對</summary><p class="diary-note">以下只提醒可能的份量、標示或估算差異，不會自動修改紀錄。</p><div data-basket-review-list></div></details><details class="ms-v43-correction" data-correction-panel><summary>AI 修正餐點</summary><p class="diary-note">只修正你指定的食物；先依目前實際食用量送出，不會再次分攤。</p><textarea data-correction rows="2" maxlength="450" placeholder="例如：雞腿去皮、飯只吃兩口">${esc(draft.correction||'')}</textarea><div class="ms-v43-correction-actions"><button type="button" data-correct>預覽修正</button></div></details></section>
       <div class="ms-v73-filter" role="group" aria-label="篩選個人食物"><button type="button" data-personal-filter="all" aria-pressed="true">全部</button><button type="button" data-personal-filter="favorite" aria-pressed="false">常吃</button><button type="button" data-personal-filter="meal" aria-pressed="false">同餐別</button><button type="button" data-personal-filter="frequent" aria-pressed="false">常記錄</button><button type="button" data-jump-basket class="ms-v73-jump" disabled>本餐 0 項 ↑</button></div><section data-smart-results aria-label="食物搜尋結果"></section>
       <div class="ms-smart-manage"><button type="button" data-yesterday class="diary-link">加入昨天同餐</button><button type="button" data-manage class="diary-link">管理常吃食物</button></div>
       <details class="ms-smart-combos"><summary>管理常吃餐點組合</summary><div data-combos></div><button type="button" data-combo-sync class="diary-link">啟用雲端同步</button><small data-combo-status>未啟用同步時只存於此裝置。置頂順序依裝置保留。</small></details>
@@ -1064,10 +1071,10 @@ export function initMealSuite(db, uid, config = {}) {
 
     const tools=q('.ms-v43-secondary-tools'),toolBox=q('.meal-tools');
     const bar=tools.querySelector('summary');
-    const toggle=document.createElement('button');toggle.type='button';toggle.textContent='更多 ⌄';toggle.setAttribute('aria-expanded','false');
+    const toggle=document.createElement('button');toggle.type='button';toggle.textContent='更多';toggle.setAttribute('aria-expanded','false');
     toolBox.append(toggle);toolBox.after(tools);
     toggle.onclick=()=>{tools.open=!tools.open;};
-    tools.addEventListener('toggle',()=>{toggle.textContent=tools.open?'收合 ⌃':'更多 ⌄';toggle.setAttribute('aria-expanded',String(tools.open));});
+    tools.addEventListener('toggle',()=>{toggle.textContent=tools.open?'收合':'更多';toggle.setAttribute('aria-expanded',String(tools.open));});
     bar.hidden=true;
     let suggestions=[];
     const meaningfulDraft=draft.items?.length||draft.query||draft.hadPhoto||draft.correction;
@@ -1108,7 +1115,7 @@ export function initMealSuite(db, uid, config = {}) {
     comboName.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();q('[data-keep]').click();}};
     function savedChoices(){
       const choices=rankCombos(findCombos(combos,input.value.trim()),comboPins);
-      const more=choices.length>2?'<button type="button" data-expand-combos aria-expanded="false">全部 '+choices.length+' 組 ⌄</button>':'';
+      const more=choices.length>2?'<button type="button" data-expand-combos aria-expanded="false">全部 '+choices.length+' 組</button>':'';
       savedMeals.classList.remove('all-combos');
       savedMeals.innerHTML=choices.length?'<header><strong>我的組合</strong>'+more+'<button type="button" data-manage-combos>管理</button></header><div>'+choices.map(({combo:c,index})=>
         '<button type="button" data-combo="'+index+'"><b>'+(comboPins.includes(c.id)?'★ ':'')+esc(c.name)+'</b><small>'+c.items.length+' 項 · '+esc(c.items.map(i=>i.food_name).join('、'))+'</small></button>').join('')+'</div>':'';
@@ -1116,7 +1123,7 @@ export function initMealSuite(db, uid, config = {}) {
       if(expand)expand.onclick=()=>{
         const all=savedMeals.classList.toggle('all-combos');
         expand.setAttribute('aria-expanded',String(all));
-        expand.textContent=all?'收合 ⌃':'全部 '+choices.length+' 組 ⌄';
+        expand.textContent=all?'收合':'全部 '+choices.length+' 組';
       };
       showIdeas();
     }
@@ -1395,8 +1402,8 @@ export function initMealSuite(db, uid, config = {}) {
       const parsed=String(base.quantity||'').match(/^\s*(\d+(?:\.\d+)?)\s*(g|ml|克|公克|毫升|顆|個|片|份|碗|盤|杯|支|根|包|塊|串|球)\s*$/i);
       const c={mode:'original',factor:'1','base-count':parsed?.[1]||'1','eat-count':parsed?.[1]||'1',unit:parsed?.[2]||'份','share-total':'2','share-own':'1','package-size':'',remaining:'25',...saved};
       const wrapper=document.createElement('div');wrapper.className='ms-smart-item';
-      wrapper.innerHTML=`<div class="ms-smart-item-head"><div><b data-item-name>${esc(base.food_name || '自訂食物')}</b><small data-item-summary></small>${base.nutrition_source==='ai_estimate'?'<button type="button" data-fix-item>✦ 修正這一項</button>':''}</div><button type="button" data-remove-smart class="diary-link" aria-label="移除食物">移除</button></div>
-        <details ${expanded?'open':''}><summary>修改名稱與基準營養</summary>${itemForm(base,index)}<button type="button" data-reestimate>✦ 依目前實際份量重新估算</button><p class="diary-note">填寫原份量的營養，實際吃多少可在上方調整。</p></details>
+      wrapper.innerHTML=`<div class="ms-smart-item-head"><div><b data-item-name>${esc(base.food_name || '自訂食物')}</b><small data-item-summary></small>${base.nutrition_source==='ai_estimate'?'<button type="button" data-fix-item>修正這一項</button>':''}</div><button type="button" data-remove-smart class="diary-link" aria-label="移除食物">移除</button></div>
+        <details ${expanded?'open':''}><summary>修改名稱與基準營養</summary>${itemForm(base,index)}<button type="button" data-reestimate>依目前實際份量重新估算</button><p class="diary-note">填寫原份量的營養，實際吃多少可在上方調整。</p></details>
         <div class="ms-portion"><small data-base></small><div class="ms-portion-quick" aria-label="快速設定食用比例">${[['original','原份'],['half','½'],['third','⅓'],['quarter','¼'],['double','2倍']].map(([v,l])=>`<button type="button" data-quick="${v}">${l}</button>`).join('')}</div>
         <label>實際吃多少？<select data-mode><option value="original">原份量（已是我的份）</option><option value="count">顆數／份數／重量</option><option value="share">整盤分食／自煮分裝</option><option value="remaining">有剩食（輸入剩下比例）</option><option value="multiple">自訂倍率</option></select></label>
         <div data-panel="count" class="ms-grid" hidden><label>原始數量<input type="number" min="0.001" step="any" data-base-count value="${esc(c['base-count'])}"></label><label>我吃多少<input type="number" min="0.001" step="any" data-eat-count value="${esc(c['eat-count'])}"></label><label>單位<input data-unit maxlength="12" value="${esc(c.unit)}"></label><small>原始數量須與下方營養基準一致。</small><div data-pack-panel hidden><label>整包有幾份（選填）<input type="number" data-package-size min="0.001" step="any" value="${esc(c['package-size'])}"></label><div class="ms-pack-buttons"><button type="button" data-pack="half">半包</button><button type="button" data-pack="whole">整包</button></div></div></div>
@@ -2165,7 +2172,7 @@ export function initMealSuite(db, uid, config = {}) {
         <div class="meal-switch" role="group" aria-label="餐點狀態">
           <button type="button" data-edit-eaten="yes">✓ 已吃</button><button type="button" data-edit-eaten="no">○ 未吃</button>
         </div>
-        <details class="meal-when"><summary><span data-clock></span> ⌄</summary>
+        <details class="meal-when"><summary><span data-clock></span></summary>
           <div data-edit-dates role="group" aria-label="快速選擇日期"></div>
           <div class="edit-when-fields">
             <label>日期<input type="date" name="meal_date" value="${date}" min="1900-01-01" max="9999-12-31" required></label>
@@ -2326,6 +2333,11 @@ export function initMealSuite(db, uid, config = {}) {
     if (button.dataset.addType) return openMenu(button.dataset.addType);
     const meal = meals.find(entry => entry.id === button.dataset.id);
     if (!meal) return;
+    const actions=button.closest('.diary-entry-menu');
+    if(actions){
+      actions.open=false;
+      actions.querySelector('summary').focus({preventScroll:true});
+    }
     if (button.dataset.mealAction === "edit") return openEdit(meal);
     if(button.dataset.mealAction==='toggle-eaten')return toggleMeal(meal,button);
     if (button.dataset.mealAction === "favorite") {
@@ -2387,10 +2399,19 @@ export function initMealSuite(db, uid, config = {}) {
     delete event.currentTarget.dataset.quickMealType;
     if(!busy&&!dialog.open)openMenu(type);
   };
-  get("diaryPrevious").onclick = () => moveMonth(-1);
-  get("diaryNext").onclick = () => moveMonth(1);
-  get("diaryToday").onclick = () => selectDate(day());
-  calendarToggle.onclick = () => { calendarOpen = !calendarOpen; drawCalendar(); };
+  get("diaryPrevious").onclick = () => calendarOpen?moveMonth(-1):stepDay(-1);
+  get("diaryNext").onclick = () => calendarOpen?moveMonth(1):stepDay(1);
+  get("diaryToday").onclick = () => {if(!busy){void selectDate(day(),true);calendarToggle.focus({preventScroll:true});}};
+  calendarToggle.onclick = () => {
+    calendarOpen=!calendarOpen;
+    if(!calendarOpen&&month!==selected.slice(0,7)){
+      month=selected.slice(0,7);markers=new Map();markerStatus='讀取月曆中…';void loadMarkers();
+    }
+    drawCalendar();
+  };
+  diary.querySelector('.diary-calendar').addEventListener('keydown',event=>{
+    if(calendarOpen&&event.key==='Escape'){event.preventDefault();calendarToggle.click();calendarToggle.focus({preventScroll:true});}
+  });
   grid.onclick = event => {
     const button = event.target.closest("[data-date]");
     if (!button) return;

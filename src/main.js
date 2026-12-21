@@ -46,6 +46,8 @@ import { setupInstallGuide, mountInstallGuide } from "./install-guide.mjs";
 import "./install-guide.css";
 import { renderSetupGuide, mountReleaseInfo } from "./release-guide.mjs";
 import "./release-guide.css";
+import "./journey-ui.css";
+import {dayCaption} from "./date-toolbar.mjs";
 import { trendLineChart, goalProgress, mountWeightTrends, weekSummary } from "./trend-charts.js";
 
 if (!isNativeIOS()) setupInstallGuide();
@@ -182,7 +184,7 @@ function selectHomeDay(next,{preserveScroll=true,keepHealth=false}={}) {
   const keepOpen=(keepHealth||overview.dataset.date===next)&&overview.querySelector('.journey-sync')?.open;
   const oldY=window.scrollY;
   const display=overview.querySelector(".overview-date time");
-  if(display){display.dateTime=next;display.textContent=next.replaceAll("-","/");}
+  if(display){display.dateTime=next;display.textContent=dayCaption(next,homeDate.format(new Date()));}
   const input=overview.querySelector(".overview-date input");if(input)input.value=next;
   overview.dataset.date=next;
   const dashboard=overview.querySelector(".home-dashboard");
@@ -784,7 +786,7 @@ function renderHomeEnergyPlan(goal, recordedActivity, date,weights,fats) {
       : `已記錄運動 ${fmtKcal(workout)} kcal，僅供參考，不直接加到 Apple TOTAL。`;
   return `<section class="card msj-activity-card msj-activity-compact msj-tap-card">
     <div class="msj-activity-heading"><div><h2>每日活動 <span class="msj-card-hint">查看明細 ›</span></h2><p>${dayLabel} · Apple Fitness 與運動紀錄</p></div>
-      <div class="msj-activity-actions"><button type="button" id="homeHealthRefresh" class="home-refresh" aria-label="重新讀取已同步資料">↻ 更新</button></div>
+      <div class="msj-activity-actions"><button type="button" id="homeHealthRefresh" class="home-refresh" aria-label="重新讀取已同步資料">更新</button></div>
     </div>
     <div class="msj-activity-three-stats" aria-label="當日活動摘要">
       <div class="msj-activity-stat msj-activity-stat-total"><small>${isToday?'目前總消耗':'全天總消耗'}</small><strong>${fmtKcal(total)}</strong><span>${total === null ? '待同步' : 'kcal · Apple'}</span></div>
@@ -969,21 +971,14 @@ const tabIcons = {
 
 function renderOverviewPage(content, date) {
   return `<div id="overview-page" data-date="${date}" style="touch-action:pan-y pinch-zoom">
-    <style>
-      .overview-picker { margin:0 0 12px; padding:12px; background:#fff; border:1px solid #eee5e0; border-radius:20px; text-align:center; color:#493d3a }
-      .overview-picker-row { display:grid; align-items:center; grid-template-columns:44px minmax(0, 1fr) 44px; gap:8px }
-      .overview-picker-row button { width:44px; margin:0; padding:0; min-height:44px; border-radius:12px; color:#644b63; background:#f4edf3; font-size:23px }
-      .overview-date { position:relative; display:grid; place-items:center; min-height:44px; border-radius:12px; background:#f4edf3; color:#644b63; font-size:16px }
-      .overview-date input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; font-size:16px }
-      .overview-picker small { display:block; margin-top:6px; color:#746663 }
-    </style>
     <section class="overview-picker" aria-label="切換總覽日期">
-      <div class="overview-picker-row">
-        <button type="button" data-offset="-1" aria-label="前一天">&lt;</button>
-        <label class="overview-date"><strong><time datetime="${date}">${date.replaceAll("-", "/")}</time></strong><input type="date" value="${date}" aria-label="選擇總覽日期"></label>
-        <button type="button" data-offset="1" aria-label="後一天">&gt;</button>
+      <div class="date-toolbar overview-picker-row">
+        <button type="button" class="date-step" data-offset="-1" aria-label="前一天"></button>
+        <label class="overview-date date-trigger"><time datetime="${date}">${dayCaption(date,homeDate.format(new Date()))}</time><input type="date" value="${date}" aria-label="選擇總覽日期"></label>
+        <button type="button" class="date-step" data-offset="1" aria-label="後一天"></button>
+        ${date!==homeDate.format(new Date())?'<button type="button" class="date-today" id="msjHomeToday" aria-label="回到今天">今天</button>':''}
       </div>
-      <div class="msj-overview-picker-footer"><small id="msjHomeDateStatus" role="status" aria-live="polite">向右滑看前一天，向左滑看後一天</small>${date!==homeDate.format(new Date())?'<button type="button" id="msjHomeToday">回到今天</button>':''}</div>
+      <small id="msjHomeDateStatus" role="status" aria-live="polite"></small>
     </section>
     ${content}
   </div>`;
@@ -1341,7 +1336,7 @@ async function showApp() {
   if (homeHealthRefresh) homeHealthRefresh.onclick = async () => {
     const status = app.querySelector("#homeHealthStatus");
     homeHealthRefresh.disabled = true;
-    homeHealthRefresh.textContent = "↻ 更新中";
+    homeHealthRefresh.textContent = "更新中";
     if (status) status.textContent = "正在讀取已上傳的健康資料…";
     selectHomeDay(overviewDate||homeDate.format(new Date()),{preserveScroll:true});
   };
