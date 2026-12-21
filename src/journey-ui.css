@@ -1,0 +1,267 @@
+/* Shared controls for the signed-in phone layout. Chart colors keep their original meanings. */
+#app{
+ --journey-ink:#413432;--journey-muted:#74635c;--journey-line:#eadfd7;
+ --journey-primary:#80564e;--journey-paper:#fffcf9;
+ --journey-neutral:#f6f1ec;--journey-neutral-ink:#664e45;
+ --journey-lilac:#f3e7e1;--journey-lilac-ink:#74493f;
+ --journey-sage:#e7f1eb;--journey-sage-ink:#376252;
+ --journey-rose:#f7e9e5;--journey-rose-ink:#804b48;
+ --journey-amber:#f6eee1;--journey-amber-ink:#70553a;
+ --journey-danger:#fbecea;--journey-danger-ink:#933d3a;
+ --surface:#fffefd;--control-radius:13px;--panel-shadow:0 3px 14px #67433106;
+}
+body:has(#app .app-header){background:#f7f3ef;color:#413432}
+#app .app-header{min-height:46px;margin-bottom:11px}
+#app .app-header h1{font-size:22px;letter-spacing:.035em;font-weight:700}
+#app .app-header :is(.app-avatar,.app-back){margin:0;border-color:var(--journey-line);box-shadow:inset 0 0 0 3px var(--journey-paper)}
+#app .app-tabs{
+ background:#fffdfb;border-color:var(--journey-line);box-shadow:0 -5px 22px #5c3e3207;
+ padding:7px 10px max(8px,env(safe-area-inset-bottom));gap:5px
+}
+#app .app-tabs button{margin:0;min-height:54px;align-content:center;gap:4px;padding-block:5px;color:var(--journey-muted);font-size:12px}
+#app .app-tabs button.active{background:var(--journey-lilac);color:var(--journey-lilac-ink);font-weight:700}
+#app .app-tabs button.active svg{stroke-width:2.1}
+#app .app-trend-tabs{padding:4px;background:#eee7e1;border-radius:16px}
+#app .app-trend-tabs button{margin:0;border-radius:12px}
+#app :is(.home-dashboard,.diary) .card,#app>:is(.card,.an-day-card),#app .overview-picker{
+ border:1px solid var(--journey-line);background:var(--surface);border-radius:20px;box-shadow:var(--panel-shadow);margin-bottom:12px
+}
+#app :is(.app-header,.app-tabs,.date-toolbar,.diary,.an-day-card,.an-activity-calendar-card,.home-dashboard,.app-trend-tabs) :is(button,summary,label[for]){
+ touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:#80564e19
+}
+#app :is(.date-toolbar,.app-header,.app-tabs,.app-trend-tabs,.diary,.an-day-card,.home-dashboard) :is(button,summary,input,textarea,select):focus-visible,
+#app .overview-date:focus-within{outline:2px solid #426c5c;outline-offset:2px}
+#app :is(.date-toolbar,.app-header,.app-tabs,.diary,.an-day-card,.home-dashboard) button:enabled:active{filter:brightness(.95)}
+
+/* One line for daily navigation. The same arrows switch months when the grid is open. */
+#app .overview-picker,#app .diary .diary-calendar,#app .an-activity-calendar-card{
+ padding:9px 10px;margin:0 0 12px;border-radius:18px;background:var(--surface);color:var(--journey-ink)
+}
+#app .date-toolbar{
+ display:grid;align-items:center;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;margin:0;min-width:0
+}
+#app .date-toolbar:has(.date-today:not([hidden])){grid-template-columns:44px minmax(0,1fr) 44px auto}
+#app .date-toolbar :is(button,.date-trigger){
+ box-sizing:border-box;display:flex;justify-content:center;align-items:center;min-width:0;width:100%;min-height:44px;
+ margin:0;padding:4px 0;border:0;box-shadow:none;background:none;color:var(--journey-ink);
+ font-size:15px;font-weight:650;line-height:1.4;border-radius:var(--control-radius);font-variant-numeric:tabular-nums
+}
+#app .date-toolbar .date-step{background:var(--journey-neutral);color:var(--journey-neutral-ink)}
+#app .date-toolbar .date-step::before,#app .date-trigger::after,#app #diaryDialog .meal-tools button[aria-expanded]::after{
+ content:"";display:inline-block;width:8px;height:8px;border:solid currentColor;border-width:0 1.9px 1.9px 0;
+ transform:rotate(-45deg);margin-right:3px;flex-shrink:0
+}
+#app .date-toolbar .date-step:is([data-offset="-1"],[data-day-change="-1"])::before{transform:rotate(135deg);margin:0 0 0 3px}
+#app .date-toolbar .date-trigger{gap:9px;position:relative;cursor:pointer}
+#app .date-trigger::after,#app #diaryDialog .meal-tools button[aria-expanded]::after{
+ width:6px;height:6px;transform:rotate(45deg);opacity:.8;margin:0 0 3px;border-width:0 1.6px 1.6px 0
+}
+#app .date-trigger[aria-expanded=true]::after,#app #diaryDialog .meal-tools button[aria-expanded=true]::after{transform:rotate(225deg);margin:3px 0 0}
+#app .overview-date input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;font-size:16px}
+#app #msjHomeDateStatus:not(:empty){display:block;text-align:center;padding:7px 0 0;color:var(--journey-muted)}
+#app .date-toolbar button.date-today:not([hidden]){
+ padding-inline:11px;font-size:13px;min-width:46px;color:var(--journey-lilac-ink);background:var(--journey-lilac)
+}
+#app .date-toolbar [hidden],#app .diary-calendar [hidden],#app .an-activity-calendar-card [hidden]{display:none!important}
+#app :is(.diary-calendar-footer,.an-calendar-footer){justify-content:center;margin:8px 0 0;font-size:13px;color:var(--journey-ink)}
+#app :is(.diary-calendar,.an-activity-calendar-card) :is(#diaryLegend,.an-calendar-legend){color:var(--journey-sage-ink);text-align:center;margin:5px 0;font-size:12px}
+#app :is(.diary-calendar-grid,.an-calendar-grid) button{min-height:44px;font-size:14px;border-radius:12px}
+#app :is(.diary-calendar-grid,.an-calendar-grid) button[aria-current=date]{box-shadow:none}
+#app :is(.diary-calendar-grid,.an-calendar-grid) button[aria-pressed=true]{background:var(--journey-primary);font-weight:700}
+#app #diaryModes button{min-height:44px}
+#app .an-activity-calendar-card :is(#anActivityLoadStatus,#anActivitySyncStatus):not(:empty){
+ font-size:12px;line-height:1.55;text-align:center;color:var(--journey-muted);margin:7px 0 2px
+}
+#app .an-activity-calendar-card :is(#anActivityLoadStatus,#anActivitySyncStatus):empty{margin:0}
+@media(max-width:360px){
+ #app .date-toolbar{gap:3px}
+ #app .date-toolbar .date-trigger{font-size:13px;gap:5px}
+ #app .date-toolbar button.date-today:not([hidden]){padding:4px 6px}
+}
+
+/* Reusable line icons. No external font or image dependency. */
+#app .date-trigger::before,#app .meal-shortcuts button::before,
+#app :is(#homeHealthRefresh,#diaryRefresh,#anActivityRefresh)::before{
+ content:"";display:block;width:18px;height:18px;flex:none;background:currentColor;
+ -webkit-mask:var(--line-icon) center/contain no-repeat;mask:var(--line-icon) center/contain no-repeat
+}
+#app .date-trigger{--line-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%223%22/%3E%3Cpath%20d%3D%22M7.5%203v4m9-4v4M3%2010h18m-13%205h2m4%200h2%22/%3E%3C/svg%3E")}
+#app [data-msj-quick=yesterday]{--line-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Crect%20x%3D%228%22%20y%3D%228%22%20width%3D%2213%22%20height%3D%2213%22%20rx%3D%223%22/%3E%3Cpath%20d%3D%22M15%205a2%202%200%200%200-2-2H6a3%203%200%200%200-3%203v7a2%202%200%200%200%202%202%22/%3E%3C/svg%3E")}
+#app [data-msj-quick=recent]{--line-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22/%3E%3C/svg%3E")}
+#app #diaryHistory{--line-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Ccircle%20cx%3D%2210.5%22%20cy%3D%2210.5%22%20r%3D%227.25%22/%3E%3Cpath%20d%3D%22m16%2016%205%205%22/%3E%3C/svg%3E")}
+#app #diaryBin{--line-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M4%206h16M9%206V4a1%201%200%200%201%201-1h4a1%201%200%200%201%201%201v2m3%201-.9%2012a2%202%200%200%201-2%202H9a2%202%200%200%201-2-2L6%207m4%203v7m4-7v7%22/%3E%3C/svg%3E")}
+#app :is(#homeHealthRefresh,#diaryRefresh,#anActivityRefresh){--line-icon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20stroke%3D%22black%22%20stroke-width%3D%221.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M20%2011a8%208%200%201%200-2%206m2-12v6h-6%22/%3E%3C/svg%3E")}
+#app .msj-activity-compact .msj-activity-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;margin-bottom:13px;gap:6px}
+#app .msj-activity-compact .msj-activity-heading p{color:var(--journey-muted)}
+#app .msj-activity-compact .msj-activity-heading .msj-activity-actions{width:auto;min-width:0}
+#app .msj-activity-compact #homeHealthRefresh,#app #mealDiary #diaryRefresh,#app .an-day-card #anActivityRefresh{
+ min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+ background:var(--journey-neutral);color:var(--journey-neutral-ink);border:0;border-radius:var(--control-radius);
+ font-size:13px;font-weight:550;width:auto;padding:6px 12px;margin:0;box-shadow:none
+}
+#app .msj-activity-three-stats .msj-activity-stat{border:0;padding-block:14px}
+#app .msj-activity-three-stats .msj-activity-stat :is(small,span){font-size:12px}
+#app .home-dashboard .home-meter{border-radius:6px}
+#app .home-dashboard .home-meter span{border-radius:inherit}
+#app .home-dashboard .home-draft-link{min-height:44px}
+#app .an-day-card :is(.an-section-head h2,.measure-heading h2){font-size:18px;color:var(--journey-ink)}
+#app .an-day-card .an-section-head{align-items:center}
+#app .an-activity-day-card .an-eyebrow{display:none}
+#app .an-day-card .an-activity-editor>summary,#app .an-day-card .an-form button[type=submit]{
+ background:var(--journey-primary);color:white;font-size:15px;font-weight:600;border-radius:var(--control-radius);box-shadow:none
+}
+#app .an-day-card .an-form button[type=submit]{min-height:48px}
+#app .an-day-card .an-form input:not([type=hidden]){min-height:44px;border-color:var(--journey-line);color:var(--journey-ink)}
+#app .an-day-card :is(.an-activity-actions button,.an-favorite-head button,[data-duration-step]){min-height:44px;min-width:44px}
+#app .an-day-card .an-quick-workouts [data-quick-workout]{min-height:48px;background:var(--journey-neutral);color:var(--journey-neutral-ink);border-color:var(--journey-line)}
+@media(max-width:360px){
+ #app .date-toolbar:has(.date-today:not([hidden])) .date-trigger::before{display:none}
+ #app .msj-activity-three-stats .msj-activity-stat :is(small,span){font-size:11px}
+ #app .an-day-card .an-head-actions:not(:has(details[open])){display:grid;grid-template-columns:1fr 1fr;width:100%}
+ #app .an-day-card .an-head-actions:not(:has(details[open])) :is(button,summary){justify-content:center;width:100%}
+}
+
+/* Meal diary. Keep utilities quiet and reserve the solid color for main actions. */
+#app #mealDiary{
+ --cacao:var(--journey-primary);--espresso:var(--journey-ink);--warm:var(--journey-neutral);
+ --muted:var(--journey-muted);--leaf:var(--journey-sage-ink);--mint:var(--journey-sage)
+}
+#app #mealDiary .diary-overview{padding:15px}
+#app #mealDiary .diary-title h2{font-size:18px;color:var(--espresso)}
+#app #mealDiary #diaryAdd{padding:9px 16px;box-shadow:none;font-size:15px}
+#app #mealDiary .recall-sync{margin:2px 0 6px}
+#app #mealDiary #diaryRefresh{background:none;font-size:13px;gap:4px;padding:6px 10px}
+#app #mealDiary .meal-shortcuts{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+#app #mealDiary .meal-shortcuts :is(button,#diaryBin,#diaryHistory){
+ display:flex;align-items:center;justify-content:center;gap:6px;flex-direction:column;color:var(--journey-neutral-ink);
+ font-size:13px;font-weight:550;line-height:1.3;min-width:0;min-height:62px;border-radius:14px;
+ padding:7px 1px;background:var(--warm);border:0
+}
+#app #mealDiary .meal-shortcuts button::before{color:var(--cacao);height:19px;width:19px}
+#app #diarySummary .diary-calorie-summary{background:#fbf2ec;color:var(--espresso);border-color:#f2e7de}
+#app #diarySummary .diary-calorie-summary strong{color:var(--journey-primary);font-variant-numeric:tabular-nums}
+#app #mealDiary :is(.diary-meal-heading button,.diary-empty-meals button,#diaryBatchBar button){min-height:44px;min-width:44px}
+#app #diaryMeals .diary-entry{grid-template-columns:minmax(0,1fr) minmax(0,auto) 44px;gap:6px}
+#app #diaryMeals .diary-entry-content{overflow-wrap:anywhere;min-height:44px}
+#app #diaryMeals .diary-eaten-toggle,#app #diaryMeals .diary-entry-menu>summary{min-height:44px;min-width:44px}
+#app #diaryMeals .diary-entry-menu>summary{border-radius:12px}
+#app #diaryDialog{
+ --cocoa:var(--journey-primary);--ink:var(--journey-ink);--milk:var(--journey-neutral);--line:var(--journey-line);
+ --paper:var(--surface);--rose:var(--journey-lilac);--sage:var(--journey-sage-ink);--msj-modal-primary:var(--journey-primary)
+}
+#app #diaryDialog #diaryClose{min-height:44px;min-width:44px;background:var(--milk);color:var(--journey-neutral-ink);border-radius:14px}
+#app #diaryDialog .diary-dialog-head{align-items:center}
+#app #diaryDialog :is(.ms-smart,.meal-edit) .ms-smart-meals button,
+#app #diaryDialog :is(.ms-smart,.meal-edit) .meal-switch button,
+#app #diaryDialog .meal-state-bar .meal-when>summary,#app #diaryDialog .meal-edit .meal-state-bar .meal-when>summary,
+#app #diaryDialog .meal-tools :is(label,button),#app #diaryDialog .ms-v73-filter button,
+#app #diaryDialog :is(.meal-presets button,.meal-step [data-amount],[data-prep-toggle],[data-remove-smart],.ms-remove),
+#app #diaryDialog .meal-edit :is([data-whole-factor],[data-edit-day]),#app #diaryDialog [data-smart-basket] details>summary{
+ min-height:44px
+}
+#app #diaryDialog .meal-tools{grid-template-columns:1fr 1fr 1fr .83fr;gap:5px}
+#app #diaryDialog .meal-tools :is(button,label){background:var(--milk);color:var(--journey-neutral-ink);font-weight:550}
+#app #diaryDialog .meal-tools [data-manual]{background:var(--rose);color:var(--journey-lilac-ink);font-weight:650}
+#app #diaryDialog .meal-tools button[aria-expanded]{gap:7px}
+#app #diaryDialog .ms-v73-filter button{min-width:44px;padding-inline:8px}
+#app #diaryDialog .ms-v73-filter button[aria-pressed=true]{color:var(--cocoa);font-weight:650}
+#app #diaryDialog .meal-step>div{min-width:0;max-width:76%;gap:3px}
+#app #diaryDialog .meal-step button:is([data-minus],[data-plus]){
+ flex:0 0 44px;min-height:44px;min-width:44px;padding:0;border-radius:11px;background:var(--milk);color:var(--cocoa)
+}
+#app #diaryDialog .meal-step [data-amount]{min-width:34px;flex-shrink:1}
+#app #diaryDialog .meal-step [data-measure]{overflow-wrap:anywhere;min-width:0}
+#app #diaryDialog .meal-edit :is(.ms-remove,[data-remove-smart]),#app #diaryDialog .ms-smart-item-head button[data-remove-smart]{
+ color:var(--journey-danger-ink);background:var(--journey-danger);min-width:44px;min-height:44px
+}
+#app #diaryDialog .ms-smart-footer [data-save],#app #diaryDialog .meal-edit .edit-checkout>[type=submit]{
+ min-height:48px;background:var(--cocoa);color:white;box-shadow:none;font-size:15px;font-weight:650;border-radius:var(--control-radius)
+}
+#app #diaryDialog .ms-smart-footer [data-save]:disabled{opacity:1;color:#786862;background:#efeae6}
+#app #diaryDialog .ms-smart-footer [data-offline]{background:var(--milk);color:var(--cocoa);font-size:13px;min-height:44px}
+#app #diaryDialog [data-smart-basket] .keep-combo{background:none;border:0;border-top:1px solid var(--line)}
+#app #diaryDialog :is(.meal-precise,[data-prep-toggle],[data-expand-combos],.meal-when>summary,.combo-card summary)::after,
+#app #diarySummary .food-sources summary::after{
+ content:"";display:inline-block;vertical-align:middle;width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;
+ transform:rotate(45deg);margin:0 3px 4px 8px;opacity:.8;flex:none
+}
+#app #diaryDialog :is(.meal-precise[aria-expanded=true],[data-prep-toggle][aria-expanded=true],[data-expand-combos][aria-expanded=true],.meal-when[open]>summary,.combo-card[open] summary)::after,
+#app #diarySummary .food-sources[open] summary::after{transform:rotate(225deg);margin-bottom:0}
+@media(max-width:360px){
+ #app #mealDiary .diary-overview{padding:12px}
+ #app #mealDiary .meal-shortcuts{gap:4px}
+ #app #mealDiary .meal-shortcuts :is(button,#diaryBin,#diaryHistory){font-size:12px}
+ #app #diaryDialog .meal-step{gap:3px;flex-wrap:wrap}
+ #app #diaryDialog .meal-step b{font-size:13px}
+ #app #diaryDialog .meal-step>div{max-width:100%;flex:1 0 150px}
+ #app #diaryDialog .meal-step [data-amount]{width:45px}
+ #app #diaryDialog .ms-smart-footer [data-save]{min-width:0;padding-inline:10px;font-size:14px}
+ #app #diaryDialog .meal-tools :is(label,button){font-size:12px}
+ #app #diaryDialog .meal-when>summary::after{margin-left:0}
+}
+
+/* Fit the expanded actions above the bottom navigation. */
+#app #diaryMeals .diary-entry-menu[open]::details-content{grid-column:1/-1}
+#app #diaryMeals .diary-entry-menu .entry-options{
+ grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+ padding-block:5px 9px;scroll-margin-block:10px calc(86px + env(safe-area-inset-bottom))
+}
+#app #diaryMeals .diary-entry-menu .entry-options button{
+ min-height:44px;min-width:0;width:100%;margin:0;box-shadow:none;border:0;border-radius:12px;font-size:14px;
+ font-weight:550;color:var(--journey-neutral-ink);background:var(--journey-neutral)
+}
+#app #diaryMeals .entry-options button[data-meal-action=pack]{color:var(--leaf);background:var(--mint);grid-column:1/-1;grid-row:2}
+#app #diaryMeals .entry-options button[data-meal-action=delete]{color:var(--journey-danger-ink);background:var(--journey-danger)}
+#app #diaryDialog .ms-smart-footer button:is([data-offline],[data-save]){border:none}
+#app #diaryDialog .meal-tools [data-ai]{background:var(--milk);color:var(--journey-neutral-ink)}
+#app #diaryDialog [data-smart-basket] :is(.keep-combo,.ms-v43-correction)>summary{
+ display:flex;align-items:center;gap:6px;justify-content:space-between;line-height:1.4;
+ background:none;border:none;font-size:14px;color:var(--journey-neutral-ink);padding:5px 2px
+}
+#app #diaryDialog [data-smart-basket] :is(.keep-combo,.ms-v43-correction)>summary::-webkit-details-marker{display:none}
+#app #diaryDialog [data-smart-basket] :is(.keep-combo,.ms-v43-correction)>summary::after{
+ content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 7px 3px
+}
+#app #diaryDialog [data-smart-basket] details[open]>summary::after{transform:rotate(225deg)}
+#app #anWeightEditor #measureDate{color:var(--journey-neutral-ink);background:var(--journey-neutral);font-weight:500}
+#app #anWeightEditor :is(label span,.an-form input){border-color:var(--journey-line)}
+#app #anWeightStats{background:var(--journey-neutral);padding:14px;border-color:var(--journey-line);margin-top:13px}
+#app #anWeightStats .an-empty-state{padding:0;text-align:left;justify-items:start}
+#app #anWeightStats .an-empty-state b{color:var(--journey-muted);font-weight:500}
+#app #anWeightStats .an-fat-summary{font-size:13px;line-height:1.6;border-color:var(--journey-line)}
+#app #anActivityEditor:not([open])>summary span:last-child,#app #anActivityEditor[open]>summary span:first-child{display:none}
+#app #anActivityEditor[open]>summary{
+ display:flex;justify-content:center;width:100%;margin-bottom:10px;background:var(--journey-neutral);color:var(--journey-neutral-ink);font-size:14px
+}
+#app .an-activity-day-card .an-section-head:has(#anActivityEditor[open]){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+#app .an-activity-day-card .an-head-actions:has(#anActivityEditor[open]){display:contents}
+#app #anActivityEditor[open]{grid-column:1/-1}
+#app .an-activity-day-card .an-section-head h2{margin:0;font-size:17px}
+@media(min-width:361px){
+ #app .an-activity-day-card .an-head-actions:not(:has(#anActivityEditor[open])){width:auto;align-self:center}
+}
+#app #anActivityForm{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:0}
+#app #anActivityForm label{margin:0;font-size:14px;color:var(--journey-neutral-ink)}
+#app #anActivityForm input{margin:5px 0 0;padding:10px}
+#app #anActivityForm :is(button,.workout-details){margin:0}
+#app #anActivityForm .workout-details{border-radius:13px;background:var(--journey-neutral);padding:0}
+#app #anActivityForm .workout-details>summary{
+ display:flex;justify-content:space-between;align-items:center;gap:6px;padding:10px 14px;margin:0;min-height:46px;
+ color:var(--journey-neutral-ink);font-weight:550;line-height:1.5;font-size:14px;background:transparent
+}
+#app #anActivityForm .workout-details>summary::after{content:"＋";font-size:18px;line-height:1}
+#app #anActivityForm .workout-details[open]>summary::after{content:"−"}
+#app #anActivityForm .workout-details>label{display:block;padding:0 12px 12px}
+#app #anActivityForm .workout-details>label input{background:white}
+#app #anActivityForm [data-duration-toggle],#app #anActivityForm [data-duration-done],#app #anActivityForm .msj-wheel-scroll>.is-selected{
+ background:var(--journey-lilac);color:var(--journey-lilac-ink);border-color:var(--journey-line)
+}
+#app #anActivityForm .msj-duration-label{font-size:14px;color:var(--journey-neutral-ink)}
+#app #anActivityForm .msj-duration-panel{background:var(--journey-paper);border-color:var(--journey-line)}
+#app #anActivityForm .msj-duration-picker{padding-block:5px}
+#app #anActivityForm #anActivityStatus:empty{display:none}
+#app .an-day-card .an-activity-metrics>div{grid-template-columns:minmax(0,1fr);padding:12px 13px;border:none}
+#app .an-day-card .an-activity-metrics>div small{font-size:12px;color:var(--journey-neutral-ink)}
+#app .an-day-card .an-activity-metrics>div b{font-size:16px;font-weight:650}
+#app .an-day-card .an-quick-workouts{background:var(--journey-paper);border-color:var(--journey-line)}
+#app .an-day-card .an-quick-workouts h3{color:var(--journey-ink);font-size:16px}
