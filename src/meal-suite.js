@@ -18,9 +18,9 @@ import {intakeState,makeBin,rememberDay} from './diary-actions.mjs';
 import {attachPortion,editPortions,pickerSuggestions,pantry,basis} from './meal-portion.mjs';
 import {createDiaryScrollGuard} from "./diary-day-scroll.mjs";
 import { prepareAIPhoto } from "./photo-prep.mjs";
-import { reviewNutrition, reviewBasket, reviewText } from "./nutrition-review.mjs";
+import { reviewNutrition, reviewBasket, reviewText, missingCore, nutritionValueKnown } from "./nutrition-review.mjs";
 import { installHomeSwipe } from "./home-swipe.js";
-import { manualFood, manualBatch, portionReminder, parseFoodPortion, resolveFoodMemory, memorySelection, rankPersonalFoods } from "./food-memory.mjs";
+import { manualFood, manualBatch, portionChecks, parseFoodPortion, resolveFoodMemory, memorySelection, rankPersonalFoods } from "./food-memory.mjs";
 import { foodRecordDays, foodSignature } from "./daily-insight-v80.mjs";
 import { invokeAiWithDeadline } from "./ai-request.mjs";
 import { errorQuality } from "./ai-quality.mjs";
@@ -214,8 +214,7 @@ function renderDaySummary(meals, selected, goal) {
   const total = key => {
     if(visibleMeals.some(m=>!m.meal_items?.length))return null;
     if(!items.length)return 0;
-    const values=items.map(item=>item[key]==null||String(item[key]).trim()===''||typeof item[key]==='boolean'
-      ||!Number.isFinite(Number(item[key]))||Number(item[key])<0?null:Number(item[key]));
+    const values=items.map(item=>nutritionValueKnown(item[key])?Number(item[key]):null);
     return values.some(value => value === null) ? null : values.reduce((sum, value) => sum + value, 0);
   };
   const compare = goal?.ready === true;
@@ -232,8 +231,7 @@ function renderDaySummary(meals, selected, goal) {
     .filter(([key]) => total(key) == null).map(([, label]) => label);
   const incompleteMeals = visibleMeals.map(meal => {
     const mealItems = meal.meal_items || [];
-    const missing = Object.keys(nutritionLabels).filter(key => mealItems.some(item =>
-      item[key] == null || !Number.isFinite(Number(item[key]))));
+    const missing = missingCore(meal);
     return { meal, missing, foods: mealItems.map(item => item.food_name).filter(Boolean).join("、") };
   }).filter(entry => entry.missing.length);
   return `<div class="diary-calorie-summary">
@@ -288,7 +286,7 @@ function renderMeals(meals, canToggle = false, date=day()) {
       <details class="diary-records" open><summary>餐點明細</summary>${entries.map(meal=>{
         const foods=meal.meal_items||[],planned=meal.source==='planned',id=esc(meal.id);
         const title=foods.map(i=>[i.food_name||'食物',i.quantity].filter(Boolean).join(' ')).join('、')||'餐點';
-        const incomplete=foods.some(i=>Object.keys(nutritionLabels).some(k=>i[k]==null));
+        const incomplete=missingCore({meal_items:foods}).length>0;
         const label=planned?'未吃':'已吃';
         return `<div class="diary-entry${planned?' is-planned':''}" data-record="${id}">
           <button type="button" class="diary-entry-content" data-meal-action="edit" data-id="${id}" aria-label="編輯 ${esc(title)}">
@@ -484,8 +482,11 @@ export function initMealSuite(db, uid, config = {}) {
   const summaryHost=get('diarySummary');
   function paintSummary(date,goal){
     const open=summaryHost.querySelector('.food-sources')?.open;
+    const reviewing=summaryHost.querySelector('.diary-missing-meals')?.open;
     const key=summaryHost.querySelector('[data-source-metric]')?.value;
     summaryHost.innerHTML=renderDaySummary(meals,date,goal)+sourcePanel(meals,future(date),key,open);
+    const missing=summaryHost.querySelector('.diary-missing-meals');
+    if(reviewing&&missing)missing.open=true;
   }
   summaryHost.addEventListener('change',event=>{
     if(!event.target.matches('[data-source-metric]'))return;
@@ -1200,7 +1201,7 @@ export function initMealSuite(db, uid, config = {}) {
         return strict ? readItem(row,original) : snapshot(row,original);
       });
     }
-    const controls = wrapper => ({portionReminder:wrapper.querySelector('.meal-portion-check')?.textContent,shared:wrapper.querySelector("[data-share-pot]").checked,...Object.fromEntries(['mode','factor','base-count','eat-count','unit','share-total','share-own','package-size','remaining'].map(k=>[k,wrapper.querySelector(`[data-${k}]`).value]))});
+    const controls = wrapper => ({portionReminder:wrapper.querySelector('.meal-portion-check')?.dataset.message,requestedQuantity:wrapper.querySelector('.meal-portion-check')?.dataset.quantity,shared:wrapper.querySelector("[data-share-pot]").checked,...Object.fromEntries(['mode','factor','base-count','eat-count','unit','share-total','share-own','package-size','remaining'].map(k=>[k,wrapper.querySelector(`[data-${k}]`).value]))});
     function positive(value) { const n=Number(value); if (!Number.isFinite(n)||n<=0) throw Error('份量必須大於 0'); return n; }
     function actual(wrapper, strict=false, reference=null) {
       const row=wrapper.querySelector('.ms-item'), original=entries[Number(row.dataset.originalIndex)]||{};
@@ -1415,7 +1416,11 @@ export function initMealSuite(db, uid, config = {}) {
       try {
         const portion=prep.render(portioned()),items=portion.current;
         const split=prep.snapshot().enabled;
-        [...list.children].forEach((wrapper,i)=>updateReferences(wrapper,items[i],split));
+        [...list.children].forEach((wrapper,i)=>{
+          updateReferences(wrapper,items[i],split);
+          const action=wrapper.querySelector('[data-requested-portion]');
+          if(action)action.hidden=split||!requestedPortion(wrapper);
+        });
         const repeats=repeatedEstimates(items),notice=q('[data-repeat-note]');
         const message=repeats.length?'同名食物 '+repeats.join('、')+'。若拍到同一份，請移除多出的項目。':'';
         notice.hidden=!message;if(notice.textContent!==message)notice.textContent=message;
@@ -1436,6 +1441,7 @@ export function initMealSuite(db, uid, config = {}) {
         if(gaps.length)q('[data-save]').textContent='補填 '+gaps.length+' 欄';
         q('[data-save]').disabled=saving||!count||!!memoryReview;
       } catch(error) {
+        for(const button of list.querySelectorAll('[data-requested-portion]'))button.hidden=true;
         for(const panel of list.querySelectorAll('[data-food-compare]')){panel.hidden=true;panel.comparisonKey=null;}
         q('[data-repeat-note]').hidden=true;q('[data-basket-review]').hidden=true;q('[data-calories]').textContent='請確認份量';q('[data-macros]').textContent='';q('[data-save]').disabled=true;}
       persist();
@@ -1455,7 +1461,7 @@ export function initMealSuite(db, uid, config = {}) {
       wrapper.querySelector('[data-mode]').value=['original','count','share','remaining','multiple'].includes(c.mode)?c.mode:'original';
       wrapper.querySelector('.ms-remove')?.remove();
       prep.attach(wrapper,saved);
-      if(typeof saved.portionReminder==='string')showPortionReminder(wrapper,saved.portionReminder);
+      if(typeof saved.portionReminder==='string')showPortionReminder(wrapper,saved.portionReminder,saved.requestedQuantity);
       if(base.nutrition_source==='ai_estimate'){
         const panel=document.createElement('details');
         panel.hidden=true;panel.dataset.foodCompare='';
@@ -1524,18 +1530,44 @@ export function initMealSuite(db, uid, config = {}) {
       updateNutritionStatus(row);
     }
     function invalidateUndo(){if(undoCorrection){undoCorrection=null;q('[data-undo-correct]').hidden=true;}}
-    function showPortionReminder(row,message){
-      const note=document.createElement('p');
+    function requestedPortion(wrapper){
+      const c=controls(wrapper),row=wrapper.querySelector('.ms-item');
+      if(!row||c.mode!=='original'||row.dataset.source!=='ai_estimate'||prep.snapshot().enabled)return null;
+      const from=parseFoodPortion(row.querySelector('[data-n="quantity"]').value),to=parseFoodPortion(c.requestedQuantity);
+      if(!from||!to||from.unit!==to.unit||to.count/from.count>20||to.count/from.count<.001)return null;
+      return {from,to};
+    }
+    function showPortionReminder(row,message,quantity){
+      const note=document.createElement('div');
       note.className='meal-portion-check';note.setAttribute('role','status');
-      note.textContent=message;
+      note.textContent=note.dataset.message=message;
+      if(quantity&&parseFoodPortion(quantity)){
+        note.dataset.quantity=quantity;
+        const apply=document.createElement('button');apply.type='button';apply.dataset.requestedPortion='';
+        apply.textContent='依 '+quantity+' 換算營養';
+        apply.onclick=event=>{
+          event.stopPropagation();
+          if(saving||busy||!live()||!list.contains(row))return;
+          const ref=requestedPortion(row);
+          if(!ref)return;
+          undoCorrection=draftData();
+          const values={mode:'count','base-count':ref.from.count,'eat-count':ref.to.count,unit:ref.to.unit};
+          for(const [key,val] of Object.entries(values))row.querySelector('[data-'+key+']').value=String(val);
+          note.remove();updateItem(row);updateBasket();
+          q('[data-undo-correct]').hidden=false;
+          status('已依輸入份量等比例換算，可還原上次修正。');
+        };
+        note.append(apply);
+      }
       row.querySelector('.ms-smart-item-head').after(note);
     }
     function addEstimate(source,items){
-      const reminders=portionReminder(source,items);
+      const reminders=portionChecks(source,items);
       const start=list.children.length;
       add(items.map(item=>({...item,nutrition_source:item.nutrition_source||'ai_estimate',confidence:item.confidence||'medium'})));
       items.forEach((item,i)=>{
-        if(reminders.has(item))showPortionReminder(list.children[start+i],reminders.get(item));
+        const check=reminders.get(item);
+        if(check)showPortionReminder(list.children[start+i],check.message,check.quantity);
       });
       if(reminders.size)persist();
     }
@@ -1602,7 +1634,10 @@ export function initMealSuite(db, uid, config = {}) {
       if(event.target.matches('[data-rename-input]'))return;
       if(event.target.closest('.ms-smart-item')&&undoCorrection){undoCorrection=null;q('[data-undo-correct]').hidden=true;}
       const wrapper=event.target.closest('.ms-smart-item'), row=event.target.closest('.ms-item');
-      if(row&&event.target.dataset.n==='food_name')inlineFoods(wrapper,event.target.value);
+      if(row&&event.target.dataset.n==='food_name'){
+        wrapper.querySelector('.meal-portion-check')?.remove();
+        inlineFoods(wrapper,event.target.value);
+      }
       else if(row&&event.target.dataset.n)row.querySelector('.meal-inline')?.remove();
       if(row&&event.target.dataset.n==='quantity'){
         wrapper.querySelector('.meal-portion-check')?.remove();

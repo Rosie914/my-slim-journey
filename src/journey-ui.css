@@ -302,3 +302,29 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app #diaryDialog .ms-smart-item:has(.meal-basis-options) .ms-item label{line-height:1.4}
 #app #diaryDialog .ms-smart-item:has(.meal-basis-options) .ms-item input{min-height:44px;margin:3px 0 0}
 #app #diaryDialog .ms-smart-item:has(.meal-basis-options) .ms-item .ms-grid{gap:8px}
+
+/* Keep corrections next to their source, above the card's larger tap area. */
+#app .home-dashboard .home-repair,#app #anCoach .coach-repair button,
+#app #anCoach .ai-food-preview [data-sample-toggle],#app #diaryDialog .meal-portion-check button{
+ background:var(--journey-amber);color:var(--journey-amber-ink);border:0;
+ min-height:44px;padding:9px 12px;line-height:1.5;font-size:13px;font-weight:600;
+ border-radius:var(--control-radius);box-shadow:none;white-space:normal
+}
+#app .home-dashboard .home-repair{position:relative;z-index:2;display:flex;align-items:center;text-align:left;
+ width:100%;margin:8px 0 0;justify-content:space-between;gap:12px}
+#app .home-dashboard .home-repair b{white-space:nowrap}
+#app #diaryDialog .meal-portion-check button{width:100%;background:var(--journey-paper);margin:6px 0 0}
+#app #anCoach .coach-repair{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#app #anCoach .coach-repair p{margin:0 0 2px;flex-basis:100%;font-size:13px;color:var(--journey-amber-ink)}
+#app #anCoach .coach-repair button{margin:0;flex:0 1 auto;width:auto}
+#app #anCoach .ai-food-preview summary{line-height:1.6;padding:11px 0}
+#app #anCoach [data-sample-count]{margin-left:4px;border-radius:12px;background:var(--journey-sage);color:var(--journey-sage-ink);padding:4px 9px;font-size:12px;white-space:nowrap}
+#app #anCoach .ai-food-preview [data-sample-toggle]{width:100%;margin:4px 0;background:var(--journey-neutral);color:var(--journey-primary)}
+#app #anCoach .coach-sample{margin:0;display:grid;grid-template-columns:22px minmax(0,1fr);gap:9px;
+ align-items:start;min-height:44px;padding:12px 0;border-bottom:1px solid var(--journey-line);cursor:pointer}
+#app #anCoach .coach-sample:last-child{border:0}
+#app #anCoach .coach-sample input{appearance:auto;accent-color:var(--journey-primary);margin:0;width:20px;height:20px;min-height:20px}
+#app #anCoach .coach-sample span{display:block;overflow-wrap:anywhere;line-height:1.5;font-size:14px;font-weight:400}
+#app #anCoach .coach-sample span span{margin-top:5px}
+#app #anCoach .coach-sample small{display:block;margin:0}
+#app #anCoach .coach-sample input:not(:checked)+span{color:var(--journey-muted)}

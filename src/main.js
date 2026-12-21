@@ -1,3 +1,4 @@
+import {nutritionValueKnown,missingCore} from './nutrition-review.mjs';
 import {missingMeals} from './meal-flow.mjs';
 import {homeQuickMealType,canOpenHomeMeal} from "./home-quick-route.mjs";
 import {accountEnvironment,memberSocialLoginAllowed,readMemberSocialSettings,pendingIdentityForUser} from "./account-environment.mjs";
@@ -847,7 +848,7 @@ function renderHomeNutrition(goal, totals, date,counts) {
   if (!totals) return '<section class="card home-nutrition msj-tap-card"><h2>當日營養攝取</h2><p>飲食紀錄暫時無法載入。</p><button type="button" data-tab="meals" class="msj-stretch-link" aria-label="查看飲食明細"></button></section>';
   const drafts=counts.drafts?`<button type="button" class="home-draft-link" data-tab="meals" data-open-drafts>續填草稿（${counts.drafts}） ›</button>`:'';
   const line=`<div class="home-food-count" data-meal-slots="${counts.slots?.join(',')||''}"><span>已吃 ${counts.eaten} 筆${counts.planned?' · 未吃 '+counts.planned+' 筆':''}</span>${drafts}</div>`;
-  if(!counts.eaten)return `<section class="card home-nutrition msj-tap-card"><div class="home-row"><h2>當日營養攝取</h2><span class="msj-card-hint">${date.slice(5).replace('-','/')} · 飲食明細 ›</span></div>
+  if(!counts.eaten)return `<section class="card home-nutrition msj-tap-card"><div class="home-row"><h2>當日營養攝取</h2><span class="msj-card-hint">飲食明細 ›</span></div>
     <p class="home-no-intake">${counts.planned?'餐點已安排，標記已吃後會計入攝取量。':'這天還沒有飲食紀錄。'}</p>
     ${goal.ready?'<p class="home-note">每日目標 '+homeNumber.format(goal.calorieTarget)+' kcal</p>':''}${line}
     <button type="button" data-tab="meals" class="msj-stretch-link" aria-label="開啟當天飲食"></button></section>`;
@@ -863,26 +864,26 @@ function renderHomeNutrition(goal, totals, date,counts) {
     ["脂肪", "fat", "rose"]
   ];
   return `<section class="card home-nutrition msj-tap-card">
-    <div class="home-row"><h2>當日營養攝取</h2><span class="msj-card-hint">${date.slice(5).replace("-", "/")} · 查看飲食明細 ›</span></div>
+    <div class="home-row"><h2>當日營養攝取</h2><span class="msj-card-hint">飲食明細 ›</span></div>
     <div class="home-row home-energy">
       <div><span class="home-note">${goal.ready ? (remaining === null ? "熱量統計" : remaining < 0 ? "超出目標" : "剩餘熱量") : "已攝取"}</span>
       <div class="home-number">${remaining === null ? actualCalories : homeNumber.format(Math.abs(remaining))}${actualCalories === "資料不完整" && remaining === null ? "" : " <small>kcal</small>"}</div></div>
-      ${goal.ready ? `<div class="home-energy-side"><span class="home-note">已攝取 / 目標</span><b>${actualCalories} / ${targetCalories}</b></div>` : ""}
+      ${goal.ready ? `<div class="home-energy-side"><span class="home-note">${complete.calories?"已攝取 / 目標":"每日目標"}</span><b>${complete.calories?actualCalories+" / ":""}${targetCalories}</b></div>` : ""}
     </div>
     ${goal.ready && complete.calories ? renderCalorieMeter(totals.calories, goal.calorieTarget)
-      : goal.ready ? '<p class="home-note">部分食物缺少熱量資料，暫不比較熱量目標。</p>'
+      : goal.ready ? ''
       : `<p class="home-note">${escapeHTML(goal.reason || "補齊個人設定後即可顯示每日目標。")}</p>`}
     <div class="home-macros">
       ${macros.map(([label, key, tone]) => {
         const actual = complete[key] ? homeNumber.format(totals[key]) : "資料不完整";
         const target = goal.ready ? goal[key] : null;
-        const values = `${actual}${target === null ? "" : " / " + target} g`;
+        const values = complete[key] ? `${actual}${target === null ? "" : " / " + target} g` : "待補填";
         return `<div class="home-macro"><div class="home-row"><strong>${label}</strong><span>${values}</span></div>
           ${target > 0 && complete[key] ? macroMeter(label, totals[key], target, tone) : ""}</div>`;
       }).join("")}
     </div>
     ${line}
-    ${incompleteLabels.length ? `<p class="home-note">${incompleteLabels.join("、")}有未填資料，總量暫不完整。</p>` : ""}
+    ${incompleteLabels.length ? `<button class="home-repair" type="button" data-tab="meals" data-review-missing><span>${counts.incomplete} 筆待補 · ${incompleteLabels.join("、")}</span><b>補填 ›</b></button>` : ""}
     <button type="button" data-tab="meals" class="msj-stretch-link" aria-label="查看所選日期的飲食明細"></button>
   </section>`;
 }
@@ -939,13 +940,13 @@ function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, f
   const totals = { calories: 0, protein: 0, carbs: 0, fat: 0,
     _complete: Object.fromEntries(Object.keys(nutritionFields).map(key => [key, true])) };
   const eaten=meals?.filter(m=>m.source!=='planned')||[];
-  const counts={slots:missingMeals(meals,date),eaten:eaten.length,planned:(meals?.length||0)-eaten.length,drafts:mealDrafts(currentUser.id,date).filter(d=>d.date===date).length};
+  const counts={incomplete:eaten.filter(meal=>missingCore(meal).length).length,slots:missingMeals(meals,date),eaten:eaten.length,planned:(meals?.length||0)-eaten.length,drafts:mealDrafts(currentUser.id,date).filter(d=>d.date===date).length};
   for (const meal of eaten) {
     if(!meal.meal_items?.length)for(const key of Object.keys(nutritionFields))totals._complete[key]=false;
     for (const item of meal.meal_items ?? []) {
       for (const [key, field] of Object.entries(nutritionFields)) {
         const value = item[field];
-        if (value == null || !Number.isFinite(Number(value))) totals._complete[key] = false;
+        if (!nutritionValueKnown(value)) totals._complete[key] = false;
         else totals[key] += Number(value);
       }
     }
@@ -1348,9 +1349,9 @@ async function showApp() {
   const analyticsUser = currentUser.id;
   const renderProfile = profile;
   const nutritionProfile = { ...renderProfile, _stages: stages };
-  async function openDiaryDay(date){
+  async function openDiaryDay(date,reviewMissing=false){
     if(!renderIsCurrent()||currentUser?.id!==analyticsUser||!['coach','reports'].includes(currentTab))return;
-    diarySelection=date;mealDeepLink='nutrition-summary';currentTab='meals';
+    diarySelection=date;mealDeepLink=reviewMissing===true?'review-missing':'nutrition-summary';currentTab='meals';
     saveCurrentTab('meals');window.scrollTo(0,0);await showApp();
   }
   const analyticsTasks = {
@@ -1399,7 +1400,7 @@ async function showApp() {
         diarySelection = overviewDate;
         // The nutrition card opens directly at the daily nutrition details;
         // meal-specific links still expand and jump to the selected meal.
-        mealDeepLink = button.hasAttribute('data-open-drafts') ? 'open-drafts' : button.dataset.mealType ||
+        mealDeepLink = button.hasAttribute('data-review-missing')?'review-missing':button.hasAttribute('data-open-drafts') ? 'open-drafts' : button.dataset.mealType ||
           (button.closest('.home-nutrition') ? 'nutrition-summary' : null);
       }
       currentTab = next;
@@ -1808,7 +1809,7 @@ async function showApp() {
     pageModules.mountDiaryNutritionCharts(supabase, analyticsUser);
     if (mealDeepLink) {
       if(mealDeepLink==='open-drafts')diaryRoot?.querySelector('#diaryDrafts')?.click();
-      else if (mealDeepLink === 'nutrition-summary') openDiaryNutritionAfterRender();
+      else if (mealDeepLink === 'nutrition-summary'||mealDeepLink==='review-missing') openDiaryNutritionAfterRender(mealDeepLink==='review-missing');
       else openMealGroupAfterRender(mealDeepLink);
       mealDeepLink = null;
     }
@@ -1819,7 +1820,7 @@ async function showApp() {
 // Home nutrition deep link: wait for the selected day's actual intake to
 // render, then skip the diary calendar and quick actions. This also works
 // when the selected Home date is in the past.
-function openDiaryNutritionAfterRender() {
+function openDiaryNutritionAfterRender(reviewMissing=false) {
   const root = document.getElementById('mealDiary');
   const summary = root?.querySelector('#diarySummary');
   if (!root || !summary) return;
@@ -1855,7 +1856,8 @@ function openDiaryNutritionAfterRender() {
 
   function align() {
     if (finished || userInteracted || !root.isConnected) { clear(); return; }
-    const card = summary.querySelector('.diary-calorie-summary');
+    const missing=reviewMissing&&summary.querySelector('.diary-missing-meals');
+    const card=missing||summary.querySelector('.diary-calorie-summary');
     if (!card) return;
     const rect = card.getBoundingClientRect();
     const distance = rect.top - topOffset;
@@ -1883,6 +1885,10 @@ function openDiaryNutritionAfterRender() {
   function observeSummary() {
     if (finished || alignmentStarted || !root.isConnected) return;
     if (!summary.querySelector('.diary-calorie-summary')) return;
+    if(reviewMissing){
+      const details=summary.querySelector('.diary-missing-meals');
+      if(details)details.open=true;
+    }
     alignmentStarted = true;
     // Let the daily meal list and mini charts paint before the first scroll.
     scheduleAlignment();

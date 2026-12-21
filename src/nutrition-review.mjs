@@ -2,6 +2,12 @@
 // or treat an unknown quantity as zero. Values refer to the actual eaten portion.
 export const CORE=Object.freeze(['calories','protein_g','carbs_g','fat_g']);
 const known=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))&&Number(v)>=0;
+export const nutritionValueKnown=known;
+export function missingCore(meal){
+ const items=meal?.meal_items;
+ if(!Array.isArray(items)||!items.length)return [...CORE];
+ return CORE.filter(key=>items.some(item=>!known(item?.[key])));
+}
 const label={calories:'熱量',protein_g:'蛋白質',carbs_g:'碳水',fat_g:'脂肪'};
 export function reviewNutrition(item={}){
  const issues=[];

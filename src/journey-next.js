@@ -1,19 +1,17 @@
 import {coachWeek,sourceReview,bindSources} from './coach-week.mjs';
-import {mealBreakdown,aiMealSample,aiMealPreview} from './meal-recall.mjs';
+import {mealBreakdown,aiMealSample,aiMealPreview,bindMealPreview} from './meal-recall.mjs';
 import { invokeAiWithDeadline } from "./ai-request.mjs";
 import { mountLongTrend } from './coach-long-trend.mjs';
 import { summarizeDailyMap } from './activity-dedupe.js';
-import { completeMealField, summarizeCoachCoverage, renderCoachCoverage } from './daily-insight-v80.mjs';
+import { summarizeCoachCoverage, renderCoachCoverage } from './daily-insight-v80.mjs';
 // Batch 3: read-only, Taiwan-local wellness insights. No database writes.
 import { calculateNutrition, renderNutritionBasis } from './nutrition.js';
 const tw = (d=new Date()) => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
 const add=(day,n)=>new Date(Date.parse(day+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const range=(day,n=1)=>[new Date(day+'T00:00:00+08:00').toISOString(),new Date(add(day,n)+'T00:00:00+08:00').toISOString()];
-const num=x=>Number.isFinite(Number(x))?Number(x):0;
 const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c]));
 async function fetchAll(q){const out=[];for(let p=0;p<12;p++){const {data,error}=await q.range(p*500,p*500+499);if(error)throw error;out.push(...(data||[]));if((data||[]).length<500)return out;}throw Error('紀錄量超過本頁讀取上限');}
 const actual=m=>m.filter(x=>x.source!=='planned');
-function totals(meals){const t={calories:0,protein:0,carbs:0,fat:0};for(const m of meals)for(const x of m.meal_items||[]){t.calories+=num(x.calories);t.protein+=num(x.protein_g);t.carbs+=num(x.carbs_g);t.fat+=num(x.fat_g);}return t;}
 async function mealsBetween(db,uid,start,days){const [a,b]=range(start,days);return actual(await fetchAll(db.from('meals').select('meal_type,source,eaten_at,meal_items(food_name,quantity,calories,protein_g,carbs_g,fat_g)').eq('user_id',uid).gte('eaten_at',a).lt('eaten_at',b).order('eaten_at',{ascending:false}).order('id',{ascending:false})));}
 function summarizeCoachWeights(logs, start, split, end) {
   const latestByDay = new Map();
@@ -65,12 +63,11 @@ function summarizeActivities(activities) {
   return {entries:workoutRows.length,minutes:days.reduce((sum,d)=>sum+d.minutes,0),caloriesPartial:knownCalories.reduce((sum,v)=>sum+v,0),calories:days.length&&knownCalories.length===days.length?knownCalories.reduce((sum,v)=>sum+v,0):null,steps:stepTotals.length?stepTotals.reduce((sum,v)=>sum+v,0):null};
 }
 
-function makeReviewSnapshot(weightTrend, meals, activities) {
-  const items = meals.flatMap(meal => meal.meal_items || []);
-  const daysWithMeals = new Set(meals.map(meal => tw(meal.eaten_at))).size;
-  const caloriesComplete = completeMealField(meals,"calories");
-  const proteinComplete = completeMealField(meals,"protein_g");
-  const mealTotals = totals(meals);
+function makeReviewSnapshot(weightTrend, week, activities) {
+  // The API has a single daysWithMeals denominator. Do not present a
+  // partial average to the model as if all logged days were included.
+  const daysWithMeals=week?.mealDays||0;
+  const average=metric=>daysWithMeals&&metric.days===daysWithMeals?Math.round(metric.average):null;
   const activitySummary = summarizeActivities(activities);
   const recentWeight = weightTrend?.recent;
   return {
@@ -78,8 +75,8 @@ function makeReviewSnapshot(weightTrend, meals, activities) {
       ? Number(recentWeight.average.toFixed(2)) : null,
     weightDays: recentWeight?.days || 0,
     daysWithMeals,
-    averageCaloriesOnLoggedDays: caloriesComplete && daysWithMeals ? Math.round(mealTotals.calories / daysWithMeals) : null,
-    averageProteinOnLoggedDaysG: proteinComplete && daysWithMeals ? Math.round(mealTotals.protein / daysWithMeals) : null,
+    averageCaloriesOnLoggedDays: average(week?.summary.calories),
+    averageProteinOnLoggedDaysG: average(week?.summary.protein),
     activityEntries: activitySummary.entries,
     activityMinutes: activitySummary.minutes,
     recordedActivityCalories: activitySummary.calories === null ? null : Math.round(activitySummary.calories),
@@ -215,9 +212,10 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
   const historyUnavailable = plansResult.status === "rejected" || Boolean(plansResult.value?.error);
   const savedPlans = historyUnavailable ? [] : plansResult.value.data || [];
   const currentPlan = savedPlans.find(item => item.week_start === currentWeekStart) || null;
+  const week=mealResult.status==='fulfilled'?coachWeek(mealResult.value,end):null;
   const currentReviewSnapshot = makeReviewSnapshot(
     weightResult.status === "fulfilled" ? weightResult.value : null,
-    mealResult.status === "fulfilled" ? mealResult.value : [],
+    week,
     activityResult.status === "fulfilled" ? activityResult.value : []
   );
   const goal = calculateNutrition({ ...profile, _weightTrend: weightResult.value }, weight?.weight_kg, end);
@@ -225,7 +223,6 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
   const weightSummary = weightResult.status === "fulfilled"
     ? renderCoachTrend(weightResult.value, goal, start, split, end)
     : unavailable;
-  const week=mealResult.status==='fulfilled'?coachWeek(mealResult.value,end):null;
   const recordsSummary=renderCoachRecords(week,activityResult.status==='fulfilled'?activityResult.value:null,goal);
   const plan = goal.ready
     ? renderNutritionBasis(goal) + goal.warnings.map(warning => `<p class="muted">${safe(warning)}</p>`).join("")
@@ -245,6 +242,10 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
     ? `<p class="muted">本週已保存建議 · 最近更新 ${safe(planGeneratedLabel(currentPlan.generated_at))}</p>${renderAiPlan(currentPlan.plan || {})}`
     : '<p class="muted">尚未產生本週建議。</p>';
   const mealSample=aiMealSample(mealResult.status==='fulfilled'?mealResult.value:[]);
+  const missingMetrics=week?['calories','protein'].filter(key=>week.summary[key].days<week.mealDays)
+    .map(key=>key==='calories'?'熱量':'蛋白質'):[];
+  const incomplete=week?.daily.filter(row=>row.meals&&(row.calories==null||row.protein==null)).reverse()||[];
+
   anchor.innerHTML = `${document.getElementById("coachGoalPreview") ? "" : `<h3>目前營養估算</h3>${plan}`}
     ${renderCoachCoverage(coverage)}
     ${mealResult.status==='fulfilled'?mealBreakdown(mealResult.value,split,end,true):''}
@@ -252,7 +253,9 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
     <h3>近 7 天飲食與活動</h3>${recordsSummary}
     <section class="coach-ai">
       <h3>AI 個人化策略</h3>
-      <p class="muted">按下產生後，會傳送年齡、體重、目標、近兩週體重平均、近一週活動與飲食摘要及最多 10 筆已吃餐點給 Google Gemini。每餐最多 6 項，不含照片與備註。建議及週摘要會存到你的 Supabase 帳號。</p>
+      <p class="muted">按下產生後，會傳送年齡、體重、目標、近兩週體重平均、近一週活動與飲食摘要及勾選的餐點明細（最多 10 筆）給 Google Gemini。每餐最多 6 項，不含照片與備註。建議及週摘要會存到你的 Supabase 帳號。</p>
+      ${missingMetrics.length?`<div class="coach-repair"><p>${missingMetrics.join('、')}有缺值，本次不提供該項週平均給 AI。</p>
+        ${incomplete.map(row=>`<button type="button" data-coach-day="${row.day}" data-review-missing>${row.day.slice(5).replace('-','/')} 補填 ›</button>`).join('')}</div>`:''}
       ${mealResult.status==='fulfilled'?aiMealPreview(mealSample):''}
       ${goal.ready && coverage.ready && !historyUnavailable
         ? `<button type="button" id="generateAiPlan">${currentPlan ? "重新產生本週建議" : "產生本週建議"}</button>`
@@ -261,9 +264,10 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
       <div id="aiPlanHistory">${savedPlanHistory}</div>
     </section>`;
 
+  const sharing=bindMealPreview(anchor,mealSample);
   bindSources(anchor,openDay);
   for(const button of anchor.querySelectorAll('[data-coach-day]')){
-    button.onclick=()=>openDay?.(button.dataset.coachDay);
+    button.onclick=()=>openDay?.(button.dataset.coachDay,button.hasAttribute('data-review-missing'));
   }
   const longTrendHost = document.createElement("div");
   const aiSection = anchor.querySelector(".coach-ai");
@@ -272,17 +276,14 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
   const aiOutput = anchor.querySelector("#aiPlanOutput");
   if (aiButton && aiOutput) {
     aiButton.onclick = async () => {
+      if(tw()!==end){aiOutput.textContent='日期已變更，請重新開啟 Coach 後再產生建議。';return;}
       const priorOutput=aiOutput.innerHTML;
+      sharing.lock(true);
       aiButton.disabled = true;
       aiOutput.innerHTML = '<p class="muted">正在整理你的階段與紀錄……</p>';
       try {
-        const meals = mealResult.status === "fulfilled" ? mealResult.value : [];
-        const activities = activityResult.status === "fulfilled" ? activityResult.value : [];
-        const activitySummary = summarizeActivities(activities);
-        const daysWithMeals = new Set(meals.map(meal => tw(meal.eaten_at))).size;
-        const mealItems = meals.flatMap(meal => meal.meal_items || []);
-        const caloriesComplete = completeMealField(meals,"calories");
-        const proteinComplete = completeMealField(meals,"protein_g");
+        const {daysWithMeals,averageCaloriesOnLoggedDays,averageProteinOnLoggedDaysG,
+          activityEntries,activityMinutes,recordedActivityCalories}=currentReviewSnapshot;
         const weightTrend = weightResult.status === "fulfilled" ? weightResult.value : { recent: {}, previous: {} };
         const context = {
           currentWeightKg: goal.currentWeight,
@@ -308,19 +309,17 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
             recentDays: weightTrend.recent?.days || 0
           },
           recentRecords: {
-            daysWithMeals,
-            averageCaloriesOnLoggedDays: caloriesComplete && daysWithMeals ? Math.round(totals(meals).calories / daysWithMeals) : null,
-            averageProteinOnLoggedDaysG: proteinComplete && daysWithMeals ? Math.round(totals(meals).protein / daysWithMeals) : null,
-            activityEntries: activitySummary.entries,
-            activityMinutes: activitySummary.minutes,
-            recordedActivityCalories: activitySummary.calories === null ? null : Math.round(activitySummary.calories),
-            recentMeals: mealSample
+            daysWithMeals,averageCaloriesOnLoggedDays,averageProteinOnLoggedDaysG,
+            activityEntries,activityMinutes,recordedActivityCalories,
+            recentMeals: sharing.selected()
           }
         };
         const { data } = await invokeAiWithDeadline(db, "personalized-weight-plan", { context }, { timeoutMs:50000, isCurrent:() => aiButton.isConnected, uid });
         if (!data?.success || !data?.plan) throw new Error(data?.error || "AI 暫時無法產生建議，請稍後再試。");
         const verified = await db.auth.getUser();
-        if (!aiButton.isConnected || verified.error || verified.data?.user?.id !== uid) return;
+        if(!aiButton.isConnected||coachReads.get(anchor)!==read)return;
+        if(verified.error||verified.data?.user?.id!==uid)throw Error('無法確認登入狀態，未儲存建議。');
+        if(tw()!==end)throw Error('日期已變更，未覆蓋原建議。請重新開啟 Coach。');
         const generatedAt = new Date().toISOString();
         const { error: saveError } = await db.from("coach_weekly_plans").upsert({
           user_id: uid,
@@ -336,6 +335,7 @@ export async function renderCoachGuidance(db, uid, profile, weight, openDay) {
       } catch (error) {
         if(aiButton.isConnected)aiOutput.innerHTML = `<p class="muted" role="status">${safe(error.message || "AI 暫時無法產生建議，請稍後再試。")}</p>${priorOutput}`;
       } finally {
+        sharing.lock(false);
         aiButton.disabled = false;
       }
     };

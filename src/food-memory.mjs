@@ -170,19 +170,27 @@ export function rankPersonalFoods(entries,query='',mealType='',filter='all',limi
 
 // Only compare a clearly identified item. Do not convert bites to bowls,
 // infer the weight of a dumpling, or silently rescale the model's output.
-export function portionReminder(text,items){
+export function portionChecks(text,items){
  const result=new Map();
- const parts=String(text||'').split(/[，,、；;\n+＋]+/);
- for(const part of parts){
-  const ref=manualFood(part);
-  if(ref.food_name===part.trim())continue;
-  const same=items.filter(item=>normalizeFood(item.food_name)===normalizeFood(ref.food_name));
+ const parts=String(text||'').split(/[，,、；;\n+＋]+/).filter(p=>p.trim());
+ const refs=parts.map(part=>manualFood(part));
+ const independent=!/分食|共吃|平分|分成|每人|剩下|剩餘|合計|總共|全部|一起|各吃|[一兩二三四五六七八九十0-9]人/.test(text);
+ for(const [index,ref] of refs.entries()){
+  if(ref.food_name===parts[index].trim())continue;
+  const name=normalizeFood(ref.food_name);
+  if(refs.filter(r=>normalizeFood(r.food_name)===name).length!==1)continue;
+  const same=items.filter(item=>normalizeFood(item.food_name)===name);
   if(same.length!==1)continue;
   const item=same[0],expected=parseFoodPortion(ref.quantity),got=parseFoodPortion(item.quantity);
-  if(got&&expected.unit===got.unit&&Math.abs(got.count-expected.count)<.00001)continue;
-  result.set(item,'你填的是 '+ref.quantity+'，AI '+(item.quantity?'估為 '+item.quantity:'未標示份量')+'。請核對後再儲存。');
+  if(!expected||got&&expected.unit===got.unit&&Math.abs(got.count-expected.count)<.00001)continue;
+  const message='你填的是 '+ref.quantity+'，AI '+(item.quantity?'估為 '+item.quantity:'未標示份量')+'。';
+  const canScale=independent&&got&&expected.unit===got.unit&&expected.count/got.count<=20&&expected.count/got.count>=.001;
+  result.set(item,{message:message+(canScale?'':'請核對後再儲存。'),quantity:canScale?ref.quantity:null});
  }
  return result;
+}
+export function portionReminder(text,items){
+ return new Map([...portionChecks(text,items)].map(([item,check])=>[item,check.message]));
 }
 
 // For a mixed manual entry, every fragment must name its own explicit portion.

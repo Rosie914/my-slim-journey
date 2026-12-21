@@ -68,22 +68,59 @@ export function mealBreakdown(rows,start,end,coach=false){
   return `<details class="meal-patterns"><summary>餐別分析${coach&&gaps.length?' · '+gaps.length+' 天可補登':''}</summary>
      <small>${md(start)} – ${md(shift(end,-1))}</small>${table}
      ${top.length?'<p>常吃食物</p><div class="recall-frequent">'+top.map(f=>'<span>'+escape(f.name)+' · '+f.days+' 天</span>').join('')+'</div>':''}
-     ${coach&&gaps.length?'<p>點日期查看或補登</p><div class="recall-gaps">'+gaps.map(g=>'<button type="button" data-coach-day="'+g.date+'">'+md(g.date)+' '+g.reason+'</button>').join('')+'</div>':''}
+     ${coach&&gaps.length?'<p>點日期查看或補登</p><div class="recall-gaps">'+gaps.map(g=>'<button type="button" data-coach-day="'+g.date+'" '+(g.reason==='營養待補'?'data-review-missing':'')+' >'+md(g.date)+' '+g.reason+'</button>').join('')+'</div>':''}
    </details>`;
 }
+// Spread the ten examples across logged dates before taking second meals.
+// Ties favor underrepresented meal types, then the newest record.
 export function aiMealSample(meals){
-  return meals.filter(m=>m.source!=='planned'&&dated(m)).slice(0,10).map(m=>({
-    date:dated(m),mealType:m.meal_type,items:(m.meal_items||[]).slice(0,6).map(i=>({
+  const rows=meals.filter(m=>m.source!=='planned'&&dated(m)&&m.meal_items?.some(i=>norm(i?.food_name)))
+    .sort((a,b)=>Date.parse(b.eaten_at)-Date.parse(a.eaten_at))
+    .map(m=>({date:dated(m),mealType:Object.hasOwn(types,m.meal_type)?m.meal_type:'other',meal:m}));
+  const days=new Map(),slots=new Map(),selected=[];
+  const score=row=>(days.get(row.date)||0)*11+(slots.get(row.mealType)||0);
+  while(rows.length&&selected.length<10){
+    let best=0;
+    for(let i=1;i<rows.length;i++)if(score(rows[i])<score(rows[best]))best=i;
+    const [row]=rows.splice(best,1);
+    days.set(row.date,(days.get(row.date)||0)+1);
+    slots.set(row.mealType,(slots.get(row.mealType)||0)+1);
+    selected.push(row);
+  }
+  return selected.sort((a,b)=>Date.parse(b.meal.eaten_at)-Date.parse(a.meal.eaten_at))
+    .map(({date,mealType,meal})=>({date,mealType,items:meal.meal_items.filter(i=>norm(i?.food_name)).slice(0,6).map(i=>({
       name:String(i.food_name||'').slice(0,48),quantity:String(i.quantity||'').slice(0,24),
       calories:known(i.calories)?Number(i.calories):null,proteinG:known(i.protein_g)?Number(i.protein_g):null
-    }))
-  }));
+    }))}));
 }
 export function aiMealPreview(meals){
-  if(!meals.length)return '<p class="muted">這次沒有已吃餐點可供參考。</p>';
-  return `<details class="meal-patterns ai-food-preview"><summary>查看這次會送出的 ${meals.length} 筆餐點</summary>
-  ${meals.map(m=>`<section><b>${md(m.date)} · ${escape(types[m.mealType]||'其他')}</b>
-     ${m.items.map(i=>`<p>${escape(i.name)} ${escape(i.quantity)}<small>${amount(i.calories,' kcal')} · 蛋白質 ${amount(i.proteinG,' g')}</small></p>`).join('')}</section>`).join('')}</details>`;
+  if(!meals.length)return '<p class="muted">這次沒有可供參考的餐點明細。</p>';
+  return `<details class="meal-patterns ai-food-preview"><summary>選擇餐點明細 <span data-sample-count>${meals.length} / ${meals.length}</span></summary>
+    <p>優先選取不同日期與餐別。未勾選的餐點仍列入週統計，本次不傳明細。</p>
+    <button type="button" data-sample-toggle>取消全選</button>
+    ${meals.map((m,i)=>`<label class="coach-sample"><input type="checkbox" data-sample="${i}" checked>
+     <span><b>${md(m.date)} · ${escape(types[m.mealType]||'其他')}</b>
+     ${m.items.map(item=>`<span>${escape(item.name)} ${escape(item.quantity)}<small>${amount(item.calories,' kcal')} · 蛋白質 ${amount(item.proteinG,' g')}</small></span>`).join('')}</span></label>`).join('')}</details>`;
+}
+export function bindMealPreview(anchor,meals){
+  const panel=anchor.querySelector('.ai-food-preview');
+  const inputs=Array.from(panel?.querySelectorAll('[data-sample]')||[]);
+  const toggle=panel?.querySelector('[data-sample-toggle]');
+  const selected=()=>meals.filter((_,i)=>inputs[i]?.checked);
+  if(toggle){
+    function refresh(){
+      const count=selected().length;
+      panel.querySelector('[data-sample-count]').textContent=count+' / '+meals.length;
+      toggle.textContent=count?'取消全選':'全選餐點';
+    }
+    panel.onchange=refresh;
+    toggle.onclick=()=>{
+      const all=!selected().length;
+      for(const input of inputs)input.checked=all;
+      refresh();
+    };
+  }
+  return {selected,lock(value){for(const el of [...inputs,toggle])if(el)el.disabled=value;}};
 }
 export function filterHistory(rows,query,type='',state=''){
   const tokens=String(query).normalize('NFKC').trim().split(/[\s、,，+]+/).map(norm).filter(Boolean);
