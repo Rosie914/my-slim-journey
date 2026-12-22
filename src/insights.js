@@ -247,7 +247,7 @@ export function renderReportInsights(db,uid,profile={},latestWeight=null,openDay
   try{
    const from=bounds(chosen.prior)[0],to=bounds(chosen.end)[0];
    const [meals,weights,activities]=await Promise.all([
-    all(db.from('meals').select('id,meal_type,source,eaten_at,meal_items(food_name,calories,protein_g,carbs_g,fat_g)').eq('user_id',uid).gte('eaten_at',from).lt('eaten_at',to).order('id')),
+    all(db.from('meals').select('id,meal_type,source,eaten_at,meal_items(food_name,quantity,calories,protein_g,carbs_g,fat_g)').eq('user_id',uid).gte('eaten_at',from).lt('eaten_at',to).order('id')),
     all(db.from('weight_logs').select('id,weight_kg,body_fat_pct,logged_at').eq('user_id',uid).gte('logged_at',from).lt('logged_at',to).order('id')),
     all(db.from('activity_logs').select('id,activity_type,logged_at,duration_minutes,steps,calories_burned,resting_calories,total_calories,created_at,notes').eq('user_id',uid).gte('logged_at',from).lt('logged_at',to).order('id'))
    ]);

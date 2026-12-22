@@ -405,3 +405,8 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app #mealDiary #diaryPending p{margin:0;padding:4px 0 12px;color:inherit;line-height:1.6;font-size:13px}
 
 #app #mealDiary #diaryRefresh[hidden]{display:none}
+
+#app .meal-patterns .recall-frequent{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+#app .meal-patterns .recall-frequent span{display:block;background:var(--journey-sage);color:var(--journey-sage-ink);padding:9px 12px;line-height:1.5;font-weight:650}
+#app .meal-patterns .recall-frequent span small{display:block;margin-top:3px;color:inherit;font-size:13px;font-weight:400}
+#app #diaryDialog [data-food-compare]>summary{overflow-wrap:anywhere;min-height:44px}

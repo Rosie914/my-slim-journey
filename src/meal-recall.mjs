@@ -1,3 +1,4 @@
+import {parseFoodPortion} from './food-memory.mjs';
 import {dayTW,shift} from './period-report.mjs';
 
 const types={breakfast:'早餐',lunch:'午餐',dinner:'晚餐',snack:'點心',other:'其他'};
@@ -23,6 +24,21 @@ const amount=(v,u)=>v===null?'—':fmt.format(v)+u;
 
 // Count each calendar date once per meal type. Sum split records first and
 // calculate each average only across dates with all values for that nutrient.
+// Combine split entries for the same food and meal slot on a Taipei date.
+// Unknown quantities and mixed units cannot establish a usual serving.
+function usualServing(slots){
+  const counts=new Map();
+  for(const row of slots.values()){
+    if(!row.valid)continue;
+    const count=Number(row.count.toFixed(4));
+    if(!count)continue;
+    const label=types[row.type]+' · '+count+' '+row.unit;
+    counts.set(label,(counts.get(label)||0)+1);
+  }
+  const ranked=[...counts].sort((a,b)=>b[1]-a[1]);
+  if(!ranked.length||ranked[0][1]<2||ranked[0][1]===ranked[1]?.[1])return null;
+  return {label:ranked[0][0],days:ranked[0][1]};
+}
 export function mealPatterns(rows,start,end){
   const groups=new Map(),foods=new Map(),byDay=new Map();
   for(const meal of rows){
@@ -37,8 +53,14 @@ export function mealPatterns(rows,start,end){
     for(const food of meal.meal_items||[]){
       const name=String(food.food_name||'').trim(),key=JSON.stringify([norm(food.brand),norm(name)]);
       if(!name)continue;
-      if(!foods.has(key))foods.set(key,{name,dates:new Set()});
-      foods.get(key).dates.add(date);
+      if(!foods.has(key))foods.set(key,{name,dates:new Set(),slots:new Map()});
+      const record=foods.get(key),slot=date+':'+type;
+      record.dates.add(date);
+      const portion=parseFoodPortion(food.quantity);
+      if(!record.slots.has(slot))record.slots.set(slot,{type,unit:portion?.unit,count:0,valid:true});
+      const row=record.slots.get(slot);
+      if(!portion||portion.unit!==row.unit)row.valid=false;
+      else row.count+=portion.count;
     }
   }
   const gaps=[];
@@ -55,7 +77,10 @@ export function mealPatterns(rows,start,end){
     }
     return {type,days:days.length,calories:metric('calories'),protein:metric('protein_g')};
   });
-  const top=[...foods.values()].filter(f=>f.dates.size>1).sort((a,b)=>b.dates.size-a.dates.size).slice(0,3).map(f=>({name:f.name,days:f.dates.size}));
+  const top=[...foods.values()].filter(f=>f.dates.size>1).sort((a,b)=>b.dates.size-a.dates.size).slice(0,3).map(f=>{
+    const serving=usualServing(f.slots);
+    return {name:f.name,days:f.dates.size,...(serving?{serving}:{})};
+  });
   return {breakdown,top,gaps};
 }
 export function mealBreakdown(rows,start,end,coach=false){
@@ -67,7 +92,8 @@ export function mealBreakdown(rows,start,end,coach=false){
     <p>同一天分開記的同餐會合計。各項平均只算已吃且數值齊全的日期。</p>`:'';
   return `<details class="meal-patterns"><summary>餐別分析${coach&&gaps.length?' · '+gaps.length+' 天可補登':''}</summary>
      <small>${md(start)} – ${md(shift(end,-1))}</small>${table}
-     ${top.length?'<p>常吃食物</p><div class="recall-frequent">'+top.map(f=>'<span>'+escape(f.name)+' · '+f.days+' 天</span>').join('')+'</div>':''}
+     ${top.length?'<p>常吃食物</p><div class="recall-frequent">'+top.map(f=>'<span>'+escape(f.name)+' · '+f.days+' 天'+
+       (f.serving?'<small>常見份量 · '+escape(f.serving.label)+'（'+f.serving.days+' 天）</small>':'')+'</span>').join('')+'</div>':''}
      ${coach&&gaps.length?'<p>點日期查看或補登</p><div class="recall-gaps">'+gaps.map(g=>'<button type="button" data-coach-day="'+g.date+'" '+(g.reason==='營養待補'?'data-review-missing':'')+' >'+md(g.date)+' '+g.reason+'</button>').join('')+'</div>':''}
    </details>`;
 }

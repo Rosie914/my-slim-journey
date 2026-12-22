@@ -17,7 +17,7 @@ export function matchesForEstimate(base,personal,controls={}){
     const ref=parseFoodPortion(controls['base-count']+controls.unit);
     if(!ref||ref.unit!==portion.unit||Math.abs(ref.count-portion.count)>1e-6)return [];
   }
-  const seen=new Set(),rows=[];
+  const best=new Map();
   for(const entry of personal){
     const ref=entry.item;
     if(!ref||!sources.has(ref.nutrition_source))continue;
@@ -31,12 +31,15 @@ export function matchesForEstimate(base,personal,controls={}){
     for(const k of fields)item[k]=valid(ref[k])?Math.round(+ref[k]*factor*100)/100:null;
     if(reviewNutrition(item).length||CORE.every(k=>valid(base[k])&&item[k]===Number(base[k])))continue;
     const id=JSON.stringify(fields.map(k=>item[k]));
-    if(seen.has(id))continue;
-    seen.add(id);
-    rows.push({item,label:entry.label||'我的紀錄',basis:ref.quantity});
-    if(rows.length===3)break;
+    const days=Number(entry.recordDays)||0;
+    const favorite=!!entry.favorite||ref.nutrition_source==='favorite';
+    const prior=best.get(id);
+    if(!prior || Number(favorite)>Number(prior.favorite) || (favorite===prior.favorite&&days>prior.days)){
+      best.set(id,{item,label:entry.label||'我的紀錄',basis:ref.quantity,days,favorite});
+    }
   }
-  return rows;
+  // Rank before limiting. Keep original recency order when evidence ties.
+  return [...best.values()].sort((a,b)=>Number(b.favorite)-Number(a.favorite)||b.days-a.days).slice(0,3);
 }
 
 export function repeatedEstimates(items){
@@ -57,7 +60,14 @@ export function drawComparison(host,current,options,project,choose){
   host.replaceChildren();
   if(!options.length)return;
   const element=(tag,text)=>{const node=document.createElement(tag);node.textContent=text;return node};
-  const header=element('summary','對照我的紀錄 · '+options.length+' 筆');
+  const projected=options.map(entry=>project(entry.item));
+  const delta=value=>{
+    if(!valid(current.calories)||!valid(value.calories))return '';
+    const diff=Math.round((value.calories-current.calories)*10)/10;
+    return diff===0?'熱量相同':'比 AI '+(diff>0?'多 ':'少 ')+show(Math.abs(diff))+' kcal';
+  };
+  const hint=options.length===1?delta(projected[0]):'';
+  const header=element('summary','對照我的紀錄 · '+(hint||options.length+' 筆'));
   host.append(header,element('p','按這次的「'+current.quantity+'」比較，請先確認大小與做法。'));
   const line=(label,value)=>{
     const row=document.createElement('div');
@@ -65,8 +75,11 @@ export function drawComparison(host,current,options,project,choose){
     host.append(row);return row;
   };
   line('AI 估算',current);
-  for(const entry of options){
-    const row=line(entry.label+' · 原 '+entry.basis,project(entry.item));
+  for(const [index,entry] of options.entries()){
+    const value=projected[index];
+    const row=line(entry.label+' · 原 '+entry.basis,value);
+    const detail=[entry.days>1?'已記錄 '+entry.days+' 天':'',delta(value)].filter(Boolean).join(' · ');
+    if(detail)row.append(element('small',detail));
     const button=element('button','套用這筆營養');
     button.type='button';
     button.dataset.useReference='';
