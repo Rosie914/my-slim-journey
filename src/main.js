@@ -140,6 +140,18 @@ function saveCurrentTab(tab) {
 
 let currentUser = null;
 let appRenderGeneration = 0;
+let diaryWarmed = false;
+function prepareDiary() {
+  if (diaryWarmed || navigator.onLine === false || navigator.connection?.saveData) return;
+  diaryWarmed = true;
+  const warm = () => {
+    if (!currentUser || navigator.onLine === false) {diaryWarmed = false; return;}
+    // Only fetch app code, never meals or user data, while Home is idle.
+    void loadPageModules("meals").catch(() => {diaryWarmed = false;});
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(warm, {timeout:2000});
+  else setTimeout(warm, 600);
+}
 // Keep CSS order unchanged. Vite creates separate JS chunks for features that
 // are not needed for the initial Home view. Concurrent visits share imports.
 function loadPageModules(tab) {
@@ -1135,15 +1147,21 @@ async function showApp() {
   let homeDeficitDate = null;
 
   try {
-    const [nextProfile, nextStages, nextWeight, modules] = await startupDeadline(Promise.all([
-      loadProfile(renderUserId), loadStages(renderUserId), loadLatestWeight(renderUserId), loadPageModules(renderTab)
-    ]), 10000, "基本資料載入逾時");
-    if (!renderIsCurrent()) return;
-    // Commit as a single snapshot. Older responses never mutate shared state.
-    profile = nextProfile;
-    stages = nextStages;
-    latestWeight = nextWeight;
-    pageModules = modules;
+    // Render the diary immediately. The target is optional and uses the
+    // selected day's weight, so no latest-weight round trip is needed here.
+    if (renderTab === "meals") {
+      pageModules = await startupDeadline(loadPageModules(renderTab), 10000, "飲食頁載入逾時");
+      if (!renderIsCurrent()) return;
+    } else {
+      const [nextProfile, nextStages, nextWeight, modules] = await startupDeadline(Promise.all([
+        loadProfile(renderUserId), loadStages(renderUserId), loadLatestWeight(renderUserId), loadPageModules(renderTab)
+      ]), 10000, "基本資料載入逾時");
+      if (!renderIsCurrent()) return;
+      profile = nextProfile;
+      stages = nextStages;
+      latestWeight = nextWeight;
+      pageModules = modules;
+    }
 
     if (currentTab === "coach") {
       coachWeightTrend = await startupDeadline(loadNutritionTrend(supabase, currentUser.id, homeDate.format(new Date())), 10000, "趨勢載入逾時").catch(() => null);
@@ -1313,6 +1331,7 @@ async function showApp() {
     }
   }
 
+  if (pageReady && currentTab === "home") prepareDiary();
   if (pageReady && currentTab === "home" && homeDeficitDate) void mountHomeDeficit(supabase, currentUser.id, homeDeficitGoal, homeDeficitDate);
   if (pageReady && currentTab === "home") mountDailyQuickActions({
     db: supabase, uid: currentUser.id, selectedDate: overviewDate ?? homeDate.format(new Date()),
@@ -1840,14 +1859,20 @@ async function showApp() {
   }
 
   if (pageReady && currentTab === "meals") {
+    let planRequest = null;
     const goal = async selected => {
+      if (navigator.onLine === false) return {unavailable:true};
+      // Share the profile snapshot only within this diary and retry failed reads.
+      planRequest ??= startupDeadline(Promise.all([loadProfile(analyticsUser), loadStages(analyticsUser)]), 10000, "飲食設定讀取逾時")
+        .catch(error => {planRequest = null; throw error;});
       const today = homeDate.format(new Date());
       const reference = selected > today ? today : selected;
-      const [weightTrend, weight] = await startupDeadline(Promise.all([
+      const [[diaryProfile, diaryStages], weightTrend, weight] = await startupDeadline(Promise.all([
+        planRequest,
         loadNutritionTrend(supabase, analyticsUser, reference).catch(() => null),
         loadWeightAsOfDate(analyticsUser, reference)
       ]), 10000, "目標讀取逾時");
-      return calculateNutrition({ ...nutritionProfile, _weightTrend: weightTrend }, weight, reference);
+      return calculateNutrition({ ...diaryProfile, _stages: diaryStages, _weightTrend: weightTrend }, weight, reference);
     };
     const diaryRoot = app.querySelector("#mealDiary");
     if (diaryRoot) diaryRoot.dataset.msjSelectedDate = diarySelection || homeDate.format(new Date());

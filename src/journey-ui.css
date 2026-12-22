@@ -394,3 +394,14 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
  #app .coach-jumps svg{width:16px;height:16px}
  #app #anCoach>:is(.coach-deficit,.coach-ai,.msj-coach-additional){padding-inline:11px}
 }
+
+/* Pending meals stay separate from confirmed daily totals. */
+#app #mealDiary #diaryPending{background:var(--journey-amber);color:var(--journey-amber-ink);margin:0 0 12px;border-radius:var(--control-radius);padding-inline:12px;font-size:14px}
+#app #mealDiary #diaryPending[hidden]{display:none}
+#app #mealDiary #diaryPending summary{cursor:pointer;min-height:44px;line-height:1.45;padding:12px 0;font-weight:650}
+#app #mealDiary #diaryPending ul{list-style:none;margin:0;padding:0;max-height:34vh;overflow:auto;overscroll-behavior:contain}
+#app #mealDiary #diaryPending li{display:grid;gap:3px;padding:10px 0;line-height:1.5;border-top:1px solid #70553a30;color:var(--journey-ink);overflow-wrap:anywhere}
+#app #mealDiary #diaryPending strong{font-size:13px;color:var(--journey-amber-ink)}
+#app #mealDiary #diaryPending p{margin:0;padding:4px 0 12px;color:inherit;line-height:1.6;font-size:13px}
+
+#app #mealDiary #diaryRefresh[hidden]{display:none}

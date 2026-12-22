@@ -1,3 +1,4 @@
+import {mealPrefix,readOutbox,syncOutbox} from './meal-outbox.mjs';
 import {dateToolbar,paintDateToolbar} from './date-toolbar.mjs';
 import {priorFoods,waitingMeals,lunchAfter,carryEntry,carryPanel,repeatedIndexes} from './meal-carry.mjs';
 import {mountMealAdjust,editSource} from './meal-adjust.mjs';
@@ -329,6 +330,11 @@ export function renderMealSuite() {
         <div><h2 id="diarySummaryTitle">當日飲食</h2><small id="diaryReadAt" role="status"></small></div>
         <div class="diary-day-actions"><button type="button" id="diaryRefresh">更新</button><button type="button" id="diaryAdd" aria-label="新增飲食">＋ 新增</button></div>
       </div>
+      <details id="diaryPending" hidden>
+        <summary aria-live="polite"></summary>
+        <ul></ul>
+        <p>連線後開啟飲食頁會自動同步，無須重複新增。</p>
+      </details>
       <p id="diaryMessage" class="diary-note" role="status" hidden></p>
       <button type="button" id="diaryDrafts" hidden></button>
       <div class="meal-shortcuts"><button type="button" id="diaryHistory">找餐點</button><button type="button" id="diaryBin">最近刪除</button></div>
@@ -453,6 +459,7 @@ export function initMealSuite(db, uid, config = {}) {
 
   async function loadMarkers() {
     const version = ++markerRequest;
+    if(navigator.onLine===false){markerStatus='離線中，月曆尚未更新';drawCalendar();return;}
     if(!markers.size)markerStatus='讀取月曆中…';
     const visibleMonth = month;
     try {
@@ -639,19 +646,30 @@ export function initMealSuite(db, uid, config = {}) {
   let lastRead=0,readIssue='',refreshing=false,dayLoading=false;
   function readStatus(){
     if(!diary.isConnected)return;
-    let pending=0;
-    try{pending=mealOutboxJobs().reduce((n,job)=>n+job.meals.length,0);}catch{readIssue='無法讀取本機待同步紀錄';}
+    const pending=paintOutbox();
+    if(pending===null)readIssue='無法讀取本機待同步紀錄';
     const offline=navigator.onLine===false;
     const stamp=lastRead?'雲端讀取 '+timeFormatter.format(new Date(lastRead)):'';
-    const queued=pending?pending+' 筆待同步':'';
-    get('diaryReadAt').textContent=[offline?'離線':readIssue||stamp,queued].filter(Boolean).join(' · ');
+    get('diaryReadAt').textContent=pending===null?readIssue:offline?(pending?'離線 · 已存本機':'離線 · 可手動新增'):readIssue||stamp;
     const button=get('diaryRefresh');
+    button.hidden=offline;
     button.textContent=mealSyncRunning?'同步中…':refreshing?'更新中…':pending?'重試同步':'更新';
-    button.disabled=mealSyncRunning||refreshing||dayLoading;
+    button.disabled=offline||mealSyncRunning||refreshing||dayLoading;
   }
   async function loadDay(quiet=false) {
     const version = ++dateRequest;
     const date = selected, goalVersion=++goalRequest;
+    if(navigator.onLine===false){
+      if(!quiet){
+        meals=[];currentGoal=null;lastRead=0;readIssue='';dayLoading=false;
+        get('diaryBatchBar').hidden=true;
+        get('diarySummaryTitle').textContent=future(date)?'預計飲食':'當日飲食';
+        get('diarySummary').replaceChildren();
+        get('diaryCopyYesterday').hidden=true;
+        get('diaryMeals').innerHTML='<p class="diary-note" data-cloud-paused>連線後會顯示當日雲端紀錄。</p>';
+      }
+      readStatus();return;
+    }
     const target=config.goal?Promise.resolve()
       .then(()=>typeof config.goal==='function'?config.goal(date):config.goal)
       .catch(()=>({unavailable:true})):null;
@@ -670,7 +688,7 @@ export function initMealSuite(db, uid, config = {}) {
       if (version !== dateRequest || !diary.isConnected) return;
       if(quiet&&(busy||dialog.open))return;
       const next=future(date)?rows.filter(meal=>meal.source==='planned'):rows;
-      const unchanged=quiet&&JSON.stringify(meals)===JSON.stringify(next)&&!get('diaryMeals').querySelector('[data-retry]');
+      const unchanged=quiet&&JSON.stringify(meals)===JSON.stringify(next)&&!get('diaryMeals').querySelector('[data-retry],[data-cloud-paused]');
       lastRead=Date.now();readIssue='';readStatus();
       if(!unchanged||!summaryHost.childElementCount){
         const collapsed=quiet?[...get('diaryMeals').querySelectorAll('.diary-records:not([open])')].map(el=>el.closest('[data-group]')?.dataset.group):[];
@@ -789,19 +807,34 @@ export function initMealSuite(db, uid, config = {}) {
   }
 
   // MSJ V3.1 durable outbox. A queued request is an immutable snapshot.
-  const mealOutboxPrefix = `msj:meal-outbox:v1:${uid}:`;
-  let mealSyncRunning = false;
-  function mealOutboxJobs() {
-    const jobs=[];
-    for(let i=0;i<localStorage.length;i++) {
-      const key=localStorage.key(i);
-      if(!key?.startsWith(mealOutboxPrefix))continue;
-      try {
-        const job=JSON.parse(localStorage.getItem(key));
-        if(job?.owner===uid && key===mealOutboxPrefix+job.id && Array.isArray(job.meals)) jobs.push(job);
-      } catch {} // Never delete an unreadable pending request automatically.
-    }
-    return jobs.sort((a,b)=>a.createdAt-b.createdAt);
+  const mealOutboxPrefix=mealPrefix(uid);
+  let mealSyncRunning=false, resumeWhenClosed=false;
+  const mealOutboxJobs=()=>readOutbox(localStorage,uid).jobs;
+  function paintOutbox(){
+    const panel=get('diaryPending');
+    let snapshot;
+    try {snapshot=readOutbox(localStorage,uid);}
+    catch {panel.hidden=true;return null;}
+    const {jobs,unreadable}=snapshot;
+    const rows=jobs.flatMap(job=>job.meals);
+    panel.hidden=!rows.length&&!unreadable;
+    if(panel.hidden){panel.open=false;panel.querySelector('ul').replaceChildren();return 0;}
+    panel.querySelector('summary').textContent=[
+      rows.length?(mealSyncRunning?'同步中':'待同步')+' · '+rows.length+' 餐':'',
+      unreadable?unreadable+' 筆本機資料無法讀取':''
+    ].filter(Boolean).join(' · ');
+    const list=panel.querySelector('ul');
+    list.replaceChildren(...rows.map(meal=>{
+      const time=new Date(meal.eaten_at);
+      const row=document.createElement('li');
+      const label=document.createElement('strong');
+      label.textContent=dateFormatter.format(time).replaceAll('-','/')+' · '+timeFormatter.format(time)+' · '+
+        (types[meal.meal_type]||'其他')+(meal.source==='planned'?' · 未吃':'');
+      const names=document.createElement('span');
+      names.textContent=meal.items.map(food=>[food?.food_name,food?.quantity].filter(Boolean).join(' ')).join('、');
+      row.append(label,names);return row;
+    }));
+    return rows.length;
   }
   function enqueueMeal(id, meals) {
     const key=mealOutboxPrefix+id, old=localStorage.getItem(key);
@@ -816,7 +849,9 @@ export function initMealSuite(db, uid, config = {}) {
   }
   function drawMealSync(message='') {
     readStatus();
-    const count=mealOutboxJobs().length;
+    let count=0;
+    try{count=mealOutboxJobs().reduce((n,job)=>n+job.meals.length,0);}
+    catch{message='無法讀取本機待同步紀錄';}
     const host=body.querySelector('[data-sync-status]');
     if(host)host.parentElement.hidden=!message&&!count;
     if(host)host.textContent=message|| (count ? `${count} 筆餐點等待同步（此裝置）` : '沒有待同步餐點');
@@ -827,22 +862,22 @@ export function initMealSuite(db, uid, config = {}) {
     mealSyncRunning=true;readStatus();
     let count=0;
     try {
-      const jobs=mealOutboxJobs();if(!jobs.length)return;
+      if(!mealOutboxJobs().length)return;
+      const {saved,issue}=await syncOutbox(db,localStorage,uid);
+      if(!diary.isConnected)return;
       let lunchDate=null;
-      const auth=await db.auth.getUser();
-      if(auth.error||auth.data?.user?.id!==uid)throw Error('請以原帳號重新登入，再同步餐點。');
-      for(const job of jobs) {
-        const payload={p_owner:uid,p_request_id:job.id,p_meals:job.meals};
-        const {data,error}=job.lunchId
-          ?await db.rpc('msj_save_packed_lunch',{...payload,p_lunch_id:job.lunchId})
-          :await db.rpc('save_meal_once',payload);
-        if(error||data?.ok!==true)throw Error('同步未確認；已保留原始餐點，請連線後重試。若持續失敗，請確認網路與登入狀態。');
-        localStorage.removeItem(mealOutboxPrefix+job.id);
+      for(const job of saved) {
         count+=job.meals.length;
         if(job.lunchId&&job.meals.length===2&&job.meals[1].source==='planned'&&
           job.meals[1].meal_type==='lunch'&&Number.isFinite(Date.parse(job.meals[1].eaten_at))){
           lunchDate=dateFormatter.format(new Date(job.meals[1].eaten_at));
         }
+      }
+      if(issue)throw Error(issue);
+      // Another tab may have acknowledged everything while we waited for the lock.
+      if(!count&&!mealOutboxJobs().length){
+        if(dialog.open)resumeWhenClosed=true;
+        else {void loadDay();void loadMarkers();}
       }
       if(count&&body.isConnected){
         refresh(`已同步 ${count} 筆餐點。`);
@@ -868,13 +903,16 @@ export function initMealSuite(db, uid, config = {}) {
       const message=e.message||'同步暫未完成，請重試。';
       if(body.isConnected)showMessage(message);
       drawMealSync(message);
-      if(count&&body.isConnected)void loadDay();
+      if(count&&body.isConnected){void loadDay();void loadMarkers();}
     } finally {mealSyncRunning=false;readStatus();}
   }
   async function updateCloud(manual=false){
-    if(!diary.isConnected||mealSyncRunning||refreshing)return;
+    if(!diary.isConnected)return;
     readStatus();
-    if(navigator.onLine===false||busy||dialog.open||document.visibilityState==='hidden')return;
+    if(mealSyncRunning||refreshing)return;
+    if(navigator.onLine===false||document.visibilityState==='hidden')return;
+    if(dialog.open){resumeWhenClosed=true;return;}
+    if(busy)return;
     let waiting;
     try{waiting=mealOutboxJobs().length;}catch{return;}
     if(waiting){await flushMealOutbox();return;}
@@ -892,8 +930,10 @@ export function initMealSuite(db, uid, config = {}) {
       for(const [target,name] of events)target.removeEventListener(name,retryMealSyncOnReturn);
       return;
     }
-    void updateCloud(event.type==='online');
+    if(event.type==='storage' && (!event.key?.startsWith(mealOutboxPrefix)))return;
+    void updateCloud(event.type==='online'||event.type==='storage');
   }
+  events.push([window,'storage']);
   for(const [target,name] of events)target.addEventListener(name,retryMealSyncOnReturn);
   queueMicrotask(()=>{if(diary.isConnected)void flushMealOutbox();});
 
@@ -956,6 +996,7 @@ export function initMealSuite(db, uid, config = {}) {
     return `<button type="button" class="ms-smart-result" data-result="${kind}:${index}"><span><b>${esc(item.food_name)}</b><small>${entry.brand?esc(entry.brand)+' · ':''}${esc(item.quantity || '份量待確認')} · ${esc(entry.label)}${kind==='personal'&&entry.recordDays>=2?' · '+entry.recordDays+' 個紀錄日':''}</small></span><span>${item.calories==null?'待補':number.format(item.calories)+' kcal'} <i aria-hidden="true">＋</i></span></button>`;
   }
   async function lookupFoods(date=day()) {
+    if(navigator.onLine===false)return {recent:[],personal:[],personalError:'目前離線，可手動填寫餐點。',historyFailed:true};
     const cutoff=date<day()?midnight(shiftDay(date,1)):new Date().toISOString();
     const bounded=task=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('讀取個人紀錄逾時')),6000);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},e=>{clearTimeout(timer);reject(e);});});
     const outcomes=await Promise.allSettled([bounded(recentMeals(cutoff,140)),bounded(db.from('user_favorite_foods').select('*').eq('user_id',uid).order('updated_at',{ascending:false}).limit(100))]);
@@ -1904,7 +1945,7 @@ export function initMealSuite(db, uid, config = {}) {
         if(active)rememberRatio(uid,prep.snapshot().shares);
         // Clear drafts only after the immutable request is stored successfully.
         try{sessionStorage.removeItem(draftKey);localStorage.removeItem(offlineKey);}catch{}
-        closeScanner();dialog.close();showMessage(online?'餐點已排入同步，等待伺服器確認。':'已儲存至此裝置，連線後在飲食頁自動同步。');
+        closeScanner();dialog.close();showMessage('');
         void flushMealOutbox();
       });}
     });
@@ -2602,14 +2643,23 @@ export function initMealSuite(db, uid, config = {}) {
     if(busy||back)event.preventDefault();
     if(back&&!busy)back.click();
   };
-  dialog.onclose = () => { if (!dialog.open) { clearPhotoPreview(); body.replaceChildren(); } };
+  dialog.onclose = () => {
+    if(dialog.open)return;
+    clearPhotoPreview();body.replaceChildren();
+    if(resumeWhenClosed){
+      resumeWhenClosed=false;
+      void updateCloud(true);
+    }
+  };
   const scrollGuard=createDiaryScrollGuard({overview:diary.querySelector('.diary-overview'),isCurrent:()=>diary.isConnected});
   function stepDay(offset){
     if(![-1,1].includes(offset)||busy||dialog.open||diary.querySelector('#diaryCopy:not([hidden])'))return;
     return scrollGuard.run(()=>selectDate(shiftDay(selected,offset)));
   }
   const disposeSwipe=installHomeSwipe({root:diary,isHome:()=>diary.isConnected&&!busy&&!dialog.open,changeDay:stepDay});
-  const detachObserver=new MutationObserver(()=>{if(!diary.isConnected){scrollGuard.cancel();disposeSwipe();detachObserver.disconnect();}});
+  const detachObserver=new MutationObserver(()=>{if(!diary.isConnected){scrollGuard.cancel();disposeSwipe();
+    for(const [target,name] of events)target.removeEventListener(name,retryMealSyncOnReturn);
+    detachObserver.disconnect();}});
   detachObserver.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});
   drawCalendar();
   void loadDay();
