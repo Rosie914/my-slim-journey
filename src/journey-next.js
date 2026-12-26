@@ -13,7 +13,7 @@ const safe=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'
 async function fetchAll(q){const out=[];for(let p=0;p<12;p++){const {data,error}=await q.range(p*500,p*500+499);if(error)throw error;out.push(...(data||[]));if((data||[]).length<500)return out;}throw Error('紀錄量超過本頁讀取上限');}
 const actual=m=>m.filter(x=>x.source!=='planned');
 async function mealsBetween(db,uid,start,days){const [a,b]=range(start,days);return actual(await fetchAll(db.from('meals').select('meal_type,source,eaten_at,meal_items(food_name,quantity,calories,protein_g,carbs_g,fat_g)').eq('user_id',uid).gte('eaten_at',a).lt('eaten_at',b).order('eaten_at',{ascending:false}).order('id',{ascending:false})));}
-function summarizeCoachWeights(logs, start, split, end) {
+export function summarizeCoachWeights(logs, start, split, end) {
   const latestByDay = new Map();
   for (const log of logs) {
     const timestamp = Date.parse(log.logged_at);

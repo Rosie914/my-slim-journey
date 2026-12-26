@@ -443,3 +443,26 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app #mealDiary #diaryCalendarGrid .diary-day-detail .balance-over{color:var(--journey-rose-ink)}
 #app #mealDiary #diaryCalendarGrid .diary-day-detail .balance-live{color:var(--journey-primary);text-decoration:underline dotted;text-underline-offset:2px}
 #app #mealDiary #diaryCalendarGrid[data-mode=balance] .diary-day-detail small{font-size:clamp(10px,2.9vw,12px);letter-spacing:-.45px}
+
+#app .month-overview{padding:14px;border-radius:18px;background:var(--journey-paper);border:1px solid var(--journey-line);margin-bottom:20px;color:var(--journey-ink);font-size:14px;font-variant-numeric:tabular-nums}
+#app .month-overview :is(header,.month-energy,.month-stage>div){display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#app .month-overview header strong{font-size:17px}
+#app .month-overview :is(header span,small,p,.month-missing){color:var(--journey-muted);font-size:12px;line-height:1.6}
+#app .month-overview .month-energy{padding:12px;margin:12px 0 7px;border-radius:13px;background:var(--journey-lilac);color:var(--journey-lilac-ink)}
+#app .month-energy b{font-size:21px}
+#app .month-measures{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#app .month-measures>div{padding:10px;background:var(--journey-sage);border-radius:13px;font-size:13px}
+#app .month-measures>div+div{background:var(--journey-amber)}
+#app .month-measures b{display:block;margin:4px 0;font-size:18px;overflow-wrap:anywhere}
+#app .month-measures>div>small{display:block}
+#app .month-stage{margin-top:14px}
+#app .month-stage progress{display:block;width:100%;height:9px;accent-color:var(--journey-sage-ink);margin:7px 0}
+#app .month-overview details{padding:0;margin:10px 0 -9px;background:none;border:0;border-top:1px solid var(--journey-line);border-radius:0}
+#app .month-overview summary{font-size:13px;line-height:1.6;padding:12px 0;min-height:44px}
+#app .month-overview details[open]{padding-bottom:10px}
+
+#app .month-overview header{padding:0;margin:0;min-height:0}
+#app .month-overview .month-source{display:block;margin:0 0 10px;text-align:center}
+#app .month-stage progress{appearance:none;border:0;border-radius:10px;overflow:hidden;background:#ebe2da}
+#app .month-stage progress::-webkit-progress-bar{background:#ebe2da}
+#app .month-stage progress::-webkit-progress-value{background:#81a38e;border-radius:10px}

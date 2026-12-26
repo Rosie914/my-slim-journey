@@ -1,3 +1,4 @@
+import {loadNutritionTrend,summarizeCoachWeights} from './journey-next.js';
 import {mealBreakdown} from './meal-recall.mjs';
 import {periodFood} from './journey-review.mjs';
 // Read-only insights for My Slim Journey. All date boundaries are Asia/Taipei.
@@ -246,10 +247,13 @@ export function renderReportInsights(db,uid,profile={},latestWeight=null,openDay
   const live=()=>rev===request&&anchor.isConnected;
   try{
    const from=bounds(chosen.prior)[0],to=bounds(chosen.end)[0];
-   const [meals,weights,activities]=await Promise.all([
+   const monthly=mode==='month'&&chosen.days>0;
+   const [meals,weights,activities,overview,trend]=await Promise.all([
     all(db.from('meals').select('id,meal_type,source,eaten_at,meal_items(food_name,quantity,calories,protein_g,carbs_g,fat_g)').eq('user_id',uid).gte('eaten_at',from).lt('eaten_at',to).order('id')),
     all(db.from('weight_logs').select('id,weight_kg,body_fat_pct,logged_at').eq('user_id',uid).gte('logged_at',from).lt('logged_at',to).order('id')),
-    all(db.from('activity_logs').select('id,activity_type,logged_at,duration_minutes,steps,calories_burned,resting_calories,total_calories,created_at,notes').eq('user_id',uid).gte('logged_at',from).lt('logged_at',to).order('id'))
+    all(db.from('activity_logs').select('id,activity_type,logged_at,duration_minutes,steps,calories_burned,resting_calories,total_calories,created_at,notes').eq('user_id',uid).gte('logged_at',from).lt('logged_at',to).order('id')),
+    monthly?import('./month-overview.mjs'):null,
+    monthly&&!chosen.current?loadNutritionTrend(db,uid,today).catch(()=>null):null
    ]);
    if(!live())return;
    const data={meals,weights,activities};
@@ -257,6 +261,11 @@ export function renderReportInsights(db,uid,profile={},latestWeight=null,openDay
    const goal=calculateNutrition({...profile,_weightTrend:undefined},latestWeight?.weight_kg);
    const target=goal.ready?goal.calorieTarget:null;
    anchor.innerHTML=periodBody(a,b,chosen,target,mode,meals);
+   if(monthly){
+     const baseline=chosen.current?summarizeCoachWeights(weights,datePlus(today,-14),datePlus(today,-7),today):trend;
+     const plan=calculateNutrition({...profile,_weightTrend:baseline},latestWeight?.weight_kg,today);
+     anchor.querySelector('.report-dates').insertAdjacentHTML('afterend',overview.monthOverview(chosen,a.daily,meals,activities,plan,profile,today));
+   }
    for(const button of anchor.querySelectorAll('[data-review-date]'))button.onclick=()=>{
      if(live())openDay?.(button.dataset.reviewDate);
    };
