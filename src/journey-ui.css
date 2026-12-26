@@ -410,3 +410,29 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app .meal-patterns .recall-frequent span{display:block;background:var(--journey-sage);color:var(--journey-sage-ink);padding:9px 12px;line-height:1.5;font-weight:650}
 #app .meal-patterns .recall-frequent span small{display:block;margin-top:3px;color:inherit;font-size:13px;font-weight:400}
 #app #diaryDialog [data-food-compare]>summary{overflow-wrap:anywhere;min-height:44px}
+
+/* One metric per day. Preserve room for the value even on blank dates. */
+#app .value-modes:not([hidden]){display:flex;margin:8px 0;gap:3px;padding:3px;background:var(--journey-neutral);border-radius:15px}
+#app .value-modes button,#app #diaryModes button{flex:1;min-width:0;padding:5px 1px;margin:0;border:0;min-height:40px;font-size:14px;color:var(--journey-neutral-ink);background:transparent;border-radius:12px;box-shadow:none}
+#app .value-modes button[aria-pressed=true],#app #diaryModes button[aria-pressed=true]{background:var(--surface);color:var(--journey-sage-ink);font-weight:700;box-shadow:0 1px 4px #58351e16}
+#app :is(.an-calendar-grid,#diaryCalendarGrid){gap:5px 3px}
+#app .an-calendar-grid .an-calendar-day,#app #diaryCalendarGrid .diary-day{min-width:0;margin:0;font:650 15px/1.2 system-ui;font-variant-numeric:tabular-nums;min-height:52px;padding:6px 0 23px;border-radius:12px;border:0;box-shadow:none}
+#app .an-calendar-grid .an-calendar-day:has(small),#app #diaryCalendarGrid .diary-day:has(.diary-day-detail){background:var(--journey-neutral);color:var(--journey-ink)}
+#app .an-calendar-grid button.an-calendar-day[aria-pressed=true],#app #diaryCalendarGrid button.diary-day[aria-pressed=true]{background:#f6e4ae;color:#513b2b;box-shadow:inset 0 0 0 1px #e9cd88}
+#app .an-calendar-grid .an-calendar-day small{position:absolute;bottom:7px;left:0;right:0}
+#app #diaryCalendarGrid .diary-day .diary-day-detail{bottom:7px}
+#app .an-calendar-grid .an-calendar-day small,#app #diaryCalendarGrid .diary-day .diary-day-detail small{font:550 clamp(10px,2.9vw,12px)/1.15 system-ui;font-variant-numeric:tabular-nums;color:inherit;letter-spacing:-.3px;white-space:nowrap}
+#app .an-calendar-grid .an-calendar-day small{font-size:clamp(10px,2.75vw,12px)}
+#app .an-activity-calendar-card .an-calendar-footer:not([hidden])>span{display:flex;justify-content:space-between;align-items:center;width:100%;padding:12px 3px 0;border-top:1px solid var(--journey-line);font-size:14px}
+#app .an-calendar-footer b{font-size:18px;color:var(--journey-primary)}
+#app .an-activity-calendar-card .an-calendar-legend{font-size:13px}
+@media(max-width:359px){#app .an-calendar-grid .an-calendar-day small{font-size:9px}}
+
+#app #mealDiary #diaryCalendarGrid button.diary-day{display:flex;align-items:flex-start;justify-content:center;padding:7px 0 0;min-height:52px;font-size:15px}
+#app .an-calendar-grid .an-calendar-day small{font-size:clamp(11px,3.1vw,13px)}
+#app .an-calendar-grid .an-calendar-day:has(small){font-weight:650}
+#app #anActivityCalendar[data-metric=steps] .an-calendar-day small{font-size:clamp(10px,2.8vw,12px)}
+#app .calendar-workouts{padding:0;margin:6px 0;list-style:none;max-height:140px;overflow:auto}
+#app .calendar-workouts li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border-radius:10px;background:var(--journey-sage);color:var(--journey-sage-ink);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+#app .calendar-workouts b{white-space:nowrap}
+#app .calendar-workouts[hidden],#app .value-modes[hidden],#app .an-calendar-footer[hidden]{display:none}

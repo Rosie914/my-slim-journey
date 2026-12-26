@@ -151,7 +151,7 @@ function readItem(el, original = {}) {
 }
 const save=async(db,meals)=>{const {data,error}=await db.rpc('save_meals_with_items',{p_meals:meals});if(error)throw error;return data};
 
-const weekdayLabels = ["日", "一", "二", "三", "四", "五", "六"];
+const weekdayLabels = ["一", "二", "三", "四", "五", "六", "日"];
 const dateFormatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit"
 });
@@ -193,7 +193,7 @@ function visibleDate(value) {
 
 function calendarGrid(month, selected, today, markers, mode) {
   const first = month + "-01";
-  const firstWeekday = new Date(first + "T00:00:00Z").getUTCDay();
+  const firstWeekday = (new Date(first + "T00:00:00Z").getUTCDay() + 6) % 7;
   const last = Number(shiftDay(shiftMonth(month, 1) + "-01", -1).slice(-2));
   const labels = weekdayLabels.map(name => `<span class="diary-weekday">${name}</span>`).join("");
   const blanks = '<span aria-hidden="true"></span>'.repeat(firstWeekday);
@@ -425,7 +425,7 @@ export function initMealSuite(db, uid, config = {}) {
   let month = selected.slice(0, 7);
   let calendarOpen = false;
   let markers = new Map(), meals = [];
-  let monthMode='records',markerStatus='讀取月曆中…';
+  let monthMode='calories',markerStatus='讀取月曆中…';
   const modeButtons=get('diaryModes');
   modeButtons.onclick=event=>{
     const button=event.target.closest('[data-mode]');
@@ -454,7 +454,10 @@ export function initMealSuite(db, uid, config = {}) {
       grid.innerHTML=calendarGrid(month,selected,day(),markers,monthMode);
       get('diaryLegend').textContent=markerStatus||monthCaption(markers,monthMode);
     }
-    get("diarySelected").textContent = "已選 "+selected.replaceAll("-","/") + (future(selected) ? " · 預計飲食" : "");
+    const mark=markers.get(selected);
+    const detail=mark?.actual&&Number.isFinite(mark[monthMode])?Math.round(mark[monthMode])+(monthMode==='protein_g'?' g 蛋白質':' kcal'):'';
+    get('diarySelected').parentElement.hidden=!calendarOpen||!selected.startsWith(month+'-');
+    get('diarySelected').textContent='已選 '+selected.replaceAll('-','/')+(detail?' · '+detail:future(selected)?' · 預計飲食':'');
   }
 
   async function loadMarkers() {
@@ -2613,7 +2616,7 @@ export function initMealSuite(db, uid, config = {}) {
   grid.onclick = event => {
     const button = event.target.closest("[data-date]");
     if (!button) return;
-    selectDate(button.dataset.date, true);
+    selectDate(button.dataset.date, false);
     if (calendarOpen) grid.querySelector('[data-date="' + selected + '"]')?.focus();
     else calendarToggle.focus();
   };
@@ -2621,7 +2624,7 @@ export function initMealSuite(db, uid, config = {}) {
     const button = event.target.closest("[data-date]");
     if (!button || busy) return;
     const date = button.dataset.date;
-    const weekday = new Date(date + "T00:00:00Z").getUTCDay();
+    const weekday = (new Date(date + "T00:00:00Z").getUTCDay() + 6) % 7;
     const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7,
       Home: -weekday, End: 6 - weekday };
     if (!(event.key in offsets)) return;

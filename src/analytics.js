@@ -1,3 +1,4 @@
+import {metrics,calendarValues,calendarMarkup,mondayIndex} from './value-calendar.mjs';
 import {summarizeDay} from './activity-dedupe.js';
 import {dateToolbar,paintDateToolbar,measurementDrafts} from './date-toolbar.mjs';
 import {lastWorkout,workoutDrafts} from './workout-draft.mjs';
@@ -40,29 +41,56 @@ export function renderAnalytics(tab){
  return '';
 }
 function lineChart(data){if(!data.length)return '<p class="muted">還沒有體重紀錄。</p>';const ordered=[...data].reverse(),vals=ordered.map(x=>n(x.weight_kg)),min=Math.min(...vals)-.5,max=Math.max(...vals)+.5,span=Math.max(.5,max-min);const pts=vals.map((v,i)=>`${24+i*(252/Math.max(1,vals.length-1))},${116-(v-min)/span*88}`).join(' ');return `<svg class="an-chart" viewBox="0 0 300 145" role="img" aria-label="體重變化折線圖"><line x1="24" y1="116" x2="276" y2="116"/><line x1="24" y1="20" x2="24" y2="116"/><polyline points="${pts}"/><text x="24" y="136">${esc(ordered[0].logged_at.slice(0,10))}</text><text x="276" y="136" text-anchor="end">${esc(ordered.at(-1).logged_at.slice(0,10))}</text><text x="26" y="15">${fmt(max)} kg</text><text x="26" y="108">${fmt(min)} kg</text></svg><p class="an-chart-summary">最新 ${fmt(data[0].weight_kg)} kg${data.length>1?`・較前次 ${n(data[0].weight_kg)-n(data[1].weight_kg)>0?'+':''}${fmt(n(data[0].weight_kg)-n(data[1].weight_kg))} kg`:''}</p>`}
-function activityCalendar(month,selected,today,records,recordLabel='有運動紀錄'){
- const [year,monthNumber]=month.split('-').map(Number),firstWeekday=new Date(Date.UTC(year,monthNumber-1,1)).getUTCDay(),lastDay=new Date(Date.UTC(year,monthNumber,0)).getUTCDate();
- const weekdays=['日','一','二','三','四','五','六'].map(x=>`<span class="an-calendar-weekday">${x}</span>`).join('');
- const blanks='<span aria-hidden="true"></span>'.repeat(firstWeekday);
- const active=new Set(records.map(item=>localDate(item.logged_at)));
- const days=Array.from({length:lastDay},(_,i)=>{const date=`${month}-${String(i+1).padStart(2,'0')}`,has=active.has(date);return `<button type="button" class="an-calendar-day" data-date="${date}" aria-pressed="${date===selected}" ${date===today?'aria-current="date"':''} aria-label="${date}${has?'，'+recordLabel:''}">${i+1}${has?'<i aria-hidden="true"></i>':''}</button>`}).join('');
- return weekdays+blanks+days;
-}
 // Browsing a month never retargets a form. Only an explicit selection changes the day.
 function mountRecordCalendar({db,uid,table,calendar,toggle,label,today,state,selectDate}) {
  const bar=toggle.parentElement;
  const legend=calendar.parentElement.querySelector('.an-calendar-legend');
- const recordName=table==='weight_logs'?'有體重紀錄':'有活動紀錄';
+ const keys=table==='weight_logs'?['weight_kg','body_fat_pct']:['workoutCalories','activeCalories','steps'];
+ let metric=keys[0];
+ const modes=document.createElement('div');
+ modes.className='value-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','月曆顯示數據');
+ for(const key of keys){
+   const button=document.createElement('button');
+   button.type='button';button.dataset.metric=key;button.textContent=metrics[key][0];
+   button.onclick=()=>{metric=key;draw();};
+   modes.append(button);
+ }
+ calendar.before(modes);
+ const breakdown=document.createElement('ul');
+ breakdown.className='calendar-workouts';
+ label.parentElement.after(breakdown);
+ label.setAttribute('aria-live','polite');
  let open=false,preview=null;
  function draw(){
   const {month,selected,list}=state();
   const displayMonth=preview?.month||month;
   paintDateToolbar(toggle,selected,today,open,displayMonth);
   calendar.hidden=label.parentElement.hidden=legend.hidden=!open;
-  label.textContent='已選 '+selected.replaceAll('-','/');
+  modes.hidden=!open;
+  breakdown.hidden=true;
+  breakdown.replaceChildren();
   if(!open)return;
-  legend.textContent=preview?.status||'● '+recordName;
-  calendar.innerHTML=activityCalendar(displayMonth,selected,today,preview?.list??list,recordName);
+  for(const button of modes.children)button.setAttribute('aria-pressed',String(button.dataset.metric===metric));
+  const data=calendarValues(preview?.list??list,metric,displayMonth);
+  const [name,unit]=metrics[metric];
+  const status=preview?preview.status:state().status;
+  const value=data.values.get(selected);
+  label.parentElement.hidden=!!preview||!!status;
+  label.innerHTML=label.parentElement.hidden?'':`<span>${selected.slice(5).replace('-','/')} · ${name}</span><b>${value==null?'無數值':data.format(value)+' '+unit}</b>`;
+  if(!preview&&!status&&metric==='workoutCalories'){
+    const {workouts}=summarizeDay(list.filter(row=>localDate(row.logged_at)===selected));
+    for(const item of workouts){
+      const row=document.createElement('li');
+      const energy=item.calories_burned;
+      const minutes=Number(item.duration_minutes);
+      row.innerHTML=`<span>${esc(item.activity_type||'運動')}${minutes>0?' · '+minutes+' 分':''}</span><b>${energy!=null&&energy!==''&&Number.isFinite(+energy)&&+energy>=0?Math.round(+energy)+' kcal':'—'}</b>`;
+      breakdown.append(row);
+    }
+    breakdown.hidden=!workouts.length;
+  }
+  legend.textContent=status||(data.avg===null?'本月尚無'+name+'數值':data.values.size+' 天有紀錄 · 平均 '+data.avg+' '+unit);
+  calendar.dataset.metric=metric;
+  calendar.innerHTML=calendarMarkup(displayMonth,selected,today,metric,data);
  }
  function close(){
   open=false;preview=null;draw();
@@ -91,7 +119,7 @@ function mountRecordCalendar({db,uid,table,calendar,toggle,label,today,state,sel
  prev.onclick=()=>void step(-1);
  next.onclick=()=>void step(1);
  bar.querySelector('.date-today').onclick=()=>pick(today,true);
- calendar.onclick=event=>{const date=event.target.closest('[data-date]')?.dataset.date;if(date)pick(date,true);};
+ calendar.onclick=event=>{const date=event.target.closest('[data-date]')?.dataset.date;if(date)void selectDate(date,false,true);};
  const onKey=event=>{
   if(open&&event.key==='Escape'){event.preventDefault();close();toggle.focus({preventScroll:true});}
  };
@@ -99,7 +127,7 @@ function mountRecordCalendar({db,uid,table,calendar,toggle,label,today,state,sel
  calendar.onkeydown=event=>{
   if(event.key==='Escape')return onKey(event);
   const day=event.target.closest('[data-date]');if(!day)return;
-  const weekday=new Date(day.dataset.date+'T00:00:00Z').getUTCDay();
+  const weekday=mondayIndex(day.dataset.date);
   const offsets={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7,Home:-weekday,End:6-weekday};
   if(!Object.hasOwn(offsets,event.key)||state().saving)return;
   event.preventDefault();void selectDate(shiftDay(day.dataset.date,offsets[event.key]),false,true);
@@ -136,10 +164,11 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    $('anWeightDayTitle').textContent=selected===today?'今日體重':'體重紀錄';
    history.innerHTML=entries.length?`<h3 class="an-list-title">當日紀錄</h3>${entries.map(item=>`<div class="an-record-row an-weight-record"><div class="an-record-icon" aria-hidden="true">kg</div><div class="an-record-copy"><b>${Number(item.weight_kg)>0?fmt(item.weight_kg)+' kg':'未記錄體重'}</b><small>${item.body_fat_pct==null?"":`體脂 ${fmt(item.body_fat_pct)}% · `}${timeLabel(item.logged_at)}${item.notes?` · ${esc(item.notes)}`:''}</small></div><div class="an-activity-actions"><button type="button" class="an-edit-weight" data-id="${esc(item.id)}">編輯</button><button type="button" class="an-delete-weight" data-id="${esc(item.id)}" aria-label="刪除 ${Number(item.weight_kg)>0?fmt(item.weight_kg)+' 公斤':'體脂'}紀錄">刪除</button></div></div>`).join('')}`:'';
   }
-  const dateNav=mountRecordCalendar({db,uid,table:'weight_logs',calendar,toggle:monthButton,label:selectedLabel,today,
-   state:()=>({selected,month,list,saving}),selectDate});
-  const weightDrafts=measurementDrafts(form);
   let readState='loading';
+  const dateNav=mountRecordCalendar({db,uid,table:'weight_logs',calendar,toggle:monthButton,label:selectedLabel,today,
+   state:()=>({selected,month,list,saving,status:readState==='loading'?'讀取中…':readState==='error'?'本月紀錄讀取失敗':''}),selectDate});
+  const weightDrafts=measurementDrafts(form);
+
   stats.onclick=event=>{if(event.target.closest('[data-reload-weight]')&&!saving)void loadMonth();};
   function drawCalendar(){
    dateNav.draw();
@@ -150,7 +179,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    }
   }
   async function loadMonth(focusDate=null){
-   readState='loading';const version=++request;stats.innerHTML='<p class="muted" role="status">載入體重紀錄…</p>';history.innerHTML='';
+   readState='loading';dateNav.draw();const version=++request;stats.innerHTML='<p class="muted" role="status">載入體重紀錄…</p>';history.innerHTML='';
    try{
     const [monthRows,trendRows]=await Promise.all([
      rows(db,'weight_logs',uid,'logged_at',dateStart(`${month}-01`),dateStart(`${shiftMonth(month,1)}-01`)),
@@ -354,7 +383,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    history.innerHTML=originals.length?`<h3 class="an-list-title">運動項目</h3>${originals.map((item,index)=>`<div class="an-record-row an-workout-record"><div class="an-record-icon" aria-hidden="true">${index+1}</div><div class="an-record-copy"><b>${esc(item.activity_type)}</b><small>${overlaps.has(item)?"疑似重複 · 未計入統計 · ":""}${n(item.duration_minutes)} 分鐘${item.calories_burned==null?'':` · ${n(item.calories_burned)} kcal`}${item.steps==null?'':` · ${n(item.steps).toLocaleString('zh-TW')} 步`}${item.notes?` · ${esc(item.notes)}`:''}</small></div><div class="an-activity-actions"><button type="button" class="an-edit-activity" data-id="${esc(item.id)}">編輯</button><button type="button" class="an-delete-activity" data-id="${esc(item.id)}" aria-label="刪除 ${esc(item.activity_type)}">刪除</button></div></div>`).join('')}`:`<div class="an-empty-state an-workout-empty"><span aria-hidden="true">◇</span><b>這一天沒有運動項目</b><small>步數仍會在 Apple 健康同步後顯示</small></div>`;
   }
   const dateNav=mountRecordCalendar({db,uid,table:'activity_logs',calendar,toggle:monthButton,label:selectedLabel,today,
-   state:()=>({selected,month,list,saving}),selectDate});
+   state:()=>({selected,month,list,saving,status:monthState==='loading'?'讀取中…':monthState==='error'?'本月紀錄讀取失敗':''}),selectDate});
   function drawCalendar(){
    dateNav.draw();
    if(monthState==='ready'){
