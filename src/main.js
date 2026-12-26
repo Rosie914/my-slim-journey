@@ -6,7 +6,7 @@ import {mountIdentityLinks} from "./identity-links.mjs";
 import {webOAuthDestination,webOAuthError} from "./web-oauth.mjs";
 import "./identity-links.css";
 import {summarizeDailyMap} from "./activity-dedupe.js";
-import {healthPanel,refreshSyncStamp,activityStatus} from './journey-review.mjs';
+import {dayStrip,healthPanel,refreshSyncStamp,activityStatus} from './journey-review.mjs';
 import {mealDrafts} from './meal-drafts.mjs';
 import { installHomeSwipe } from "./home-swipe.js";
 import {mountDailyQuickActions,openMealGroupAfterRender} from "./daily-quick-actions.js";
@@ -1011,6 +1011,7 @@ function renderHome(meals, weights, date, weightTrend, recordedActivity, fats, f
   }
   return `${homeStyles}<main class="home-dashboard">
     ${renderSetupGuide({profile,stages,latestWeight,today:homeDate.format(new Date())},{native:isNativeIOS()})}
+    ${dayStrip(date,meals?counts:null,recordedActivity,weights)}
     ${renderHomeNutrition(goal, meals ? totals : null, date,counts)}
     ${renderHomeEnergyPlan(goal, recordedActivity, date,weights,fats)}
     <section class="card home-coach msj-tap-card"><div class="home-row"><h2>${date === homeDate.format(new Date()) ? "本週赤字概況" : "所選週赤字概況"}</h2><span class="msj-card-hint">Coach 詳細分析 ›</span></div>
@@ -1396,6 +1397,13 @@ async function showApp() {
     };
   });
   if(currentTab==='home'&&pageReady)void refreshSyncStamp(supabase,currentUser.id,app.querySelector('#homeHealthStatus'));
+  app.querySelector('[data-open-health]')?.addEventListener('click',()=>{
+    const panel=app.querySelector('.journey-sync');
+    if(!panel)return;
+    panel.open=true;
+    panel.querySelector('summary').focus({preventScroll:true});
+    panel.scrollIntoView({block:'center'});
+  });
   for(const button of app.querySelectorAll('.journey-sync [data-health-day]')){
     button.onclick=()=>{
       if(!renderIsCurrent()||button.getAttribute('aria-pressed')==='true')return;

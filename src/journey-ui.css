@@ -482,3 +482,15 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app .pace-compare>div:nth-child(3n){background:var(--journey-sage)}
 #app .month-overview .month-compare{margin-bottom:0}
 @media(max-width:359px){#app .pace-compare small{font-size:10px}#app .pace-compare b{font-size:12px}}
+
+#app .day-strip{display:flex;background:var(--journey-neutral);border-radius:17px;padding:7px 0;margin-bottom:10px}
+#app .day-strip button{flex:1;min-width:0;min-height:46px;background:none;color:var(--journey-muted);font-size:12px;padding:2px;border:none;box-shadow:none;border-radius:0}
+#app .day-strip button:not(:last-child){border-right:1px solid var(--journey-line)}
+#app .day-strip b{display:block;color:var(--journey-ink);font-size:clamp(12px,3.5vw,15px);margin-top:3px;font-variant-numeric:tabular-nums}
+#app .day-strip .sync-warning{color:var(--journey-danger-ink);font-size:12px}
+#app .home-dashboard:has(.home-nutrition[hidden]) .day-strip [data-tab=meals],
+#app .home-dashboard:has(.msj-activity-card[hidden]) .day-strip [data-open-health],
+#app .home-dashboard:has(.home-weight[hidden]) .day-strip [data-tab=weight],
+#app .home-dashboard:has(.home-weight[hidden]):has(.msj-activity-card[hidden]):has(.home-nutrition[hidden]) .day-strip{display:none}
+#app .coverage-note{font-size:12px;line-height:1.6;color:var(--journey-neutral-ink);margin:6px 0}
+#app .coverage-note button{display:block;background:var(--journey-neutral);color:var(--journey-primary);font-size:13px;width:100%;min-height:40px;margin-top:6px;border:0;border-radius:12px}

@@ -35,6 +35,37 @@ export function activityStatus(activity,date,today=dayTW.format(new Date())){
   return {kind:'ready',label:date===today?'今日累計 4/4':'已取得 4/4 項',hint:''};
 }
 
+export function dayStrip(date,counts,activity,weights){
+  const {kind}=activityStatus(activity,date);
+  const steps=available(activity?.dailySteps),weight=available(weights?.get(date));
+  const food=!counts?'讀取失敗':counts.incomplete?counts.incomplete+' 筆待補':counts.drafts?counts.drafts+' 筆草稿':counts.eaten?'已吃 '+counts.eaten+' 筆':counts.planned?counts.planned+' 筆計畫':'記一餐';
+  const link=counts?.incomplete?'data-review-missing':counts?.drafts?'data-open-drafts':'';
+  const action=kind==='check'?'熱量待核對':kind==='error'?'讀取失敗':steps===null?'查看同步':fmt.format(steps)+' 步';
+  return `<div role="group" class="day-strip" aria-label="${md(date)} 紀錄摘要">
+    <button type="button" data-tab="meals" ${link}>飲食<b>${food}</b></button>
+    <button type="button" data-open-health aria-controls="healthDetails">活動<b>${action}</b></button>
+    <button type="button" data-tab="weight">體重<b>${weights==null?'讀取失敗':weight===null?'記體重':fmt.format(weight)+' kg'}</b></button>
+  </div>`;
+}
+
+export function coverageNote(activity,date,today=dayTW.format(new Date())){
+  if(!(activity?.days instanceof Map))return '';
+  const groups={check:[],partial:[],empty:[]};
+  for(let i=0;i<7;i++){
+    const d=shiftDay(date,-i);
+    if(d>=today)continue;
+    const kind=activityStatus(i?activity.days.get(d)||{}:activity,d,today).kind;
+    groups[kind]?.push(d);
+  }
+  const lines=['熱量待核對','部分收到','無摘要'].flatMap((label,i)=>{
+    const days=Object.values(groups)[i];
+    return days.length?[days.length+' 天'+label]:[];
+  });
+  const next=Object.values(groups).flat().find(d=>d!==date);
+  if(!lines.length)return '';
+  return `<aside class="coverage-note">已結束的日期 · ${lines.join('、')}${next?`<button type="button" data-health-day="${next}">查看 ${md(next)} ›</button>`:''}</aside>`;
+}
+
 export function healthPanel(activity,date,weights,fats){
   const {values,status}=healthDay(activity,date,weights,fats);
   const names=['步數','活動熱量','靜態熱量','總消耗','體重','體脂'];
@@ -56,9 +87,10 @@ export function healthPanel(activity,date,weights,fats){
         <span aria-hidden="true">${day.status.slice(0,4).map(x=>`<i class="${x?'received':''}"></i>`).join('')}</span>
         <b>${check?"核對":day.count+"/4"}</b></button>`;
     }).join('')}</div>
+    ${coverageNote(activity,date)}
     <small>點日期查看。依序為步數、活動熱量、靜態熱量和總消耗。</small>
   </section>`:'';
-  return `<details class="journey-sync" data-state="${kind}"><summary><span>Apple 健康 · ${md(date)} ${label}</span>
+  return `<details id="healthDetails" class="journey-sync" data-state="${kind}"><summary><span>Apple 健康 · ${md(date)} ${label}</span>
     ${hint?`<small class="health-gaps">${hint}</small>`:''}<small id="homeHealthStatus" role="status">讀取帳號同步時間…</small></summary>
     <div>${cells}</div>${coverage}
     <p>體重與體脂包含手動紀錄。同步時間適用於整個帳號。</p>
@@ -67,19 +99,24 @@ export function healthPanel(activity,date,weights,fats){
   </details>`;
 }
 
-export function syncLabel(tokens,now=Date.now()){
-  if(!tokens.length)return '查無啟用中的同步連線';
+export function syncState(tokens,now=Date.now()){
+  if(!tokens.length)return {kind:'none',label:'查無啟用中的同步連線'};
   let success=0,failure=0;
   for(const token of tokens){
     const at=Date.parse(token.last_sync_at),used=Date.parse(token.last_used_at);
     if(Number.isFinite(at)&&at<=now+60000)success=Math.max(success,at);
     if(token.last_sync_error&&Number.isFinite(used)&&used<=now+60000)failure=Math.max(failure,used);
   }
-  if(!success)return failure?'最近同步未完成 · 尚無成功紀錄':'已連線 · 尚無成功同步紀錄';
+  if(!success)return {kind:failure?'failed':'waiting',label:failure?'最近同步未完成 · 尚無成功紀錄':'已連線 · 尚無成功同步紀錄'};
   const today=dayTW.format(now),date=dayTW.format(success);
   const stamp=date===today?'今天 '+clockTW.format(success):
     date===shiftDay(today,-1)?'昨天 '+clockTW.format(success):when.format(success);
-  return (failure>success?'同步未完成 · 上次成功 ':'帳號同步 · ')+stamp;
+  const kind=failure>success?'failed':now-success>86400000?'stale':'ready';
+  const prefix={failed:'同步未完成 · 上次成功 ',stale:'帳號已超過 24 小時未同步 · 上次成功 ',ready:'帳號同步 · '};
+  return {kind,label:prefix[kind]+stamp};
+}
+export function syncLabel(tokens,now){
+  return syncState(tokens,now).label;
 }
 const syncReads=new WeakMap();
 export async function refreshSyncStamp(db,uid,el){
@@ -90,7 +127,16 @@ export async function refreshSyncStamp(db,uid,el){
     const {data,error}=await db.from('health_sync_tokens').select('last_sync_at,last_used_at,last_sync_error')
       .eq('user_id',uid).is('revoked_at',null).order('last_used_at',{ascending:false,nullsFirst:false}).limit(100);
     if(error)throw error;
-    if(current())el.textContent=syncLabel(data||[]);
+    if(!current())return;
+    const {kind,label}=syncState(data||[]);
+    const warn=kind==='failed'||kind==='stale';
+    const badge=el.closest?.('.home-dashboard')?.querySelector('[data-open-health] b');
+    if(badge){
+      badge.dataset.original??=badge.textContent;
+      badge.textContent=warn?(kind==='failed'?'同步未完成':'逾 24 小時未同步'):badge.dataset.original;
+      badge.classList.toggle('sync-warning',warn);
+    }
+    el.textContent=label;
   }catch{if(current())el.textContent='暫時無法讀取同步時間';}
 }
 export function periodFood(period,meals){
