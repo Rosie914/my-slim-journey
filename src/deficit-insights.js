@@ -418,3 +418,42 @@ export function renderCoachRangeDetails(x,{mode='week',selectedBucket=null}={}) 
 }
 
 export const __historyTest={validDay,daysApart,endOfMonth,intervalBuckets};
+
+// Use the same day values as Home and the same historical baseline as Coach.
+export function balanceMonth(report){
+  const dates=new Map();
+  for(const d of report.days){
+    const value=readableBalance(d);
+    const source=d.source==='apple_total'?'Apple 總消耗':'估算消耗';
+    let detail=d.future?'尚未到日期':d.isToday&&d.intake!==null&&value===null?'等待 Apple 總消耗':d.status;
+    let html='';
+    if(value!==null){
+      const label=d.isToday?'暫時差額':value>0?'赤字':value<0?'盈餘':'收支平衡';
+      const number=(value>0?'+':value<0?'−':'')+Math.abs(value);
+      const tone=d.isToday?'live':value<0?'over':'under';
+      detail=label+' '+(d.isToday?number:Math.abs(value))+' kcal';
+      html=`<span class="diary-day-detail" aria-hidden="true"><small class="balance-${tone}">${number}</small></span>`;
+    }else if(!d.future&&d.status!=='尚無飲食紀錄'){
+      html='<span class="diary-day-detail" aria-hidden="true"><small>—</small></span>';
+    }
+    const formula=value===null?'':source+' '+readableEnergy(d)+' − 攝取 '+d.intake+' kcal'+(d.source==='estimated'?'\n依目前基礎代謝 × 1.2 加上已記錄運動估算':'');
+    dates.set(d.date,{html,text:detail,formula});
+  }
+  const avg=report.knownDays?Math.round(report.knownSum/report.knownDays):null;
+  const summary=avg===null?'尚無可計算的已結束日期':report.knownDays+' 天平均'+(avg<0?'盈餘 ':avg>0?'赤字 ':'收支差額 ')+Math.abs(avg)+' kcal';
+  const estimated=report.knownDays-report.appleDays;
+  return {dates,summary:summary+(estimated?'（含 '+estimated+' 天估算消耗）':'')};
+}
+
+export async function loadBalanceMonth(db,uid,month,meals,goal,now){
+  const start=month+'-01';
+  if(start>now)return {dates:new Map(),summary:'尚未到這個月'};
+  const [y,m]=month.split('-').map(Number);
+  const last=new Date(Date.UTC(y,m,0)).toISOString().slice(0,10);
+  const end=last<now?last:now;
+  const [activity,plan]=await Promise.all([
+    loadHistoryAll(db,'activity_logs',uid,'activity_type,calories_burned,duration_minutes,logged_at,created_at,notes,steps,total_calories,resting_calories',start,shift(end,1)),
+    Promise.resolve().then(()=>goal?.(now)).catch(()=>null)
+  ]);
+  return balanceMonth(summarizeRangeDeficit(meals,plan,start,end,now,activity));
+}

@@ -436,3 +436,10 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app .calendar-workouts li{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 10px;border-radius:10px;background:var(--journey-sage);color:var(--journey-sage-ink);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
 #app .calendar-workouts b{white-space:nowrap}
 #app .calendar-workouts[hidden],#app .value-modes[hidden],#app .an-calendar-footer[hidden]{display:none}
+
+#app #mealDiary #diaryModes{grid-template-columns:repeat(4,minmax(0,1fr))}
+#app #mealDiary :is(#diaryLegend,#diarySelected){white-space:pre-line;line-height:1.65;text-align:center;overflow-wrap:anywhere}
+#app #mealDiary #diaryCalendarGrid .diary-day-detail .balance-under{color:var(--journey-sage-ink)}
+#app #mealDiary #diaryCalendarGrid .diary-day-detail .balance-over{color:var(--journey-rose-ink)}
+#app #mealDiary #diaryCalendarGrid .diary-day-detail .balance-live{color:var(--journey-primary);text-decoration:underline dotted;text-underline-offset:2px}
+#app #mealDiary #diaryCalendarGrid[data-mode=balance] .diary-day-detail small{font-size:clamp(10px,2.9vw,12px);letter-spacing:-.45px}
