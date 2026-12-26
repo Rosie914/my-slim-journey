@@ -1,3 +1,4 @@
+import {paceCard} from './weight-pace.mjs';
 import {loadNutritionTrend,summarizeCoachWeights} from './journey-next.js';
 import {mealBreakdown} from './meal-recall.mjs';
 import {periodFood} from './journey-review.mjs';
@@ -81,25 +82,6 @@ function weightChart(weeks) {
  </svg>`;
 }
 
-function stageReview(weeks, today, profile) {
- const stage = [...(profile?._stages || [])]
-  .filter(entry => /^\d{4}-\d{2}-\d{2}$/.test(entry.target_date) && entry.target_date >= today && Number(entry.target_weight_kg) > 0)
-  .sort((a, b) => a.target_date.localeCompare(b.target_date))[0];
- if (!stage) return '<p class="muted">目前沒有進行中的階段，可在 Coach 新增。</p>';
- const finished = weeks.slice(0, -1);
- const latest = [...weeks].reverse().find(week => week.days >= 3);
- const comparison = latest
-  ? `<p>最近一個至少記錄 3 天的週平均為 <b>${kg(latest.weight)}</b>（${shortDate(latest.week)} 起）。與階段目標相差 ${kg(Math.abs(latest.weight - Number(stage.target_weight_kg)))}。</p>`
-  : '<p class="muted">累積同一週至少 3 天的紀錄後，會用週平均與階段目標比較。</p>';
- const recent = finished.slice(-3);
- let observed = '<p class="muted">最近 3 個完整週各有至少 3 天紀錄後，會顯示觀察到的每週變化。</p>';
- if (recent.length === 3 && recent.every(week => week.days >= 3)) {
-  const perWeek = (recent[2].weight - recent[0].weight) / 2;
-  observed = `<p>最近 3 個完整週觀察到的平均變化為 <b>${delta(perWeek, 0, ' kg／週', 2)}</b>。</p>`;
- }
- return `<p><b>${esc(stage.stage_name || '目前階段')}</b> · ${Number(stage.target_weight_kg)} kg · ${esc(stage.target_date)}</p>${comparison}${observed}`;
-}
-
 export async function renderWeightInsights(db, uid, profile, windowData) {
  const anchor = $('anWeightChart');
  if (!anchor) return;
@@ -120,7 +102,7 @@ export async function renderWeightInsights(db, uid, profile, windowData) {
   <p class="muted">週一開始，每天採最新一筆。兩週各至少記錄 3 天才顯示差異。</p>
   <details><summary>查看各週數值</summary><div class="insight-scroll"><table class="insight-table">
   <thead><tr><th>週一日期</th><th>平均體重</th><th>記錄天數</th></tr></thead><tbody>${history}</tbody></table></div></details>`)
-  + card('階段進度',stageReview(weeks,today,profile)), 'insightWeight');
+  + card('近 21 天趨勢與階段進度',paceCard(logs,today,profile,dateTW())), 'insightWeight');
  anchor.closest('section').before($('insightWeight'));
  $('anWeightWeeks').onchange = event => { $(chartId).innerHTML = weightChart(weeks.slice(-Number(event.currentTarget.value))); };
 }
@@ -264,7 +246,7 @@ export function renderReportInsights(db,uid,profile={},latestWeight=null,openDay
    if(monthly){
      const baseline=chosen.current?summarizeCoachWeights(weights,datePlus(today,-14),datePlus(today,-7),today):trend;
      const plan=calculateNutrition({...profile,_weightTrend:baseline},latestWeight?.weight_kg,today);
-     anchor.querySelector('.report-dates').insertAdjacentHTML('afterend',overview.monthOverview(chosen,a.daily,meals,activities,plan,profile,today));
+     anchor.querySelector('.report-dates').insertAdjacentHTML('afterend',overview.monthOverview(chosen,a.daily,meals,activities,plan,profile,today,b.daily));
    }
    for(const button of anchor.querySelectorAll('[data-review-date]'))button.onclick=()=>{
      if(live())openDay?.(button.dataset.reviewDate);

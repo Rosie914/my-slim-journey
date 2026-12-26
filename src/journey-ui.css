@@ -466,3 +466,19 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app .month-stage progress{appearance:none;border:0;border-radius:10px;overflow:hidden;background:#ebe2da}
 #app .month-stage progress::-webkit-progress-bar{background:#ebe2da}
 #app .month-stage progress::-webkit-progress-value{background:#81a38e;border-radius:10px}
+
+#app .pace-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;color:var(--journey-sage-ink);gap:6px;font-size:15px}
+#app .pace-groups,#app .pace-compare{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;text-align:center;align-items:center;margin:12px 0}
+#app .pace-groups>div{background:var(--journey-neutral);border-radius:13px;padding:9px 1px}
+#app .pace-groups>div:last-child{background:var(--journey-sage)}
+#app .pace-groups b,#app .pace-compare b{display:block;font-size:16px;font-variant-numeric:tabular-nums;color:var(--journey-ink)}
+#app .pace-panel small,#app .pace-compare small{font-size:12px;line-height:1.5;color:var(--journey-muted)}
+#app .pace-panel p{font-size:14px;margin:8px 0 2px;line-height:1.55}
+#app .pace-panel summary{min-height:44px;font-size:14px;padding:12px 0;color:var(--journey-primary)}
+#app .pace-panel details p{font-size:13px;color:var(--journey-muted)}
+#app .month-overview .pace-compare{font-size:13px;gap:8px 3px}
+#app .pace-compare b{font-size:14px;overflow-wrap:anywhere}
+#app .pace-compare>div{background:var(--journey-neutral);border-radius:10px;padding:5px 0}
+#app .pace-compare>div:nth-child(3n){background:var(--journey-sage)}
+#app .month-overview .month-compare{margin-bottom:0}
+@media(max-width:359px){#app .pace-compare small{font-size:10px}#app .pace-compare b{font-size:12px}}
