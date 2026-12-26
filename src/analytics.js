@@ -1,4 +1,4 @@
-import {metrics,calendarValues,calendarMarkup,mondayIndex} from './value-calendar.mjs';
+import {weekMarkup,metricPreference,metrics,calendarValues,calendarMarkup,mondayIndex} from './value-calendar.mjs';
 import {summarizeDay} from './activity-dedupe.js';
 import {dateToolbar,paintDateToolbar,measurementDrafts} from './date-toolbar.mjs';
 import {lastWorkout,workoutDrafts} from './workout-draft.mjs';
@@ -45,20 +45,23 @@ function lineChart(data){if(!data.length)return '<p class="muted">還沒有體�
 function mountRecordCalendar({db,uid,table,calendar,toggle,label,today,state,selectDate}) {
  const bar=toggle.parentElement;
  const legend=calendar.parentElement.querySelector('.an-calendar-legend');
- const keys=table==='weight_logs'?['weight_kg','body_fat_pct']:['workoutCalories','activeCalories','steps'];
- let metric=keys[0];
+ const keys=table==='weight_logs'?['weight_kg','body_fat_pct']:['workoutCalories','activeCalories','steps','minutes'];
+ let metric=metricPreference(uid,table,keys);
  const modes=document.createElement('div');
  modes.className='value-modes';modes.setAttribute('role','group');modes.setAttribute('aria-label','月曆顯示數據');
  for(const key of keys){
    const button=document.createElement('button');
    button.type='button';button.dataset.metric=key;button.textContent=metrics[key][0];
-   button.onclick=()=>{metric=key;draw();};
+   button.onclick=()=>{metric=key;metricPreference(uid,table,keys,key);draw();};
    modes.append(button);
  }
  calendar.before(modes);
  const breakdown=document.createElement('ul');
  breakdown.className='calendar-workouts';
- label.parentElement.after(breakdown);
+ const comparison=document.createElement('div');
+ comparison.className='calendar-pair';
+ comparison.setAttribute('aria-live','polite');
+ label.parentElement.after(breakdown,comparison);
  label.setAttribute('aria-live','polite');
  let open=false,preview=null;
  function draw(){
@@ -67,6 +70,7 @@ function mountRecordCalendar({db,uid,table,calendar,toggle,label,today,state,sel
   paintDateToolbar(toggle,selected,today,open,displayMonth);
   calendar.hidden=label.parentElement.hidden=legend.hidden=!open;
   modes.hidden=!open;
+  comparison.hidden=true;
   breakdown.hidden=true;
   breakdown.replaceChildren();
   if(!open)return;
@@ -77,7 +81,11 @@ function mountRecordCalendar({db,uid,table,calendar,toggle,label,today,state,sel
   const value=data.values.get(selected);
   label.parentElement.hidden=!!preview||!!status;
   label.innerHTML=label.parentElement.hidden?'':`<span>${selected.slice(5).replace('-','/')} · ${name}</span><b>${value==null?'無數值':data.format(value)+' '+unit}</b>`;
-  if(!preview&&!status&&metric==='workoutCalories'){
+  if(!preview&&!status&&selected<=today&&selected.startsWith(month+'-')){
+    comparison.innerHTML=weekMarkup(list,metric,selected,today);
+    comparison.hidden=false;
+  }
+  if(!preview&&!status&&(metric==='workoutCalories'||metric==='minutes')){
     const {workouts}=summarizeDay(list.filter(row=>localDate(row.logged_at)===selected));
     for(const item of workouts){
       const row=document.createElement('li');
@@ -182,7 +190,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    readState='loading';dateNav.draw();const version=++request;stats.innerHTML='<p class="muted" role="status">載入體重紀錄…</p>';history.innerHTML='';
    try{
     const [monthRows,trendRows]=await Promise.all([
-     rows(db,'weight_logs',uid,'logged_at',dateStart(`${month}-01`),dateStart(`${shiftMonth(month,1)}-01`)),
+     rows(db,'weight_logs',uid,'logged_at',dateStart(shiftDay(month+"-01",-14)),dateStart(`${shiftMonth(month,1)}-01`)),
      rows(db,'weight_logs',uid,'logged_at')
     ]);
     if(version!==request||!calendar.isConnected)return;
@@ -402,7 +410,7 @@ export async function initAnalytics(db,uid,tab,profile={},config={}){
    drawCalendar();
    void loadWeek(selected);
    try{
-    const records=await rows(db,'activity_logs',uid,'logged_at',dateStart(`${month}-01`),dateStart(`${shiftMonth(month,1)}-01`));
+    const records=await rows(db,'activity_logs',uid,'logged_at',dateStart(shiftDay(month+"-01",-14)),dateStart(`${shiftMonth(month,1)}-01`));
     if(version!==request||!calendar.isConnected)return;
     list=records;drawQuick();
     monthState='ready';

@@ -1,3 +1,4 @@
+import {metricPreference} from './value-calendar.mjs';
 import {loadBalanceMonth} from './deficit-insights.js';
 import {mealPrefix,readOutbox,syncOutbox} from './meal-outbox.mjs';
 import {dateToolbar,paintDateToolbar} from './date-toolbar.mjs';
@@ -427,12 +428,14 @@ export function initMealSuite(db, uid, config = {}) {
   let month = selected.slice(0, 7);
   let calendarOpen = false;
   let markers = new Map(), meals = [];
-  let monthMode='calories',markerStatus='讀取月曆中…';
+  const mealMetrics=['calories','records','protein_g','balance'];
+  let monthMode=metricPreference(uid,'meals',mealMetrics),markerStatus='讀取月曆中…';
   const modeButtons=get('diaryModes');
   modeButtons.onclick=event=>{
     const button=event.target.closest('[data-mode]');
     if(!button)return;
     monthMode=button.dataset.mode;
+    metricPreference(uid,'meals',mealMetrics,monthMode);
     drawCalendar();
   };
   let photoPreviewUrl = null;
@@ -1670,6 +1673,11 @@ export function initMealSuite(db, uid, config = {}) {
     }
     function add(items,fromPrevious=false) {invalidateUndo();items.forEach(item=>append(item,!item.food_name||keys.slice(0,4).some(k=>item[k]==null||item[k]===''),fromPrevious?{shared:false}:{}));updateBasket();if(items.length)revealFood(list.children[list.children.length-items.length]);status(`已加入 ${items.length} 項食物，可繼續新增。`);}
     function clearMemoryReview(){const had=!!memoryReview;memoryReview=null;root.classList.remove('msj-memory-active');const host=q('[data-memory-review]');host.hidden=true;host.replaceChildren();results.hidden=false;if(had)updateBasket();}
+    function openFoodChoices(text,result){
+      memoryReview={text,mealType,groups:result.groups,picks:result.groups.map(g=>g.candidates.length===1&&!g.incompatible&&!g.requireConfirmation&&!personalError?0:null)};drawMemoryReview();
+      updateBasket();
+      q('[data-memory-review]').scrollIntoView({block:'nearest'});
+    }
     function drawMemoryReview(){
       const host=q('[data-memory-review]');if(!memoryReview){clearMemoryReview();return;}
       const groups=memoryReview.groups, plan=memorySelection(groups,memoryReview.picks);root.classList.add('msj-memory-active');host.hidden=false;results.hidden=true;
@@ -1854,6 +1862,10 @@ export function initMealSuite(db, uid, config = {}) {
               if(gap)revealFood(gap.closest('.ms-smart-item'),true);
               return;
             }
+            if(!personalLoading&&match.groups.some(g=>g.candidates.length)){
+              openFoodChoices(input.value.trim(),match);
+              return status('請確認份量後再加入。');
+            }
             status(personalLoading?'正在讀取紀錄，請稍後再試。':'請分開新增食物，或點 AI 文字確認整餐。');
             input.focus();return;
           }
@@ -1905,7 +1917,7 @@ export function initMealSuite(db, uid, config = {}) {
         }).then(()=>{if(foods.length&&mealType===kind&&live())pickFrom(foods,kind,button);});
         return;
       }
-      if(button.hasAttribute('data-ai')){const text=input.value.trim();if(!text)return status('請先輸入飲食內容。');void runLocked(async()=>{if(personalLoading){status('正在讀取個人食物記憶…');await personalReady;if(!live())return;}clearMemoryReview();const result=localParse(text);if(result.kind==='meal_mismatch')return status(`描述是${result.meal}，請先切換至相符餐別。`);if(result.kind==='matched'&&!personalError){finishLocal(result.items);return;}if(result.kind==='ambiguous'||result.kind==='matched'||result.groups.some(g=>g.candidates.length)){memoryReview={text,mealType,groups:result.groups,picks:result.groups.map(g=>g.candidates.length===1&&!g.incompatible&&!g.requireConfirmation&&!personalError?0:null)};drawMemoryReview();return status(personalError?'部分個人紀錄未載入，請核對現有候選。尚未呼叫 AI。':'請確認品牌與實際份量，尚未呼叫 AI。');}await recognizeText(text);});return;}
+      if(button.hasAttribute('data-ai')){const text=input.value.trim();if(!text)return status('請先輸入飲食內容。');void runLocked(async()=>{if(personalLoading){status('正在讀取個人食物記憶…');await personalReady;if(!live())return;}clearMemoryReview();const result=localParse(text);if(result.kind==='meal_mismatch')return status(`描述是${result.meal}，請先切換至相符餐別。`);if(result.kind==='matched'&&!personalError){finishLocal(result.items);return;}if(result.kind==='ambiguous'||result.kind==='matched'||result.groups.some(g=>g.candidates.length)){openFoodChoices(text,result);return status(personalError?'部分個人紀錄未載入，請核對現有候選。尚未呼叫 AI。':'請確認品牌與實際份量，尚未呼叫 AI。');}await recognizeText(text);});return;}
       if(button.hasAttribute('data-drop-file')){
         const i=Number(button.dataset.dropFile);
         if(!Number.isInteger(i)||i<analyzedFiles||i>=selectedFiles.length)return;
