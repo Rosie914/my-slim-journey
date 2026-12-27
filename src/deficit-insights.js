@@ -290,7 +290,7 @@ export function summarizeRangeDeficit(meals, goal, start, end, now=today(), acti
   };
 }
 
-async function loadHistoryAll(db, table, uid, select, start, nextEnd) {
+export async function loadHistoryAll(db, table, uid, select, start, nextEnd) {
   const rows=[]; const step=400;
   for(let offset=0;offset<12000;offset+=step){
     const column=table==='meals'?'eaten_at':'logged_at';

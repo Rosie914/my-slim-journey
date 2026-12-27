@@ -510,3 +510,32 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app #mealDiary #diaryTones span,#app #mealDiary #diaryCalendarGrid .diary-day-detail small[data-tone]{color:var(--tone);font-weight:800}
 #app #mealDiary #diaryTones span:before{content:'';display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:5px;vertical-align:1px}
 #app #mealDiary #diarySelected{line-height:1.6;text-wrap:balance;overflow-wrap:anywhere}
+#app dialog.home-month{width:min(390px,calc(100% - 22px));box-sizing:border-box;max-height:90dvh;overflow-y:auto;margin:auto;padding:14px;background:#fffdfb;color:var(--journey-ink);border:1px solid var(--journey-line);border-radius:20px}
+.home-month::backdrop{background:#33252265}
+#app .home-month :is(header,.hm-month,footer,.hm-modes){display:flex;align-items:center;justify-content:space-between;gap:4px}
+#app .home-month button{width:auto;margin:0;background:var(--journey-neutral);color:var(--journey-ink);border:none;border-radius:10px;box-shadow:none;min-height:38px;padding:4px 9px;font-size:14px}
+#app .home-month .hm-month{margin:10px 0}
+#app .home-month .hm-modes button{flex:1;padding:4px}
+#app .home-month .hm-modes [aria-pressed=true]{background:#e5eee7;color:#365c49;font-weight:700}
+#app .home-month .hm-status{margin:8px 0;font-size:12px;color:var(--journey-muted)}
+#app .hm-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+#app .hm-grid>span{font-size:12px;color:var(--journey-muted);padding:5px}
+#app .hm-grid button{display:flex;flex-direction:column;align-items:center;min-width:0;min-height:44px;padding:4px 0;background:transparent;font-variant-numeric:tabular-nums}
+#app .hm-grid button:has(small){background:var(--journey-neutral)}
+#app .hm-grid button[aria-pressed=true]{background:#f6e4ae}
+#app .hm-grid button[aria-current=date]{outline:1px solid #ad8561;outline-offset:-1px}
+#app .hm-grid small{font-size:11px;font-weight:650;white-space:nowrap}
+#app .home-month [data-tone=energy]{color:#aa324e}
+#app .home-month [data-tone=carb]{color:#995006}
+#app .home-month [data-tone=both]{color:#75419c}
+#app .home-month .hm-legend:not([hidden]){display:flex;gap:12px;justify-content:center;font-size:12px;font-weight:650;margin:10px 0}
+#app .home-month footer{margin-top:12px;border-top:1px solid var(--journey-line);padding-top:10px}
+#app .home-month footer label{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
+#app .home-month footer input{width:auto;font-size:16px;margin:0}
+
+#app .home-month footer label{min-width:0;white-space:nowrap}
+#app .home-month footer input{width:clamp(116px,39vw,152px);min-width:0;box-sizing:border-box;padding:6px}
+#app .home-month footer button{white-space:nowrap;flex-shrink:0}
+#app .hm-grid button{position:relative}
+#app .hm-grid .diary-day-detail{position:static;display:block;line-height:1.1}
+#app .hm-grid .diary-date-dot.planned{position:absolute;top:4px;right:4px;bottom:auto}

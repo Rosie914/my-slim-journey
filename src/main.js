@@ -1,3 +1,4 @@
+import {mountHomeMonth} from './home-month.mjs';
 import {nutritionValueKnown,missingCore} from './nutrition-review.mjs';
 import {missingMeals} from './meal-flow.mjs';
 import {homeQuickMealType,canOpenHomeMeal} from "./home-quick-route.mjs";
@@ -201,7 +202,6 @@ function selectHomeDay(next,{preserveScroll=true,keepHealth=false,refreshHealth=
   const oldY=window.scrollY;
   const display=overview.querySelector(".overview-date time");
   if(display){display.dateTime=next;display.textContent=dayCaption(next,homeDate.format(new Date()));}
-  const input=overview.querySelector(".overview-date input");if(input)input.value=next;
   overview.dataset.date=next;
   const dashboard=overview.querySelector(".home-dashboard");
   if(dashboard){dashboard.inert=true;dashboard.classList.add("msj-day-pending");}
@@ -761,6 +761,37 @@ async function loadHomeWeights(userId, date) {
 }
 
 // Historical overview must never display a measurement recorded after the selected date.
+async function monthlyNutritionGoals(analyticsUser,days,diaryPlan){
+  const start=shiftHomeDate(days[0],-14);
+  const boundary=d=>new Date(d+'T00:00:00+08:00').toISOString();
+  const [[p,stages],initial,logs]=await startupDeadline(Promise.all([
+    diaryPlan(),loadWeightAsOfDate(analyticsUser,shiftHomeDate(start,-1)),
+    (async()=>{
+      const rows=[];
+      for(let i=0;i<6000;i+=500){
+        const {data,error}=await supabase.from('weight_logs').select('weight_kg,logged_at')
+          .eq('user_id',analyticsUser).gte('logged_at',boundary(start)).lt('logged_at',boundary(shiftHomeDate(days.at(-1),1)))
+          .order('logged_at').order('id').range(i,i+499);
+        if(error)throw error;
+        rows.push(...data);
+        if(data.length<500)return rows;
+      }
+      throw Error('體重紀錄過多');
+    })()
+  ]),10000,'月曆目標讀取逾時');
+  const goals=new Map();
+  let index=0,weight=initial;
+  for(const day of days){
+    const end=Date.parse(boundary(shiftHomeDate(day,1)));
+    while(index<logs.length&&Date.parse(logs[index].logged_at)<end){
+      const value=Number(logs[index++].weight_kg);
+      if(value>0)weight=value;
+    }
+    const trend=summarizeCoachWeights(logs,shiftHomeDate(day,-14),shiftHomeDate(day,-7),day);
+    goals.set(day,calculateNutrition({...p,_stages:stages,_weightTrend:trend},weight,day));
+  }
+  return goals;
+}
 async function loadWeightAsOfDate(userId, date) {
   const end = new Date(shiftHomeDate(date, 1) + "T00:00:00+08:00").toISOString();
   const { data, error } = await supabase.from("weight_logs")
@@ -1036,7 +1067,7 @@ function renderOverviewPage(content, date) {
     <section class="overview-picker" aria-label="切換總覽日期">
       <div class="date-toolbar overview-picker-row">
         <button type="button" class="date-step" data-offset="-1" aria-label="前一天"></button>
-        <label class="overview-date date-trigger"><time datetime="${date}">${dayCaption(date,homeDate.format(new Date()))}</time><input type="date" value="${date}" aria-label="選擇總覽日期"></label>
+        <button type="button" aria-haspopup="dialog" class="overview-date date-trigger"><time datetime="${date}">${dayCaption(date,homeDate.format(new Date()))}</time></button>
         <button type="button" class="date-step" data-offset="1" aria-label="後一天"></button>
         ${date!==homeDate.format(new Date())?'<button type="button" class="date-today" id="msjHomeToday" aria-label="回到今天">今天</button>':''}
       </div>
@@ -1379,10 +1410,9 @@ async function showApp() {
       button.onclick = () => changeHomeDay(Number(button.dataset.offset), {preserveScroll:true});
     });
     overview.querySelector("#msjHomeToday")?.addEventListener("click",()=>selectHomeDay(homeDate.format(new Date())));
-    overview.querySelector(".overview-date input")?.addEventListener("change", event => {
-      if (!event.target.value) return;
-      selectHomeDay(event.target.value);
-    });
+    mountHomeMonth({trigger:overview.querySelector('.overview-date'),db:supabase,uid:renderUserId,
+      selected:overview.dataset.date,today:homeDate.format(new Date()),pick:selectHomeDay,
+      goals:days=>monthlyNutritionGoals(renderUserId,days,()=>Promise.resolve([profile,stages]))});
   }
 
   // iOS PWA cannot access HealthKit directly. Open the user's existing Shortcut.
@@ -1887,38 +1917,7 @@ async function showApp() {
     const diaryRoot = app.querySelector("#mealDiary");
     if (diaryRoot) diaryRoot.dataset.msjSelectedDate = diarySelection || homeDate.format(new Date());
     pageModules.initMealSuite(supabase, analyticsUser, {
-      // Share one weight window for the entire calendar instead of querying every day.
-      async monthGoals(days){
-        const start=shiftHomeDate(days[0],-14);
-        const boundary=d=>new Date(d+'T00:00:00+08:00').toISOString();
-        const [[p,stages],initial,logs]=await startupDeadline(Promise.all([
-          diaryPlan(),loadWeightAsOfDate(analyticsUser,shiftHomeDate(start,-1)),
-          (async()=>{
-            const rows=[];
-            for(let i=0;i<6000;i+=500){
-              const {data,error}=await supabase.from('weight_logs').select('weight_kg,logged_at')
-                .eq('user_id',analyticsUser).gte('logged_at',boundary(start)).lt('logged_at',boundary(shiftHomeDate(days.at(-1),1)))
-                .order('logged_at').order('id').range(i,i+499);
-              if(error)throw error;
-              rows.push(...data);
-              if(data.length<500)return rows;
-            }
-            throw Error('體重紀錄過多');
-          })()
-        ]),10000,'月曆目標讀取逾時');
-        const goals=new Map();
-        let index=0,weight=initial;
-        for(const day of days){
-          const end=Date.parse(boundary(shiftHomeDate(day,1)));
-          while(index<logs.length&&Date.parse(logs[index].logged_at)<end){
-            const value=Number(logs[index++].weight_kg);
-            if(value>0)weight=value;
-          }
-          const trend=summarizeCoachWeights(logs,shiftHomeDate(day,-14),shiftHomeDate(day,-7),day);
-          goals.set(day,calculateNutrition({...p,_stages:stages,_weightTrend:trend},weight,day));
-        }
-        return goals;
-      },
+      monthGoals:days=>monthlyNutritionGoals(analyticsUser,days,diaryPlan),
       selectedDate: diarySelection,
       onDateChange: date => {
         diarySelection = date;
