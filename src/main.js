@@ -17,7 +17,7 @@ import { mountCoachDeficit } from "./coach-deficit.js";
 import { renderWeightInsights, renderReportInsights } from "./insights.js";
 import "./insights.css";
 import "./journey-next.css";
-import { renderCoachGuidance, loadNutritionTrend } from "./journey-next.js";
+import { renderCoachGuidance, loadNutritionTrend, summarizeCoachWeights } from "./journey-next.js";
 import "./analytics.css";
 import { createClient } from "@supabase/supabase-js";
 import { calculateNutrition, renderNutritionBasis, selectGoalStage } from "./nutrition.js";
@@ -1868,15 +1868,17 @@ async function showApp() {
 
   if (pageReady && currentTab === "meals") {
     let planRequest = null;
+    const diaryPlan = () => {
+      return planRequest ??= startupDeadline(Promise.all([loadProfile(analyticsUser), loadStages(analyticsUser)]), 10000, "飲食設定讀取逾時")
+        .catch(error => {planRequest = null; throw error;});
+    };
     const goal = async selected => {
       if (navigator.onLine === false) return {unavailable:true};
       // Share the profile snapshot only within this diary and retry failed reads.
-      planRequest ??= startupDeadline(Promise.all([loadProfile(analyticsUser), loadStages(analyticsUser)]), 10000, "飲食設定讀取逾時")
-        .catch(error => {planRequest = null; throw error;});
       const today = homeDate.format(new Date());
       const reference = selected > today ? today : selected;
       const [[diaryProfile, diaryStages], weightTrend, weight] = await startupDeadline(Promise.all([
-        planRequest,
+        diaryPlan(),
         loadNutritionTrend(supabase, analyticsUser, reference).catch(() => null),
         loadWeightAsOfDate(analyticsUser, reference)
       ]), 10000, "目標讀取逾時");
@@ -1885,6 +1887,38 @@ async function showApp() {
     const diaryRoot = app.querySelector("#mealDiary");
     if (diaryRoot) diaryRoot.dataset.msjSelectedDate = diarySelection || homeDate.format(new Date());
     pageModules.initMealSuite(supabase, analyticsUser, {
+      // Share one weight window for the entire calendar instead of querying every day.
+      async monthGoals(days){
+        const start=shiftHomeDate(days[0],-14);
+        const boundary=d=>new Date(d+'T00:00:00+08:00').toISOString();
+        const [[p,stages],initial,logs]=await startupDeadline(Promise.all([
+          diaryPlan(),loadWeightAsOfDate(analyticsUser,shiftHomeDate(start,-1)),
+          (async()=>{
+            const rows=[];
+            for(let i=0;i<6000;i+=500){
+              const {data,error}=await supabase.from('weight_logs').select('weight_kg,logged_at')
+                .eq('user_id',analyticsUser).gte('logged_at',boundary(start)).lt('logged_at',boundary(shiftHomeDate(days.at(-1),1)))
+                .order('logged_at').order('id').range(i,i+499);
+              if(error)throw error;
+              rows.push(...data);
+              if(data.length<500)return rows;
+            }
+            throw Error('體重紀錄過多');
+          })()
+        ]),10000,'月曆目標讀取逾時');
+        const goals=new Map();
+        let index=0,weight=initial;
+        for(const day of days){
+          const end=Date.parse(boundary(shiftHomeDate(day,1)));
+          while(index<logs.length&&Date.parse(logs[index].logged_at)<end){
+            const value=Number(logs[index++].weight_kg);
+            if(value>0)weight=value;
+          }
+          const trend=summarizeCoachWeights(logs,shiftHomeDate(day,-14),shiftHomeDate(day,-7),day);
+          goals.set(day,calculateNutrition({...p,_stages:stages,_weightTrend:trend},weight,day));
+        }
+        return goals;
+      },
       selectedDate: diarySelection,
       onDateChange: date => {
         diarySelection = date;

@@ -9,7 +9,7 @@ import {sourcePanel,sourceList} from './daily-review.mjs';
 import {entryTime,regularFoods,missingMeals,slotButtons} from './meal-flow.mjs';
 import {openDayCopy,guardDayCopy} from './day-copy.mjs';
 import {homeQuickMealType} from "./home-quick-route.mjs";
-import {monthDays,monthCaption,dateMark,reverseBatch,applyBatch,batchEditor} from './diary-tools.mjs';
+import {toneKey,toneDetail,monthDays,monthCaption,dateMark,reverseBatch,applyBatch,batchEditor} from './diary-tools.mjs';
 import {comboManagement,rankCombos,uploadCombo,mergeCombos} from './combo-manager.mjs';
 import {mountMealSearch} from './meal-recall.mjs';
 import {photoChoices,photoCards,requestCorrection,reviewChanges,changesFor} from "./meal-review.mjs";
@@ -193,7 +193,7 @@ function visibleDate(value) {
   return Number(month) + " 月 " + Number(date) + " 日";
 }
 
-function calendarGrid(month, selected, today, markers, mode, balances) {
+function calendarGrid(month, selected, today, markers, mode, balances, goals) {
   const first = month + "-01";
   const firstWeekday = (new Date(first + "T00:00:00Z").getUTCDay() + 6) % 7;
   const last = Number(shiftDay(shiftMonth(month, 1) + "-01", -1).slice(-2));
@@ -201,7 +201,7 @@ function calendarGrid(month, selected, today, markers, mode, balances) {
   const blanks = '<span aria-hidden="true"></span>'.repeat(firstWeekday);
   const days = Array.from({ length: last }, (_, index) => {
     const date = month + "-" + String(index + 1).padStart(2, "0");
-    const marker=mode==='balance'?(balances?.get(date)??{text:'',html:''}):dateMark(markers.get(date),mode);
+    const marker=mode==='balance'?(balances?.get(date)??{text:'',html:''}):dateMark(markers.get(date),mode,goals?.get(date));
     const context=[date===today?'今天':'',marker.text].filter(Boolean).join('，');
     return `<button type="button" class="diary-day" data-date="${date}" aria-pressed="${date === selected}"
       aria-label="${date}${context ? "，" + context : ""}" ${date === today ? 'aria-current="date"' : ""}>
@@ -319,9 +319,11 @@ export function renderMealSuite() {
       <div id="diaryModes" role="group" aria-label="月曆顯示內容">
         <button type="button" data-mode="records">紀錄</button>
         <button type="button" data-mode="calories">熱量</button>
+        <button type="button" data-mode="carbs_g">碳水</button>
         <button type="button" data-mode="protein_g">蛋白質</button>
         <button type="button" data-mode="balance">赤字</button>
       </div>
+      <div id="diaryTones" hidden>${toneKey()}</div>
       <div id="diaryCalendarGrid" class="diary-calendar-grid" aria-label="選擇飲食日期；使用方向鍵切換日期"></div>
       <div class="diary-calendar-footer">
         <span id="diarySelected" aria-live="polite"></span>
@@ -428,7 +430,7 @@ export function initMealSuite(db, uid, config = {}) {
   let month = selected.slice(0, 7);
   let calendarOpen = false;
   let markers = new Map(), meals = [];
-  const mealMetrics=['calories','records','protein_g','balance'];
+  const mealMetrics=['calories','records','carbs_g','protein_g','balance'];
   let monthMode=metricPreference(uid,'meals',mealMetrics),markerStatus='讀取月曆中…';
   const modeButtons=get('diaryModes');
   modeButtons.onclick=event=>{
@@ -462,19 +464,42 @@ export function initMealSuite(db, uid, config = {}) {
       if(focus)grid.querySelector('[data-date="'+focus+'"]')?.focus({preventScroll:true});
     });
   }
+  function requestTones(){
+    const batch=monthMeals;
+    if(!batch||batch.month!==month||batch.started||!config.monthGoals)return;
+    const days=[...markers].filter(([,v])=>v.actual).map(([d])=>d).sort();
+    if(!days.length)return;
+    batch.started=true;
+    config.monthGoals(days).then(goals=>{
+      batch.goals=goals;
+      if(!days.some(d=>goals.get(d)?.ready))batch.issue='尚無個人目標，暫不標色';
+    }).catch(()=>{batch.issue='目標讀取失敗，暫不標色';}).finally(()=>{
+      if(!diary.isConnected||batch!==monthMeals||!calendarOpen||month!==batch.month)return;
+      const focus=grid.contains(document.activeElement)?document.activeElement.dataset.date:null;
+      drawCalendar();
+      if(focus)grid.querySelector('[data-date="'+focus+'"]')?.focus({preventScroll:true});
+    });
+  }
   function drawCalendar() {
     paintDateToolbar(calendarToggle,selected,day(),calendarOpen,month);
     get('diarySelected').parentElement.hidden=!calendarOpen;
     grid.hidden = !calendarOpen;
     get("diaryLegend").hidden = !calendarOpen;
     modeButtons.hidden=!calendarOpen;
+    const colorMode=calendarOpen&&(monthMode==='calories'||monthMode==='carbs_g');
+    if(colorMode)requestTones();
+    const batch=monthMeals?.month===month?monthMeals:null;
+    get('diaryTones').hidden=!(colorMode&&batch?.goals&&!batch.issue);
     if(calendarOpen){
       for(const button of modeButtons.children)button.setAttribute('aria-pressed',String(monthMode===button.dataset.mode));
       grid.dataset.mode=monthMode;
       const net=monthMode==='balance';
       if(net)requestBalance();
-      grid.innerHTML=calendarGrid(month,selected,day(),markers,monthMode,balance?.dates);
+      grid.innerHTML=calendarGrid(month,selected,day(),markers,monthMode,balance?.dates,batch?.goals);
       get('diaryLegend').textContent=net?(balance?.summary||markerStatus||'讀取中…')+(balance?.dates?.size?'．僅計已結束日\n＋ 赤字　− 盈餘　— 資料不足':''):markerStatus||monthCaption(markers,monthMode);
+    }
+    if(colorMode&&batch?.started){
+      get('diaryLegend').textContent+='\n'+(batch.issue||(batch.goals?'顏色表示超過當日目標 · 僅計已吃':'讀取當日目標中…'));
     }
     if(monthMode==='balance'){
       const entry=balance?.dates?.get(selected);
@@ -483,9 +508,10 @@ export function initMealSuite(db, uid, config = {}) {
       return;
     }
     const mark=markers.get(selected);
-    const detail=mark?.actual&&Number.isFinite(mark[monthMode])?Math.round(mark[monthMode])+(monthMode==='protein_g'?' g 蛋白質':' kcal'):'';
+    const detail=mark?.actual&&Number.isFinite(mark[monthMode])?Math.round(mark[monthMode])+(monthMode==='protein_g'?' g 蛋白質':monthMode==='carbs_g'?' g 碳水':' kcal'):'';
     get('diarySelected').parentElement.hidden=!calendarOpen||!selected.startsWith(month+'-');
-    get('diarySelected').textContent='已選 '+selected.replaceAll('-','/')+(detail?' · '+detail:future(selected)?' · 預計飲食':'');
+    const compare=colorMode&&toneDetail(mark,batch?.goals?.get(selected));
+    get('diarySelected').textContent=compare?selected.slice(5).replace('-','/')+' · '+compare:'已選 '+selected.replaceAll('-','/')+(detail?' · '+detail:future(selected)?' · 預計飲食':'');
   }
 
   async function loadMarkers() {
@@ -496,7 +522,7 @@ export function initMealSuite(db, uid, config = {}) {
     if(!markers.size)markerStatus='讀取月曆中…';
     const visibleMonth = month;
     try {
-      const rows = await mealRows(db.from("meals").select("eaten_at,source,meal_items(calories,protein_g)").eq("user_id", uid)
+      const rows = await mealRows(db.from("meals").select("eaten_at,source,meal_items(calories,protein_g,carbs_g)").eq("user_id", uid)
         .gte("eaten_at", midnight(visibleMonth + "-01")).lt("eaten_at", midnight(shiftMonth(visibleMonth, 1) + "-01"))
         .order("eaten_at").order("id"));
       if (version !== markerRequest || !diary.isConnected) return;

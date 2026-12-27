@@ -1,6 +1,6 @@
 import {intakeState} from './diary-actions.mjs';
 
-const modes={calories:'kcal',protein_g:'g'};
+const modes={calories:'kcal',protein_g:'g',carbs_g:'g'};
 const measured=value=> (typeof value==='number'||typeof value==='string'&&value.trim()!=='')
   && Number.isFinite(Number(value)) && Number(value)>=0;
 
@@ -12,7 +12,7 @@ export function monthDays(rows,today,formatter){
     if(!Number.isFinite(+stamp))continue;
     const date=formatter.format(stamp), planned=row.source==='planned';
     if(!planned&&date>today)continue;
-    const d=dates.get(date)||{actual:0,planned:0,calories:0,protein_g:0};
+    const d=dates.get(date)||{actual:0,planned:0,calories:0,protein_g:0,carbs_g:0};
     dates.set(date,d);
     if(planned){d.planned++;continue;}
     d.actual++;
@@ -36,15 +36,38 @@ export function monthCaption(dates,mode){
   return (avg===null?'還沒有完整數值':totals.length+' 天平均 '+avg+' '+modes[mode])
     +(totals.length<eaten.length?' · — 資料不全':'')+(days.some(d=>d.planned)?' · ○ 未吃':'');
 }
-export function dateMark(d,mode){
+const tones={energy:'熱量高',carb:'高碳日',both:'兩者皆高'};
+export function dayTone(d,goal){
+  if(!d?.actual||!goal?.ready)return '';
+  const above=(amount,target)=>measured(amount)&&measured(target)&&Number(target)>0&&Math.round(amount)>Number(target);
+  const energy=above(d.calories,goal.calorieTarget),carb=above(d.carbs_g,goal.carbs);
+  return energy&&carb?'both':energy?'energy':carb?'carb':'';
+}
+export function toneKey(){
+  return Object.entries(tones).map(([key,label])=>`<span data-tone="${key}">${label}</span>`).join('');
+}
+export function toneDetail(d,goal){
+  if(!d?.actual||!goal?.ready)return '';
+  const parts=[];
+  for(const [key,label,unit,target] of [['calories','熱量','kcal',goal.calorieTarget],['carbs_g','碳水','g',goal.carbs]]){
+    if(!measured(target)||Number(target)<=0)continue;
+    const value=measured(d[key])?Math.round(d[key]):'—';
+    parts.push(label+' '+value+' / '+target+' '+unit);
+  }
+  if(!parts.length)return '';
+  const label=tones[dayTone(d,goal)];
+  return (label?label+' · ':'')+'攝取／目標\n'+parts.join('　');
+}
+export function dateMark(d,mode,goal){
   if(!d)return {text:'',html:''};
   const metric=modes[mode]&&d.actual;
   const amount=metric?(Number.isFinite(d[mode])?Math.round(d[mode]):'—'):null;
-  const text=[d.actual?'已吃 '+d.actual+' 筆':'',d.planned?'未吃 '+d.planned+' 筆':'',
+  const tone=metric&&amount!=='—'&&mode!=='protein_g'?dayTone(d,goal):'';
+  const text=[tones[tone],d.actual?'已吃 '+d.actual+' 筆':'',d.planned?'未吃 '+d.planned+' 筆':'',
     metric?(amount==='—'?'資料不全':amount+' '+modes[mode]):''].filter(Boolean).join('，');
   const actual=!d.actual?'':metric?'':'<i class="diary-date-dot actual"></i>';
   const pending=d.planned?'<i class="diary-date-dot planned"></i>':'';
-  const badge=metric?'<small>'+(amount>=10000?'9999+':amount)+'</small>':'';
+  const badge=metric?'<small'+(tone?' data-tone="'+tone+'"':'')+'>'+(amount>=10000?'9999+':amount)+'</small>':'';
   return {text,html:'<span class="diary-day-detail" aria-hidden="true">'+actual+pending+badge+'</span>'};
 }
 

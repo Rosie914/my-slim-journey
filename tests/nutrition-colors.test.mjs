@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dayTone,dateMark,monthDays,toneDetail} from '../src/diary-tools.mjs';
+const goals={ready:true,calorieTarget:1500,carbs:150};
+test('color follows the day across energy and carb views',()=>{
+ for(const [calories,carbs_g,tone] of [[1501,150,'energy'],[1500,151,'carb'],[1501,151,'both'],[1500,150,'']]){
+  const day={actual:1,calories,carbs_g};
+  assert.equal(dayTone(day,goals),tone);
+  for(const metric of ['calories','carbs_g']){
+   const cell=dateMark(day,metric,goals);
+   assert.equal(cell.html.includes('data-tone='),!!tone);
+   if(tone)assert.ok(cell.html.includes('data-tone="'+tone+'"'));
+  }
+ }
+});
+test('planned meals and missing fields do not fabricate a high day',()=>{
+ const meal=(source,carbs_g)=>({source,eaten_at:'2026-12-01T12:00:00Z',meal_items:[{calories:460,carbs_g}]});
+ const mark=monthDays([meal('manual',null),meal('planned',200)],'2026-12-01',new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei'})).get('2026-12-01');
+ assert.equal(mark.carbs_g,null);
+ assert.equal(dayTone(mark,goals),'');
+ assert.match(toneDetail(mark,goals),/碳水 —/);
+ assert.doesNotMatch(dateMark(mark,'carbs_g',goals).html,/data-tone/);
+ assert.equal(dayTone({actual:1,calories:1501},null),'');
+});

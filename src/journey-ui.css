@@ -500,3 +500,13 @@ body:has(#app .app-header){background:#f7f3ef;color:#413432}
 #app .calendar-pair b{color:var(--journey-sage-ink)}
 #app .calendar-pair small{display:block;margin-top:3px;font-size:12px;line-height:1.55}
 #app .value-modes:has([data-metric=minutes]) button{font-size:clamp(12px,3.5vw,14px)}
+
+#app #mealDiary #diaryModes{grid-template-columns:repeat(5,minmax(0,1fr))}
+#app #mealDiary #diaryModes button{font-size:clamp(12px,3.45vw,14px);white-space:nowrap}
+#app #diaryTones:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:6px 15px;margin:12px 0 4px;font-size:12px;font-weight:650}
+#app #mealDiary [data-tone=energy]{--tone:#aa324e}
+#app #mealDiary [data-tone=carb]{--tone:#995006}
+#app #mealDiary [data-tone=both]{--tone:#75419c}
+#app #mealDiary #diaryTones span,#app #mealDiary #diaryCalendarGrid .diary-day-detail small[data-tone]{color:var(--tone);font-weight:800}
+#app #mealDiary #diaryTones span:before{content:'';display:inline-block;background:currentColor;border-radius:50%;width:7px;height:7px;margin-right:5px;vertical-align:1px}
+#app #mealDiary #diarySelected{line-height:1.6;text-wrap:balance;overflow-wrap:anywhere}
