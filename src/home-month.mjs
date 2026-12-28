@@ -1,4 +1,4 @@
-import {monthDays,dateMark,toneKey} from './diary-tools.mjs';
+import {monthDays,dateMark,toneKey,energyColorHint} from './diary-tools.mjs';
 import {calendarValues,mondayIndex,metricPreference} from './value-calendar.mjs';
 import {loadBalanceMonth,loadHistoryAll} from './deficit-insights.js';
 
@@ -64,7 +64,9 @@ export function mountHomeMonth({trigger,db,uid,selected,today,goals,pick}){
               catch{note='目標暫時無法讀取';}
             }
             for(const [day,mark] of marks)cells.set(day,dateMark(mark,key,targets.get(day)));
-            if(token===version)legend.hidden=![...targets.values()].some(g=>g.ready);
+            const hasGoals=[...targets.values()].some(g=>g.ready);
+            if(hasGoals)note=energyColorHint;
+            if(token===version)legend.hidden=!hasGoals;
           }
         }else{
           const weight=key==='weight_kg';

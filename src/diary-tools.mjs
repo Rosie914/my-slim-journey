@@ -36,11 +36,18 @@ export function monthCaption(dates,mode){
   return (avg===null?'還沒有完整數值':totals.length+' 天平均 '+avg+' '+modes[mode])
     +(totals.length<eaten.length?' · — 資料不全':'')+(days.some(d=>d.planned)?' · ○ 未吃':'');
 }
-const tones={energy:'熱量高',carb:'高碳日',both:'兩者皆高'};
+const highEnergyPercent=115;
+export const energyColorHint='熱量達當日目標 '+highEnergyPercent+'% 才標為較高';
+function highEnergyThreshold(target){
+  return measured(target)&&Number(target)>0?Math.ceil(Number(target)*highEnergyPercent/100):null;
+}
+const tones={energy:'熱量較高',carb:'高碳日',both:'兩者皆高'};
 export function dayTone(d,goal){
   if(!d?.actual||!goal?.ready)return '';
   const above=(amount,target)=>measured(amount)&&measured(target)&&Number(target)>0&&Math.round(amount)>Number(target);
-  const energy=above(d.calories,goal.calorieTarget),carb=above(d.carbs_g,goal.carbs);
+  const threshold=highEnergyThreshold(goal.calorieTarget);
+  const energy=threshold!==null&&measured(d.calories)&&Math.round(d.calories)>=threshold;
+  const carb=above(d.carbs_g,goal.carbs);
   return energy&&carb?'both':energy?'energy':carb?'carb':'';
 }
 export function toneKey(){

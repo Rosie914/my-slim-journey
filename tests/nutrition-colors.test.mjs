@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {dayTone,dateMark,monthDays,toneDetail} from '../src/diary-tools.mjs';
 const goals={ready:true,calorieTarget:1500,carbs:150};
 test('color follows the day across energy and carb views',()=>{
- for(const [calories,carbs_g,tone] of [[1501,150,'energy'],[1500,151,'carb'],[1501,151,'both'],[1500,150,'']]){
+ for(const [calories,carbs_g,tone] of [[1725,150,'energy'],[1501,150,''],[1724,150,''],[1500,151,'carb'],[1725,151,'both'],[1501,151,'carb'],[1500,150,'']]){
   const day={actual:1,calories,carbs_g};
   assert.equal(dayTone(day,goals),tone);
   for(const metric of ['calories','carbs_g']){
@@ -21,4 +21,14 @@ test('planned meals and missing fields do not fabricate a high day',()=>{
  assert.match(toneDetail(mark,goals),/碳水 —/);
  assert.doesNotMatch(dateMark(mark,'carbs_g',goals).html,/data-tone/);
  assert.equal(dayTone({actual:1,calories:1501},null),'');
+});
+
+test('1200 kcal goal has a neutral margin and a threshold inclusive at 1380',()=>{
+ const target={...goals,calorieTarget:1200};
+ for(const kcal of [1200,1220,1350,1379]){
+   assert.equal(dayTone({actual:1,calories:kcal,carbs_g:110},target),'');
+ }
+ assert.equal(dayTone({actual:1,calories:1380,carbs_g:110},target),'energy');
+ assert.equal(dayTone({actual:1,calories:1250,carbs_g:166},target),'carb');
+ assert.equal(dayTone({actual:1,calories:1380,carbs_g:166},target),'both');
 });
