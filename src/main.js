@@ -1,3 +1,4 @@
+import {toneReason} from './diary-tools.mjs';
 import {mountHomeMonth} from './home-month.mjs';
 import {nutritionValueKnown,missingCore} from './nutrition-review.mjs';
 import {missingMeals} from './meal-flow.mjs';
@@ -942,6 +943,7 @@ function renderHomeNutrition(goal, totals, date,counts) {
     ${goal.ready?'<p class="home-note">每日目標 '+homeNumber.format(goal.calorieTarget)+' kcal</p>':''}${line}
     <button type="button" data-tab="meals" class="msj-stretch-link" aria-label="開啟當天飲食"></button></section>`;
   const complete = totals._complete || { calories: true, protein: true, carbs: true, fat: true };
+  const colorReason=toneReason({actual:counts.eaten,calories:complete.calories?totals.calories:null,carbs_g:complete.carbs?totals.carbs:null},goal);
   const remaining = goal.ready && complete.calories ? Math.round(goal.calorieTarget - totals.calories) : null;
   const actualCalories = complete.calories ? homeNumber.format(Math.round(totals.calories)) : "資料不完整";
   const targetCalories = goal.ready ? homeNumber.format(goal.calorieTarget) : null;
@@ -971,6 +973,7 @@ function renderHomeNutrition(goal, totals, date,counts) {
           ${target > 0 && complete[key] ? macroMeter(label, totals[key], target, tone) : ""}</div>`;
       }).join("")}
     </div>
+    ${colorReason?`<p class="home-note" data-calendar-reason>${colorReason}</p>`:''}
     ${line}
     ${incompleteLabels.length ? `<button class="home-repair" type="button" data-tab="meals" data-review-missing><span>${counts.incomplete} 筆待補 · ${incompleteLabels.join("、")}</span><b>補填 ›</b></button>` : ""}
     <button type="button" data-tab="meals" class="msj-stretch-link" aria-label="查看所選日期的飲食明細"></button>

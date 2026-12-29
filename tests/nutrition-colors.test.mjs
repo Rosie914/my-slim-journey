@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dayTone,dateMark,monthDays,toneDetail} from '../src/diary-tools.mjs';
+import {dayTone,dateMark,monthDays,toneDetail,toneReason} from '../src/diary-tools.mjs';
 const goals={ready:true,calorieTarget:1500,carbs:150};
 test('color follows the day across energy and carb views',()=>{
- for(const [calories,carbs_g,tone] of [[1725,150,'energy'],[1501,150,''],[1724,150,''],[1500,151,'carb'],[1725,151,'both'],[1501,151,'carb'],[1500,150,'']]){
+ for(const [calories,carbs_g,tone] of [[1725,150,'energy'],[1501,150,''],[1724,150,''],[1500,151,''],[1500,172,''],[1500,173,'carb'],[1725,151,'energy'],[1725,173,'both'],[1501,173,'carb'],[1500,150,'']]){
   const day={actual:1,calories,carbs_g};
   assert.equal(dayTone(day,goals),tone);
   for(const metric of ['calories','carbs_g']){
@@ -29,6 +29,16 @@ test('1200 kcal goal has a neutral margin and a threshold inclusive at 1380',()=
    assert.equal(dayTone({actual:1,calories:kcal,carbs_g:110},target),'');
  }
  assert.equal(dayTone({actual:1,calories:1380,carbs_g:110},target),'energy');
- assert.equal(dayTone({actual:1,calories:1250,carbs_g:166},target),'carb');
- assert.equal(dayTone({actual:1,calories:1380,carbs_g:166},target),'both');
+ assert.equal(dayTone({actual:1,calories:1250,carbs_g:173},target),'carb');
+ assert.equal(dayTone({actual:1,calories:1380,carbs_g:173},target),'both');
+});
+
+test('selected day explains each crossed threshold and skips incomplete values',()=>{
+ const target={ready:true,calorieTarget:1200,carbs:130};
+ const day={actual:1,calories:1380,carbs_g:150};
+ assert.equal(toneReason({...day,carbs_g:149,calories:1250},target),'');
+ assert.match(toneReason(day,target),/兩者皆高.*1380 kcal.*150 g/);
+ assert.match(toneReason({...day,calories:null},target),/^高碳日/);
+ assert.equal(dayTone(day,{...target,carbs:0}),'energy');
+ assert.equal(toneReason({...day,actual:0},target),'');
 });

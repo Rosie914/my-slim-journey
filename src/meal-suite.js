@@ -9,7 +9,7 @@ import {sourcePanel,sourceList} from './daily-review.mjs';
 import {entryTime,regularFoods,missingMeals,slotButtons} from './meal-flow.mjs';
 import {openDayCopy,guardDayCopy} from './day-copy.mjs';
 import {homeQuickMealType} from "./home-quick-route.mjs";
-import {energyColorHint,toneKey,toneDetail,monthDays,monthCaption,dateMark,reverseBatch,applyBatch,batchEditor} from './diary-tools.mjs';
+import {calendarColorHint,toneKey,toneDetail,monthDays,monthCaption,dateMark,reverseBatch,applyBatch,batchEditor} from './diary-tools.mjs';
 import {comboManagement,rankCombos,uploadCombo,mergeCombos} from './combo-manager.mjs';
 import {mountMealSearch} from './meal-recall.mjs';
 import {photoChoices,photoCards,requestCorrection,reviewChanges,changesFor} from "./meal-review.mjs";
@@ -499,7 +499,7 @@ export function initMealSuite(db, uid, config = {}) {
       get('diaryLegend').textContent=net?(balance?.summary||markerStatus||'讀取中…')+(balance?.dates?.size?'．僅計已結束日\n＋ 赤字　− 盈餘　— 資料不足':''):markerStatus||monthCaption(markers,monthMode);
     }
     if(colorMode&&batch?.started){
-      get('diaryLegend').textContent+='\n'+(batch.issue||(batch.goals?energyColorHint+' · 僅計已吃':'讀取當日目標中…'));
+      get('diaryLegend').textContent+='\n'+(batch.issue||(batch.goals?calendarColorHint+' · 僅計已吃':'讀取當日目標中…'));
     }
     if(monthMode==='balance'){
       const entry=balance?.dates?.get(selected);

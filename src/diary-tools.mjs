@@ -36,19 +36,34 @@ export function monthCaption(dates,mode){
   return (avg===null?'還沒有完整數值':totals.length+' 天平均 '+avg+' '+modes[mode])
     +(totals.length<eaten.length?' · — 資料不全':'')+(days.some(d=>d.planned)?' · ○ 未吃':'');
 }
-const highEnergyPercent=115;
-export const energyColorHint='熱量達當日目標 '+highEnergyPercent+'% 才標為較高';
-function highEnergyThreshold(target){
-  return measured(target)&&Number(target)>0?Math.ceil(Number(target)*highEnergyPercent/100):null;
-}
+const calendarThresholdPercent=115;
+export const calendarColorHint='熱量、碳水各達當日目標的 '+calendarThresholdPercent+'% 才標色';
 const tones={energy:'熱量較高',carb:'高碳日',both:'兩者皆高'};
-export function dayTone(d,goal){
-  if(!d?.actual||!goal?.ready)return '';
-  const above=(amount,target)=>measured(amount)&&measured(target)&&Number(target)>0&&Math.round(amount)>Number(target);
-  const threshold=highEnergyThreshold(goal.calorieTarget);
-  const energy=threshold!==null&&measured(d.calories)&&Math.round(d.calories)>=threshold;
-  const carb=above(d.carbs_g,goal.carbs);
-  return energy&&carb?'both':energy?'energy':carb?'carb':'';
+const colorMetrics=[
+  {tone:'energy',label:'熱量',field:'calories',target:'calorieTarget',unit:'kcal'},
+  {tone:'carb',label:'碳水',field:'carbs_g',target:'carbs',unit:'g'}
+];
+function highReadings(day,goal){
+  if(!day?.actual||!goal?.ready)return [];
+  const readings=[];
+  for(const metric of colorMetrics){
+    const value=day[metric.field],target=goal[metric.target];
+    if(!measured(value)||!measured(target)||Number(target)<=0)continue;
+    const threshold=Math.ceil(Number(target)*calendarThresholdPercent/100);
+    if(Math.round(value)>=threshold)readings.push({...metric,threshold});
+  }
+  return readings;
+}
+function readingTone(readings){
+  return readings.length===2?'both':readings[0]?.tone||'';
+}
+export function dayTone(day,goal){
+  return readingTone(highReadings(day,goal));
+}
+export function toneReason(day,goal){
+  const readings=highReadings(day,goal);
+  if(!readings.length)return '';
+  return tones[readingTone(readings)]+' · '+readings.map(r=>r.label+'門檻 '+r.threshold+' '+r.unit).join('、');
 }
 export function toneKey(){
   return Object.entries(tones).map(([key,label])=>`<span data-tone="${key}">${label}</span>`).join('');
@@ -62,7 +77,7 @@ export function toneDetail(d,goal){
     parts.push(label+' '+value+' / '+target+' '+unit);
   }
   if(!parts.length)return '';
-  const label=tones[dayTone(d,goal)];
+  const label=toneReason(d,goal);
   return (label?label+' · ':'')+'攝取／目標\n'+parts.join('　');
 }
 export function dateMark(d,mode,goal){
